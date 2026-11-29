@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
     private volatile boolean active;
     private volatile long lastUpdate;
     private ServerSocket server;
-    private String pending = "";
+    private final java.util.ArrayList<String> pending = new java.util.ArrayList<String>();
     private TextView status;
     private TextView cpuValue, ramValue, diskValue, disksDetail;
     private LinearLayout buttons, processesView, controlsView, radioView, checklistItems, obsScenes;
@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
         public void run() {
             if (lastUpdate != 0 && System.currentTimeMillis() - lastUpdate > 10000) {
                 lastUpdate = 0;
-                synchronized (MainActivity.this) { pending = ""; }
+                synchronized (MainActivity.this) { pending.clear(); }
                 status.setText("●  AGUARDANDO USB");
                 status.setTextColor(Color.rgb(255, 190, 104));
                 cpuValue.setText("--"); ramValue.setText("--"); diskValue.setText("--");
@@ -96,12 +96,16 @@ public class MainActivity extends Activity {
         }
         return s.toString();
     }
-    private synchronized String takeCommand() { String value = pending; pending = ""; return value; }
+    private synchronized String takeCommand() { return pending.isEmpty() ? "" : pending.remove(0); }
+    private synchronized void queue(String value) {
+        if (pending.size() >= 16) { Toast.makeText(this, "Aguarde os comandos anteriores", Toast.LENGTH_SHORT).show(); return; }
+        pending.add(value);
+    }
     private synchronized void send(String kind, String id, String op, Integer value, Boolean muted) {
         try {
             JSONObject action = new JSONObject(); action.put("kind", kind); action.put("id", id); action.put("op", op);
             if (value != null) action.put("value", value); if (muted != null) action.put("muted", muted);
-            pending = "action:" + action.toString();
+            queue("action:" + action.toString());
         } catch (org.json.JSONException ignored) { }
     }
 
@@ -378,7 +382,7 @@ public class MainActivity extends Activity {
             if (i % columns == 0) { row = new LinearLayout(this); buttons.addView(row); }
             final String id = item.optString("id"); Button b = new Button(this); b.setText(item.optString("label", id)); b.setTextSize(14); b.setTextColor(0xffeaf4ff);
             StateListDrawable states = new StateListDrawable(); states.addState(new int[] { android.R.attr.state_pressed }, shape(0xff256451, 0xff54dfbd)); states.addState(new int[] {}, shape(0xff1a2c40, 0xff2c435c)); background(b, states);
-            b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { synchronized (MainActivity.this) { pending = id; } } });
+            b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { queue(id); } });
             LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, dp(58), 1); cell.setMargins(0, 0, dp(8), dp(8)); row.addView(b, cell);
         }
     }
