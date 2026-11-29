@@ -8,6 +8,28 @@ import bridge
 
 
 class BridgeTest(unittest.TestCase):
+    def test_stack_exposes_only_selected_enabled_child(self):
+        layout = {"pages":[{"id":"home", "widgets":[{"id":"s", "type":"stack", "options":{"widgets":[{"id":"cpu", "type":"stat"}, {"id":"cal", "type":"calendar"}, {"id":"hidden", "type":"docker", "enabled":False}, {"id":"nested", "type":"stack"}]}}]}]}
+        shown = bridge.active_layout(layout, "home", {"s":"cal"})
+        self.assertTrue(bridge.has_widget(shown, {"calendar"}, "home"))
+        self.assertFalse(bridge.has_widget(shown, {"stat", "docker", "stack"}, "home"))
+        self.assertEqual(shown["pages"][0]["widgets"][0]["id"], "s:cal")
+        fallback = bridge.active_layout(layout, "home", {"s":"hidden"})
+        self.assertTrue(bridge.has_widget(fallback, {"stat"}, "home"))
+
+    def test_stack_collection_fetches_only_active_child(self):
+        config = {"pages":[{"id":"home", "widgets":[{"id":"s", "type":"stack", "options":{"widgets":[{"id":"a", "type":"stat"}, {"id":"b", "type":"calendar"}]}}]}]}
+        calls = []
+        def fake(path, post=False):
+            calls.append(path)
+            if path.startswith("/api/state"): return {"pc":{}}
+            if path == "/api/config": return {"config":config}
+            return {"events":[]}
+        c = bridge.SnapshotCollector()
+        with patch("bridge.api", side_effect=fake):
+            c.collect("home", {"s":"a"}); self.assertNotIn("/api/calendar", calls)
+            c.collect("home", {"s":"b"}); self.assertIn("/api/calendar", calls)
+
     def test_onair_collects_privacy_and_only_its_visible_push_key(self):
         config = {"pages":[{"id":"home", "widgets":[{"type":"onair", "options":{"key":"meeting"}}]}, {"id":"other", "widgets":[{"type":"onair", "options":{"key":"private"}}]}]}
         calls = []

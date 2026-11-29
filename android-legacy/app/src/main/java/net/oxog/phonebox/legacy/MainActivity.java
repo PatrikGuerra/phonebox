@@ -337,7 +337,7 @@ public class MainActivity extends Activity {
         String response = new JSONObject().put("command", takeCommand()).put("viewer", originalVisible ? "original" : "native")
             .put("width", remotePanel.viewportWidth()).put("height", remotePanel.viewportHeight()).put("locale", tag)
             .put("protocol", 2).put("layoutRevision", layoutPanel.revision())
-            .put("page", showingLayouts && layoutVisible ? layoutPanel.currentPage() : "__dashboard__").put("instanceId", instanceId).toString();
+            .put("page", showingLayouts && layoutVisible ? layoutPanel.currentPage() : "__dashboard__").put("stacks", new JSONObject(layoutPanel.currentStacks())).put("instanceId", instanceId).toString();
         out.println(new JSONObject().put("data", response).put("mac", mac("tablet:" + challenge + ":" + response)).toString());
         lastUpdate = System.currentTimeMillis();
         runOnUiThread(new Runnable() { public void run() { render(payload); } });

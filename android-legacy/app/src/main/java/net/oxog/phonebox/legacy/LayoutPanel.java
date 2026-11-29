@@ -34,6 +34,7 @@ final class LayoutPanel extends LinearLayout {
     private volatile String revision = "";
     private String layoutKey = "", previousResult = "";
     private volatile String selectedId = "";
+    private volatile String stackState = "{}";
     private int pageIndex, accent = 0xff54dfbd;
     private String theme = "default";
     private long hostEpoch = 0, hostElapsed = 0;
@@ -59,6 +60,8 @@ final class LayoutPanel extends LinearLayout {
     boolean ready() { return !pages.isEmpty(); }
     String revision() { return revision; }
     String currentPage() { return selectedId; }
+    String currentStacks() { return stackState; }
+    private void updateStackState() { JSONObject state = new JSONObject(); for (Card c : cards) if (c.type.equals("stack") && c.stackChild != null) try { state.put(c.widget.optString("id"), c.stackChildId()); } catch (org.json.JSONException ignored) { } stackState = state.toString(); }
     void restore() {
         String stored = activity.getSharedPreferences("legacy", 0).getString("cachedLayout", "");
         if (stored.length() == 0) return;
@@ -121,7 +124,7 @@ final class LayoutPanel extends LinearLayout {
     }
 
     private void rebuild() {
-        grid.removeAllViews(); cards.clear(); if (pages.isEmpty()) return;
+        grid.removeAllViews(); cards.clear(); stackState = "{}"; if (pages.isEmpty()) return;
         JSONObject page = pages.get(pageIndex); selectedId = page.optString("id");
         title.setText(page.optString("title", selectedId)); indicator.setText((pageIndex + 1) + " / " + pages.size() + "    •    USB");
         JSONObject display = payload.optJSONObject("layout").optJSONObject("display");
@@ -153,7 +156,7 @@ final class LayoutPanel extends LinearLayout {
         }
         Object configuredGap = appearance(page, null, "gap"); int gap = configuredGap instanceof Number ? Math.max(0, Math.min(24, ((Number)configuredGap).intValue())) : 5;
         grid.configure(columns, rows, gap);
-        for (int i = 0; i < shown.size(); i++) { Card card = new Card(shown.get(i)); cards.add(card); grid.add(card.box, places.get(i)); }
+        for (int i = 0; i < shown.size(); i++) { Card card = new Card(shown.get(i)); cards.add(card); grid.add(card.box, places.get(i)); } updateStackState();
     }
 
     private final class Grid extends ViewGroup {
@@ -201,6 +204,7 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("worldclock")) allowed = ",zones,";
         else if (type.equals("countdown")) allowed = ",label,target,";
         else if (type.equals("battery")) allowed = ",";
+        else if (type.equals("stack")) allowed = ",widgets,interval,showDots,";
         else if (type.equals("onair")) allowed = ",source,key,text,title,";
         else if (type.equals("progress")) allowed = ",";
         else if (type.equals("processes")) allowed = ",allowKill,";
@@ -283,6 +287,7 @@ final class LayoutPanel extends LinearLayout {
         int timerSeconds;
         long stopwatchStart, stopwatchElapsed;
         boolean adjusting;
+        JSONArray stackItems; int stackIndex; boolean stackPaused; long stackLast; Card stackChild; LinearLayout stackHost; TextView stackDots;
         Card(JSONObject w) {
             widget = w; type = w.optString("type"); pageId = selectedId; JSONObject o = w.optJSONObject("options"); options = o == null ? new JSONObject() : o;
             JSONObject page = pages.get(pageIndex); Object paddingValue = appearance(page, w, "padding"), radiusValue = appearance(page, w, "radius"), styleValue = appearance(page, w, "style"), borderValue = appearance(page, w, "border"), fontValue = appearance(page, w, "font"), scaleValue = appearance(page, w, "fontScale");
@@ -305,6 +310,7 @@ final class LayoutPanel extends LinearLayout {
             if (fontValue instanceof String) { String font = (String)fontValue; android.graphics.Typeface face = font.equals("mono") ? android.graphics.Typeface.MONOSPACE : font.equals("serif") ? android.graphics.Typeface.SERIF : font.equals("condensed") ? android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL) : android.graphics.Typeface.SANS_SERIF; body.setTypeface(face); caption.setTypeface(face, android.graphics.Typeface.BOLD); }
             if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); if (metrics == null || metrics.length() == 0) { metrics = new JSONArray(); metrics.put("cpu"); } chart = new HistoryChart(metrics); content.addView(chart, new LayoutParams(-1, activity.dp(60))); }
             if (type.equals("analog")) { content.removeView(body); content.addView(new AnalogClock(options), new LayoutParams(-1, activity.dp(130))); }
+            if (type.equals("stack")) initStack();
             if (type.equals("trackpad")) { body.setText(options.optBoolean("control") ? "Arraste para mover\nToque para clicar\nDois dedos ou borda: rolar" : "Ative o controle no PC"); body.setGravity(Gravity.CENTER); body.setMinHeight(activity.dp(100)); if (options.optBoolean("control")) body.setOnTouchListener(new View.OnTouchListener() {
                 float x, y; boolean moved, two, edge;
                 public boolean onTouch(View v, android.view.MotionEvent e) { int a = e.getAction() & android.view.MotionEvent.ACTION_MASK;
@@ -337,9 +343,24 @@ final class LayoutPanel extends LinearLayout {
             }
         }
         String timerKey() { return "layout-timer:" + pageId + ":" + widget.optString("id"); }
+        String stackChildId() { JSONObject item = stackItems == null ? null : stackItems.optJSONObject(stackIndex); return item == null ? "" : item.optString("id", "card-" + stackIndex); }
+        void initStack() {
+            Object raw = options.opt("widgets"); JSONArray input = raw instanceof JSONArray ? (JSONArray)raw : null;
+            if (input == null && raw instanceof String) try { input = new JSONArray((String)raw); } catch (org.json.JSONException ignored) { }
+            if (input == null) try { input = new JSONArray("[{\"type\":\"clock\"},{\"type\":\"weather\"},{\"type\":\"media\"}]"); } catch (org.json.JSONException ignored) { }
+            stackItems = new JSONArray(); if (input != null) for (int i = 0; i < Math.min(12, input.length()); i++) { JSONObject child = input.optJSONObject(i); if (child == null || !child.optBoolean("enabled", true) || !child.optBoolean("active", true)) continue; String t = child.optString("type", ""); if (t.length() == 0 || t.equals("stack") || t.equals("command")) continue; try { JSONObject copy = new JSONObject(child.toString()); if (!copy.has("id")) copy.put("id", "card-" + i); stackItems.put(copy); } catch (org.json.JSONException ignored) { } }
+            content.removeAllViews(); LinearLayout nav = new LinearLayout(activity); content.addView(nav); Button prev = activity.actionButton("‹"); nav.addView(prev, new LayoutParams(0, activity.dp(38), 1)); Button next = activity.actionButton("›"); nav.addView(next, new LayoutParams(0, activity.dp(38), 1)); final Button pause = activity.actionButton("Pausar"); nav.addView(pause, new LayoutParams(0, activity.dp(38), 2));
+            prev.setOnClickListener(new OnClickListener() { public void onClick(View v) { rotateStack(-1); } }); next.setOnClickListener(new OnClickListener() { public void onClick(View v) { rotateStack(1); } }); pause.setOnClickListener(new OnClickListener() { public void onClick(View v) { stackPaused = !stackPaused; stackLast = android.os.SystemClock.elapsedRealtime(); pause.setText(stackPaused ? "Continuar" : "Pausar"); } });
+            stackDots = activity.text("", 11, accent, false); if (options.optBoolean("showDots", true)) content.addView(stackDots); stackHost = new LinearLayout(activity); stackHost.setOrientation(VERTICAL); content.addView(stackHost, new LayoutParams(-1, -2)); showStack();
+        }
+        void showStack() { stackLast = android.os.SystemClock.elapsedRealtime(); stackHost.removeAllViews(); stackChild = null; if (stackItems.length() == 0) { stackHost.addView(activity.text("Nenhum componente configurado", 12, 0xff91a8be, false)); return; }
+            JSONObject item = stackItems.optJSONObject(stackIndex); try { JSONObject child = new JSONObject(item.toString()); child.put("id", widget.optString("id") + ":" + stackChildId()); stackChild = new Card(child); stackHost.addView(stackChild.box, new LayoutParams(-1, activity.dp(180))); stackDots.setText((stackIndex + 1) + " / " + stackItems.length()); updateStackState(); if (payload != null) stackChild.refresh(payload); } catch (org.json.JSONException ignored) { }
+        }
+        void rotateStack(int by) { if (stackItems.length() == 0) return; stackIndex = (stackIndex + by + stackItems.length()) % stackItems.length(); showStack(); }
         void saveTimer() { activity.getSharedPreferences("widgets", 0).edit().putLong(timerKey() + ":end", timerUntil).putInt(timerKey() + ":left", timerSeconds).commit(); }
         void saveStopwatch() { activity.getSharedPreferences("widgets", 0).edit().putLong(timerKey() + ":start", stopwatchStart).putLong(timerKey() + ":elapsed", stopwatchElapsed).commit(); }
         void tick() {
+            if (type.equals("stack")) { int interval = Math.max(0, Math.min(600, options.optInt("interval", 10))); if (!stackPaused && interval > 0 && stackItems != null && stackItems.length() > 1 && android.os.SystemClock.elapsedRealtime() - stackLast >= interval * 1000L) rotateStack(1); if (stackChild != null) stackChild.tick(); return; }
             if (type.equals("stopwatch")) {
                 long seconds = (stopwatchElapsed + (stopwatchStart == 0 ? 0 : android.os.SystemClock.elapsedRealtime() - stopwatchStart)) / 1000;
                 body.setText(String.format(java.util.Locale.US, "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)); return;
@@ -349,6 +370,7 @@ final class LayoutPanel extends LinearLayout {
             body.setText(String.format(java.util.Locale.US, "%02d:%02d", timerSeconds / 60, timerSeconds % 60));
         }
         void refresh(JSONObject data) {
+            if (type.equals("stack")) { if (stackChild != null) stackChild.refresh(data); return; }
             JSONObject pc = data.optJSONObject("pc"), gpu = pc == null ? null : pc.optJSONObject("gpu"), media = data.optJSONObject("media");
             String value = null;
             if (type.equals("clock")) { value = data.optString("clock", "--:--"); if (options.optBoolean("weather", false)) { JSONObject wx = data.optJSONObject("weather"); if (wx != null) value += "\n" + wx.optString("city") + "  " + wx.optString("temperature") + " °C"; } }

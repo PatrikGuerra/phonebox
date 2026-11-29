@@ -85,6 +85,33 @@ def has_widget(layout, types, page=None):
                for w in (p.get("widgets") or []))
 
 
+def active_layout(layout, page, selections):
+    """Expose only each visible stack's active child to data collection and actions."""
+    pages = []
+    for p in layout.get("pages", []):
+        widgets = []
+        for w in p.get("widgets") or []:
+            if w.get("type") != "stack":
+                widgets.append(w); continue
+            raw = (w.get("options") or {}).get("widgets")
+            if raw is None: raw = [{"type": "clock"}, {"type": "weather"}, {"type": "media"}]
+            if isinstance(raw, str):
+                try: raw = json.loads(raw)
+                except ValueError: raw = []
+            if not isinstance(raw, list): continue
+            children = []
+            for i, c in enumerate(raw[:12]):
+                if not isinstance(c, dict) or c.get("enabled") is False or c.get("active") is False or c.get("type") in (None, "", "stack", "command"): continue
+                child = dict(c, id=str(w.get("id", "")) + ":" + str(c.get("id", "card-" + str(i))))
+                children.append(child)
+            selected = selections.get(str(w.get("id", ""))) if isinstance(selections, dict) else None
+            child = next((c for c in children if c["id"] == str(w.get("id", "")) + ":" + str(selected)), None)
+            if child is None and children: child = children[0]
+            if child: widgets.append(child)
+        pages.append(dict(p, widgets=widgets))
+    return dict(layout, pages=pages)
+
+
 def visible_widgets(layout, page, kind):
     return [w for p in layout.get("pages", []) if p.get("enabled", True) and (not page or page == "__dashboard__" or p.get("id") == page)
             for w in (p.get("widgets") or []) if w.get("type") == kind]
@@ -275,6 +302,7 @@ class SnapshotCollector:
         self.weather, self.panel_data = Weather(), PanelData()
         self.lock, self.wake = threading.Lock(), threading.Event()
         self.page = None
+        self.stacks = {}
         self.snapshot = None
         self.generation = 0
         self.event_seq = None
@@ -287,19 +315,20 @@ class SnapshotCollector:
     def stop(self):
         self.stopped = True; self.wake.set(); self.thread.join(timeout=5)
 
-    def set_page(self, page):
+    def set_page(self, page, stacks=None):
         if not isinstance(page, str) or not page or len(page) > 256:
             return
         with self.lock:
-            if page == self.page: return
-            self.page = page
+            selections = {k: v for k, v in (stacks or {}).items() if isinstance(k, str) and isinstance(v, str) and len(k) <= 256 and len(v) <= 256} if isinstance(stacks, dict) else {}
+            if page == self.page and selections == self.stacks: return
+            self.page, self.stacks = page, selections
         self.wake.set()
 
     def current(self):
         with self.lock:
             return self.snapshot, self.generation
 
-    def collect(self, page):
+    def collect(self, page, stacks=None):
         state = api("/api/state" + ("?ev=" + str(self.event_seq) if self.event_seq is not None else ""))
         seq = state.get("evSeq")
         if type(seq) is int:
@@ -315,18 +344,19 @@ class SnapshotCollector:
         response = api("/api/config")
         config = response["config"]
         layout = panel_layout(config, response.get("version"))
+        active = active_layout(layout, page, stacks or {})
         all_data = not page or page == "__dashboard__"
-        def wants(types): return all_data or has_widget(layout, types, page)
+        def wants(types): return all_data or has_widget(active, types, page)
         pushed = {}
         if wants({"push"}):
-            keys = {str((w.get("options") or {}).get("key") or "my-value") for p in layout.get("pages", [])
+            keys = {str((w.get("options") or {}).get("key") or "my-value") for p in active.get("pages", [])
                     if p.get("enabled", True) and (all_data or p.get("id") == page)
                     for w in (p.get("widgets") or []) if w.get("type") == "push"}
         else:
             keys = set()
-        for widget in visible_widgets(layout, page, "mqtt"):
+        for widget in visible_widgets(active, page, "mqtt"):
             keys.update(x.strip() for x in str((widget.get("options") or {}).get("keys") or "").split(",") if x.strip())
-        for widget in visible_widgets(layout, page, "onair"):
+        for widget in visible_widgets(active, page, "onair"):
             key = (widget.get("options") or {}).get("key", "onair")
             if isinstance(key, str) and key: keys.add(key)
         for key in sorted(keys)[:16]:
@@ -352,7 +382,7 @@ class SnapshotCollector:
             controls["docker"] = {"control": bool(raw.get("control")), "snapshot": {
                 "available": bool(snap.get("available")), "error": str(snap.get("error") or "")[:200],
                 "containers": [{k: c.get(k) for k in ("id", "name", "image", "state", "status", "health", "cpu", "mem", "project")} for c in (snap.get("containers") or [])[:40]]}}
-        ha_ids = list(dict.fromkeys(entity for w in visible_widgets(layout, page, "ha") for entity, _ in ha_items(w.get("options") or {}) if isinstance(entity, str) and "." in entity and len(entity) <= 200))[:40]
+        ha_ids = list(dict.fromkeys(entity for w in visible_widgets(active, page, "ha") for entity, _ in ha_items(w.get("options") or {}) if isinstance(entity, str) and "." in entity and len(entity) <= 200))[:40]
         ha = optional("/api/ha/states?" + urllib.parse.urlencode({"ids": ",".join(ha_ids)}), {}) if ha_ids else {}
         mqtt = optional("/api/mqtt/status", {}) if wants({"mqtt"}) else {}
         calendar = {"events": calendar_events(optional("/api/calendar", {}))} if wants({"calendar", "agenda", "nextup"}) else {}
@@ -374,15 +404,15 @@ class SnapshotCollector:
                    "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,
                    "meetingObs": state.get("obs") if wants({"meeting-status", "onair"}) else None,
                    "epochMs": int(time.time() * 1000), "utcOffsetMs": int(datetime.datetime.now().astimezone().utcoffset().total_seconds() * 1000),
-                   "timezoneOffsets": timezone_offsets(layout, page, datetime.datetime.now(datetime.timezone.utc)),
+                   "timezoneOffsets": timezone_offsets(active, page, datetime.datetime.now(datetime.timezone.utc)),
                    "agentOffline": False, "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")}
-        return {"payload": payload, "shortcuts": shortcuts, "controls": controls, "processes": processes, "obs": obs, "layout": layout}
+        return {"payload": payload, "shortcuts": shortcuts, "controls": controls, "processes": processes, "obs": obs, "layout": active}
 
     def _run(self):
         while not self.stopped:
-            with self.lock: page = self.page
+            with self.lock: page, stacks = self.page, dict(self.stacks)
             try:
-                snapshot = self.collect(page)
+                snapshot = self.collect(page, stacks)
                 with self.lock:
                     self.snapshot = snapshot; self.generation += 1
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -497,7 +527,7 @@ def main():
                     payload.pop("layout", None)
                 payload["result"] = result
                 response = session.exchange(payload)
-                collector.set_page(response.get("page"))
+                collector.set_page(response.get("page"), response.get("stacks"))
                 if not viewing_original and (generation != delivered_generation or needs_layout):
                     delivered_snapshot = snapshot
                     delivered_generation = generation
