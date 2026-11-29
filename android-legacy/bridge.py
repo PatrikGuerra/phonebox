@@ -16,6 +16,10 @@ from original_panel import OriginalPanel
 
 PORT = 18765
 AGENT = "http://127.0.0.1:8765"
+DECK_WIDGETS = {"app-dock", "hotkeys", "macro-pad", "window-layouts", "project-launcher", "snippets", "presentation",
+                "display-profiles", "focus-profile", "meeting-controls", "discord-controls", "meeting-profile", "task-runner",
+                "dev-servers", "services", "workflow-runner", "script-pad", "soundboard", "radio", "playlists", "plex-playlists",
+                "audio-routing", "external-mixer", "midi-pad", "osc-pad"}
 
 
 def signature(key, role, nonce, data):
@@ -133,6 +137,16 @@ def execute(command, shortcuts, controls, processes, obs=None, layout=None):
         path = "/api/controls/command/" + kind + "?" + urllib.parse.urlencode(query)
     elif kind == "radio" and op == "toggle" and any(a.get("id") == ident and a.get("kind") == "radio" for a in controls.get("actions", [])):
         path = "/api/controls/command/action?" + urllib.parse.urlencode({"id": ident, "op": "toggle"})
+    elif kind == "deck":
+        items = list(controls.get("actions", [])) + [dict(s, id="shortcut:" + s["id"]) for s in controls.get("shortcuts", [])]
+        target = next((a for a in items if a.get("id") == ident and a.get("available") is not False), None)
+        if not target or op not in {"", "focus", "toggle", "stop"} or (op == "focus" and target.get("kind") not in {"app", "shortcut"}) or (op == "toggle" and target.get("kind") != "radio") or (op == "stop" and target.get("kind") != "server"):
+            raise ValueError("Ação do Control Deck indisponível")
+        path = "/api/controls/command/action?" + urllib.parse.urlencode({"id": ident, "op": op})
+    elif kind == "profile" and any(p.get("id") == ident and p.get("available") is not False for p in controls.get("profiles", [])):
+        path = "/api/controls/command/profile?" + urllib.parse.urlencode({"id": ident})
+    elif kind == "sound-stop" and any(a.get("id") == ident and a.get("kind") in {"sound", "radio"} for a in controls.get("actions", [])):
+        path = "/api/controls/command/sound-stop?" + urllib.parse.urlencode({"id": ident})
     if path is None:
         raise ValueError("Comando não permitido")
     result = api(path, post=True)
@@ -210,11 +224,13 @@ class SnapshotCollector:
         def wants(types): return all_data or has_widget(layout, types, page)
         shortcuts = [{"id": s["id"], "label": s["label"]} for s in config.get("shortcuts", [])]
         controls = {}
-        if wants({"volume", "audio-mixer", "app-volume", "device-volume", "microphone", "audio-inputs", "audio-outputs", "radio"}):
+        if wants({"volume", "audio-mixer", "app-volume", "device-volume", "microphone", "audio-inputs", "audio-outputs"} | DECK_WIDGETS):
             raw = optional("/api/controls/state", {}); audio = raw.get("audio") or {}
             controls = {"audio": {"devices": [{k: item.get(k) for k in ("id", "name", "direction", "volume", "muted", "canControl")} for item in audio.get("devices", [])[:20]],
                                   "sessions": [{k: item.get(k) for k in ("id", "name", "volume", "muted")} for item in audio.get("sessions", [])[:20]]},
-                        "actions": [{k: item.get(k) for k in ("id", "name", "kind", "state")} for item in raw.get("actions", [])[:40] if item.get("kind") == "radio"]}
+                        "actions": [{k: item.get(k) for k in ("id", "name", "kind", "state", "available")} for item in raw.get("actions", [])[:100]],
+                        "shortcuts": [{k: item.get(k) for k in ("id", "name", "kind", "state", "available")} for item in raw.get("shortcuts", [])[:100]],
+                        "profiles": [{k: item.get(k) for k in ("id", "name", "kind", "state", "available")} for item in raw.get("profiles", [])[:40]]}
         processes = optional("/api/procs?top=10", {}).get("groups", []) if wants({"processes", "topprocs"}) else []
         calendar = {"events": calendar_events(optional("/api/calendar", {}))} if wants({"calendar", "agenda", "nextup"}) else {}
         raw_obs = optional("/api/controls/obs", {}) if wants({"obs", "obs-recording", "obs-scenes"}) else {}

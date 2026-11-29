@@ -129,6 +129,19 @@ class BridgeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             bridge.execute('action:{"kind":"media","op":"shutdown"}', [], controls, [])
 
+    @patch("bridge.api", return_value={"ok": True})
+    def test_deck_commands_are_bound_to_configured_targets(self, api):
+        controls = {"actions":[{"id":"build", "kind":"task", "available":True}], "shortcuts":[{"id":"app", "kind":"app"}], "profiles":[{"id":"focus"}]}
+        bridge.execute('action:{"kind":"deck","id":"build","op":""}', [], controls, [])
+        bridge.execute('action:{"kind":"deck","id":"shortcut:app","op":"focus"}', [], controls, [])
+        bridge.execute('action:{"kind":"profile","id":"focus"}', [], controls, [])
+        with self.assertRaises(ValueError): bridge.execute('action:{"kind":"deck","id":"other","op":""}', [], controls, [])
+        with self.assertRaises(ValueError): bridge.execute('action:{"kind":"deck","id":"build","op":"stop"}', [], controls, [])
+        with self.assertRaises(ValueError): bridge.execute('action:{"kind":"profile","id":"other"}', [], controls, [])
+        with self.assertRaises(ValueError): bridge.execute('action:{"kind":"sound-stop","id":"build"}', [], controls, [])
+        controls["actions"].append({"id":"tone", "kind":"sound"})
+        bridge.execute('action:{"kind":"sound-stop","id":"tone"}', [], controls, [])
+
     def test_weather_rejects_invalid_coordinates(self):
         weather = bridge.Weather()
         with patch("bridge.threading.Thread") as thread:

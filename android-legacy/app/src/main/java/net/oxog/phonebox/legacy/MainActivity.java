@@ -376,7 +376,7 @@ public class MainActivity extends Activity {
         if (!radioKey.equals(shownRadio)) {
             shownRadio = radioKey; radioView.removeAllViews();
             if (radio == null || radio.length() == 0) radioView.addView(text("Configure estações no Control Deck do PC", 12, 0xff91a8be, false));
-            else for (int i = 0; i < radio.length(); i++) { JSONObject r = radio.optJSONObject(i); if (r == null) continue;
+            else for (int i = 0; i < radio.length(); i++) { JSONObject r = radio.optJSONObject(i); if (r == null || !r.optString("kind").equals("radio")) continue;
                 LinearLayout row = new LinearLayout(this); radioView.addView(row); button(row, r.optString("name", "Rádio"), "radio", r.optString("id"), "toggle"); }
         }
     }

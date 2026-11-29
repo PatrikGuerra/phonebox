@@ -175,7 +175,8 @@ final class LayoutPanel extends LinearLayout {
 
     private String compatibility(String type, JSONObject options) {
         String allowed;
-        if (type.equals("clock")) allowed = ",weather,";
+        if (deckKinds(type).length() > 0) allowed = ",title,ids,";
+        else if (type.equals("clock")) allowed = ",weather,";
         else if (type.equals("stat") || type.equals("gauge")) allowed = ",metric,";
         else if (type.equals("chart")) allowed = ",metrics,";
         else if (type.equals("shortcuts")) allowed = ",ids,columns,";
@@ -186,7 +187,7 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("counter")) allowed = ",label,step,daily,";
         else if (type.equals("stopwatch")) allowed = ",";
         else if (type.equals("pomodoro")) allowed = ",focus,";
-        else if (type.equals("radio") || type.equals("pagebuttons")) allowed = ",title,";
+        else if (type.equals("radio") || type.equals("pagebuttons")) allowed = ",title,ids,";
         else if (type.equals("obs") || type.equals("obs-recording") || type.equals("obs-scenes")) allowed = ",control,title,";
         else if (type.equals("audio-mixer") || type.equals("app-volume")) allowed = ",title,application,";
         else if (type.equals("device-volume") || type.equals("microphone")) allowed = ",title,device,";
@@ -305,6 +306,7 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("counter")) { renderCounter(data); return; }
             else if (type.equals("checklist")) { renderChecklist(data); return; }
             else if (type.equals("radio")) { renderRadio(data); return; }
+            else if (deckKinds(type).length() > 0) { renderDeck(data); return; }
             else if (type.equals("volume") || type.equals("audio-mixer") || type.equals("app-volume") || type.equals("device-volume") || type.equals("microphone") || type.equals("audio-inputs") || type.equals("audio-outputs")) { renderAudio(data); return; }
             else if (type.equals("obs") || type.equals("obs-recording") || type.equals("obs-scenes")) { renderObs(data); return; }
             else if (type.equals("pagebuttons")) { renderPageButtons(); return; }
@@ -368,9 +370,31 @@ final class LayoutPanel extends LinearLayout {
         }
         void renderRadio(JSONObject data) {
             JSONObject controls = data.optJSONObject("controls"); JSONArray actions = controls == null ? null : controls.optJSONArray("actions"); String key = actions == null ? "[]" : actions.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
-            if (actions != null) for (int i = 0; i < actions.length(); i++) { JSONObject a = actions.optJSONObject(i); if (a == null || !a.optString("kind").equals("radio")) continue; LinearLayout row = new LinearLayout(activity); content.addView(row); addCommand(row, a.optString("name", "Rádio"), "radio", a.optString("id"), "toggle"); }
+            JSONArray ids = options.optJSONArray("ids");
+            if (actions != null) for (int i = 0; i < actions.length(); i++) { JSONObject a = actions.optJSONObject(i); if (a == null || !a.optString("kind").equals("radio") || !selected(ids, a.optString("id"))) continue; LinearLayout row = new LinearLayout(activity); content.addView(row); addCommand(row, a.optString("name", "Rádio"), "radio", a.optString("id"), "toggle"); }
             if (content.getChildCount() == 0) content.addView(activity.text("Configure estações no PC", 12, 0xff91a8be, false));
         }
+        void renderDeck(JSONObject data) {
+            JSONObject controls = data.optJSONObject("controls"); if (controls == null) return;
+            String key = controls.toString() + options.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            String kinds = deckKinds(type); JSONArray ids = options.optJSONArray("ids");
+            for (String group : new String[] {"actions", "shortcuts", "profiles"}) {
+                if (group.equals("profiles") && !type.equals("focus-profile") && !type.equals("meeting-profile")) continue;
+                JSONArray list = controls.optJSONArray(group); if (list == null) continue;
+                for (int i = 0; i < list.length(); i++) { JSONObject item = list.optJSONObject(i); if (item == null) continue;
+                    String itemKind = item.optString("kind"); if (!group.equals("profiles") && !kinds.contains("," + itemKind + ",")) continue;
+                    final String id = (group.equals("shortcuts") ? "shortcut:" : "") + item.optString("id"); if (!selected(ids, id)) continue;
+                    final String kind = group.equals("profiles") ? "profile" : "deck"; final String op = type.equals("app-dock") ? "focus" : "";
+                    LinearLayout row = new LinearLayout(activity); content.addView(row); Button b = activity.actionButton(item.optString("name", id));
+                    row.addView(b, new LayoutParams(0, activity.dp(44), 1)); b.setEnabled(item.isNull("available") || item.optBoolean("available", true));
+                    b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send(kind, id, op, null, null); } });
+                    if (type.equals("dev-servers") && itemKind.equals("server")) addCommand(row, "Parar", "deck", id, "stop");
+                    if (type.equals("soundboard") && itemKind.equals("sound")) addCommand(row, "Parar", "sound-stop", id, "");
+                }
+            }
+            if (content.getChildCount() == 0) content.addView(activity.text("Configure ações no Control Deck do PC", 12, 0xff91a8be, false));
+        }
+        boolean selected(JSONArray ids, String id) { if (ids == null || ids.length() == 0) return true; for (int i = 0; i < ids.length(); i++) if (id.equals(ids.optString(i))) return true; return false; }
         void renderPageButtons() {
             String key = pages.toString() + options.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews(); JSONArray ids = options.optJSONArray("ids");
             for (int i = 0; i < pages.size(); i++) { final int index = i; JSONObject p = pages.get(i); boolean visible = ids == null || ids.length() == 0; if (ids != null) for (int j = 0; j < ids.length(); j++) if (p.optString("id").equals(ids.optString(j))) visible = true; if (!visible) continue;
@@ -406,6 +430,17 @@ final class LayoutPanel extends LinearLayout {
         if (m.equals("net") || m.equals("down") || m.equals("up")) return String.format(java.util.Locale.US, "↓ %.1f  ↑ %.1f KB/s", pc.optDouble("netDownBps", 0) / 1024, pc.optDouble("netUpBps", 0) / 1024);
         if (m.equals("ping")) { JSONObject ping = data.optJSONObject("ping"); return ping == null || ping.isNull("ms") ? "--" : ping.optString("ms") + " ms"; }
         return "Métrica indisponível";
+    }
+    private String deckKinds(String type) {
+        if (type.equals("app-dock")) return ",app,shortcut,"; if (type.equals("hotkeys")) return ",keys,"; if (type.equals("macro-pad")) return ",macro,";
+        if (type.equals("window-layouts")) return ",window-layout,"; if (type.equals("project-launcher")) return ",project,app,"; if (type.equals("snippets")) return ",snippet,text,";
+        if (type.equals("presentation")) return ",presentation,"; if (type.equals("display-profiles")) return ",display-profile,"; if (type.equals("focus-profile")) return ",focus,macro,";
+        if (type.equals("meeting-controls")) return ",meeting,"; if (type.equals("meeting-profile")) return ",meeting,macro,"; if (type.equals("discord-controls")) return ",discord,";
+        if (type.equals("task-runner")) return ",task,"; if (type.equals("script-pad")) return ",task,shortcut,"; if (type.equals("dev-servers")) return ",server,";
+        if (type.equals("services")) return ",service,"; if (type.equals("workflow-runner")) return ",workflow,"; if (type.equals("soundboard")) return ",sound,";
+        if (type.equals("playlists")) return ",playlist,"; if (type.equals("plex-playlists")) return ",plex-playlist,"; if (type.equals("audio-routing")) return ",audio-route,";
+        if (type.equals("external-mixer")) return ",mixer,mixer-mute,"; if (type.equals("midi-pad")) return ",midi,"; if (type.equals("osc-pad")) return ",osc,";
+        return "";
     }
     private String label(String type) {
         if (type.equals("clock")) return "RELÓGIO"; if (type.equals("media")) return "MÍDIA"; if (type.equals("shortcuts") || type.equals("button")) return "ATALHOS";
