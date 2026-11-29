@@ -236,7 +236,7 @@ def main():
                 wants_original = response.get("viewer") == "original"
                 if wants_original != viewing_original:
                     viewing_original = wants_original
-                    if viewing_original: original.start()
+                    if viewing_original: original.set_locale(response.get("locale")); original.start()
                     else: original.stop(); next_poll = 0
                 if viewing_original:
                     if not original.error:

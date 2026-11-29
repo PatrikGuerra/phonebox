@@ -22,5 +22,12 @@ class OriginalPanelTest(unittest.TestCase):
         panel.resize(2, 3)
         self.assertTrue(panel.commands.empty())
 
+    def test_locale_uses_valid_device_language(self):
+        panel = OriginalPanel("http://127.0.0.1:8765")
+        panel.set_locale("pt-BR")
+        self.assertEqual(panel.locale, "pt-BR")
+        panel.set_locale("pt-BR;bad")
+        self.assertEqual(panel.locale, "pt-BR")
+
 
 if __name__ == "__main__": unittest.main()

@@ -2,6 +2,7 @@
 import base64
 import os
 import queue
+import re
 import shutil
 import threading
 import time
@@ -41,6 +42,7 @@ class OriginalPanel:
         self.frame = None
         self.error = None
         self.target_size = (WIDTH, HEIGHT)
+        self.locale = "en-US"
         self.commands = queue.Queue(maxsize=48)
         self.stopped = threading.Event()
         self.thread = None
@@ -83,6 +85,10 @@ class OriginalPanel:
         except queue.Full:
             pass
 
+    def set_locale(self, value):
+        if isinstance(value, str) and re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z]{2,4})?", value):
+            self.locale = value
+
     def _run(self):
         try:
             from playwright.sync_api import sync_playwright
@@ -91,7 +97,7 @@ class OriginalPanel:
                 raise RuntimeError("Browser missing")
             with sync_playwright() as playwright:
                 context = playwright.chromium.launch_persistent_context(self.profile, headless=True, executable_path=executable,
-                                                                         viewport={"width": WIDTH, "height": HEIGHT}, device_scale_factor=1)
+                                                                         viewport={"width": WIDTH, "height": HEIGHT}, device_scale_factor=1, locale=self.locale)
                 try:
                     page = context.pages[0] if context.pages else context.new_page()
                     viewport = {"width": WIDTH, "height": HEIGHT}
