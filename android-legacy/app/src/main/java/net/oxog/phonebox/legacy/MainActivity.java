@@ -3,6 +3,8 @@ package net.oxog.phonebox.legacy;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
@@ -15,6 +17,12 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.EditText;
+import android.widget.SeekBar;
+import android.widget.Toast;
+import android.widget.CheckBox;
+import android.widget.CompoundButton;
+import android.content.DialogInterface;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.*;
@@ -31,7 +39,13 @@ public class MainActivity extends Activity {
     private String pending = "";
     private TextView status;
     private TextView cpuValue, ramValue, diskValue, disksDetail;
-    private LinearLayout buttons;
+    private LinearLayout buttons, processesView, controlsView, radioView, checklistItems;
+    private TextView hardwareDetail, clockView, weatherView, calendarView, mediaView, timerView, noteView, checklistView, obsStatus;
+    private Graph graph, ramGraph;
+    private String shownProcesses = "", shownControls = "", shownRadio = "", previousResult = "";
+    private boolean adjusting;
+    private long timerUntil;
+    private int timerSeconds = 25 * 60;
     private String shownShortcuts = "";
     private final Handler handler = new Handler();
     private final Runnable checkConnection = new Runnable() {
@@ -44,8 +58,17 @@ public class MainActivity extends Activity {
                 cpuValue.setText("--"); ramValue.setText("--"); diskValue.setText("--");
                 disksDetail.setText("Conecte o PC para ver as métricas.");
                 buttons.removeAllViews();
+                processesView.removeAllViews(); controlsView.removeAllViews(); radioView.removeAllViews();
+                hardwareDetail.setText("Aguardando dados do computador.");
+                shownProcesses = ""; shownControls = ""; shownRadio = "";
                 shownShortcuts = "";
             }
+            clockView.setText(new java.text.SimpleDateFormat("HH:mm  •  EEEE, dd MMM", new java.util.Locale("pt", "BR")).format(new java.util.Date()));
+            if (timerUntil > 0) {
+                timerSeconds = (int)Math.max(0, (timerUntil - System.currentTimeMillis() + 999) / 1000);
+                if (timerSeconds == 0) { timerUntil = 0; Toast.makeText(MainActivity.this, "Pomodoro concluído", Toast.LENGTH_LONG).show(); }
+            }
+            timerView.setText(String.format(java.util.Locale.US, "%02d:%02d", timerSeconds / 60, timerSeconds % 60));
             if (active) handler.postDelayed(this, 2000);
         }
     };
@@ -74,6 +97,26 @@ public class MainActivity extends Activity {
         return s.toString();
     }
     private synchronized String takeCommand() { String value = pending; pending = ""; return value; }
+    private synchronized void send(String kind, String id, String op, Integer value, Boolean muted) {
+        try {
+            JSONObject action = new JSONObject(); action.put("kind", kind); action.put("id", id); action.put("op", op);
+            if (value != null) action.put("value", value); if (muted != null) action.put("muted", muted);
+            pending = "action:" + action.toString();
+        } catch (org.json.JSONException ignored) { }
+    }
+
+    private final class Graph extends View {
+        private final float[] values = new float[60]; private int count;
+        private final Paint paint = new Paint(1);
+        Graph() { super(MainActivity.this); }
+        void add(double value) { if (Double.isNaN(value)) return; if (count == values.length) { System.arraycopy(values, 1, values, 0, values.length - 1); count--; } values[count++] = (float)Math.max(0, Math.min(100, value)); invalidate(); }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas); paint.setColor(0xff263a50); paint.setStrokeWidth(dp(1));
+            canvas.drawLine(0, getHeight() / 2, getWidth(), getHeight() / 2, paint);
+            paint.setColor(0xff54dfbd); paint.setStrokeWidth(dp(2));
+            for (int i = 1; i < count; i++) canvas.drawLine((i - 1) * getWidth() / 59f, getHeight() * (1 - values[i - 1] / 100f), i * getWidth() / 59f, getHeight() * (1 - values[i] / 100f), paint);
+        }
+    }
 
     private int dp(float n) { return (int)(n * getResources().getDisplayMetrics().density + .5f); }
     private GradientDrawable shape(int color, int border) {
@@ -97,6 +140,37 @@ public class MainActivity extends Activity {
         card.addView(text(caption, 11, 0xff8ca4ba, false));
         return value;
     }
+    private void section(LinearLayout root, String label) {
+        TextView heading = text(label, 13, 0xffe3edf7, true);
+        LinearLayout.LayoutParams margin = new LinearLayout.LayoutParams(-1, -2); margin.setMargins(0, dp(18), 0, dp(8)); root.addView(heading, margin);
+    }
+    private Button actionButton(String label) {
+        Button b = new Button(this); b.setText(label); b.setTextSize(12); b.setTextColor(0xffeaf4ff);
+        StateListDrawable states = new StateListDrawable(); states.addState(new int[] { android.R.attr.state_pressed }, shape(0xff256451, 0xff54dfbd)); states.addState(new int[] {}, shape(0xff1a2c40, 0xff2c435c)); background(b, states); return b;
+    }
+    private void button(LinearLayout row, String label, final String kind, final String id, final String op) {
+        Button b = actionButton(label); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1); p.setMargins(0, 0, dp(6), dp(6)); row.addView(b, p);
+        b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { send(kind, id, op, null, null); } });
+    }
+    private void editText(final String key, String title, final TextView target) {
+        final android.content.SharedPreferences prefs = getSharedPreferences("widgets", MODE_PRIVATE);
+        final EditText input = new EditText(this); input.setText(prefs.getString(key, "")); input.setMinLines(3);
+        new AlertDialog.Builder(this).setTitle(title).setView(input).setPositiveButton("Salvar", new DialogInterface.OnClickListener() {
+            public void onClick(DialogInterface d, int which) { String value = input.getText().toString(); prefs.edit().putString(key, value).commit(); target.setText(value.length() == 0 ? "Toque para editar" : value); }
+        }).setNegativeButton("Cancelar", null).show();
+    }
+    private void renderChecklist() {
+        final android.content.SharedPreferences prefs = getSharedPreferences("widgets", MODE_PRIVATE);
+        checklistItems.removeAllViews();
+        String[] lines = prefs.getString("checklist", "").split("\n");
+        for (String entry : lines) {
+            final String item = entry.trim(); if (item.length() == 0) continue;
+            CheckBox box = new CheckBox(this); box.setText(item); box.setTextColor(0xffeaf4ff); box.setChecked(prefs.getBoolean("checked:" + item, false));
+            box.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean checked) { prefs.edit().putBoolean("checked:" + item, checked).commit(); } });
+            checklistItems.addView(box);
+        }
+        checklistView.setText("Editar lista");
+    }
     private void makeUi(final String secret) {
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(0xff0a1422);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(18), dp(16), dp(18), dp(20)); scroll.addView(root);
@@ -115,6 +189,46 @@ public class MainActivity extends Activity {
         root.addView(text("ATALHOS", 13, 0xffe3edf7, true));
         TextView hint = text("Toque para controlar seu computador", 11, 0xff91a8be, false); LinearLayout.LayoutParams hintSpace = new LinearLayout.LayoutParams(-1, -2); hintSpace.setMargins(0, dp(3), 0, dp(10)); root.addView(hint, hintSpace);
         buttons = new LinearLayout(this); buttons.setOrientation(LinearLayout.VERTICAL); root.addView(buttons);
+        section(root, "MONITORAMENTO");
+        hardwareDetail = text("Aguardando dados do computador.", 13, 0xffc8d9e9, false); root.addView(hardwareDetail);
+        root.addView(text("CPU • últimos 2 minutos", 11, 0xff91a8be, false));
+        graph = new Graph(); root.addView(graph, new LinearLayout.LayoutParams(-1, dp(65)));
+        root.addView(text("RAM • últimos 2 minutos", 11, 0xff91a8be, false));
+        ramGraph = new Graph(); root.addView(ramGraph, new LinearLayout.LayoutParams(-1, dp(65)));
+        root.addView(text("Processos em destaque", 12, 0xffe3edf7, true));
+        processesView = new LinearLayout(this); processesView.setOrientation(LinearLayout.VERTICAL); root.addView(processesView);
+        section(root, "CONTROLES");
+        mediaView = text("Nenhuma mídia ativa", 13, 0xffc8d9e9, false); root.addView(mediaView);
+        LinearLayout mediaButtons = new LinearLayout(this); root.addView(mediaButtons);
+        button(mediaButtons, "Anterior", "media", "", "prev"); button(mediaButtons, "Reproduzir / pausar", "media", "", "playpause"); button(mediaButtons, "Próxima", "media", "", "next");
+        controlsView = new LinearLayout(this); controlsView.setOrientation(LinearLayout.VERTICAL); root.addView(controlsView);
+        obsStatus = text("OBS indisponível", 12, 0xff91a8be, false); root.addView(obsStatus);
+        LinearLayout obsButtons = new LinearLayout(this); root.addView(obsButtons);
+        button(obsButtons, "OBS gravar", "obs", "", "record"); button(obsButtons, "OBS transmitir", "obs", "", "stream"); button(obsButtons, "OBS microfone", "obs", "", "mic");
+        section(root, "WIDGETS");
+        clockView = text("--:--", 22, 0xff54dfbd, true); root.addView(clockView);
+        weatherView = text("Clima indisponível", 13, 0xffc8d9e9, false); root.addView(weatherView);
+        calendarView = text("Nenhum evento configurado", 13, 0xffc8d9e9, false); root.addView(calendarView);
+        root.addView(text("Rádio • estações configuradas no PC", 12, 0xffe3edf7, true));
+        radioView = new LinearLayout(this); radioView.setOrientation(LinearLayout.VERTICAL); root.addView(radioView);
+        timerView = text("25:00", 24, 0xffeaf4ff, true); root.addView(timerView);
+        LinearLayout timerButtons = new LinearLayout(this); root.addView(timerButtons);
+        Button start = actionButton("Pomodoro iniciar / pausar"); timerButtons.addView(start, new LinearLayout.LayoutParams(0, dp(48), 1));
+        start.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (timerUntil == 0 && timerSeconds > 0) timerUntil = System.currentTimeMillis() + timerSeconds * 1000L; else timerUntil = 0; } });
+        Button reset = actionButton("Reiniciar 25 min"); timerButtons.addView(reset, new LinearLayout.LayoutParams(0, dp(48), 1));
+        reset.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { timerUntil = 0; timerSeconds = 25 * 60; timerView.setText("25:00"); } });
+        final android.content.SharedPreferences widgets = getSharedPreferences("widgets", MODE_PRIVATE);
+        root.addView(text("Notas", 12, 0xffe3edf7, true));
+        noteView = text(widgets.getString("note", "Toque para editar"), 14, 0xffc8d9e9, false); noteView.setPadding(dp(8), dp(8), dp(8), dp(8)); root.addView(noteView);
+        noteView.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { editText("note", "Notas", noteView); } });
+        root.addView(text("Lista de tarefas", 12, 0xffe3edf7, true));
+        checklistItems = new LinearLayout(this); checklistItems.setOrientation(LinearLayout.VERTICAL); root.addView(checklistItems);
+        checklistView = text("Editar lista", 14, 0xff54dfbd, true); checklistView.setPadding(dp(8), dp(8), dp(8), dp(8)); root.addView(checklistView);
+        checklistView.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            final EditText input = new EditText(MainActivity.this); input.setMinLines(3); input.setText(widgets.getString("checklist", ""));
+            new AlertDialog.Builder(MainActivity.this).setTitle("Tarefas: uma por linha").setView(input).setPositiveButton("Salvar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) { widgets.edit().putString("checklist", input.getText().toString()).commit(); renderChecklist(); } }).setNegativeButton("Cancelar", null).show();
+        } });
+        renderChecklist();
         setContentView(scroll);
     }
 
@@ -157,6 +271,72 @@ public class MainActivity extends Activity {
         lastUpdate = System.currentTimeMillis();
         runOnUiThread(new Runnable() { public void run() { render(payload); } });
     }
+    private void renderProcesses(JSONArray list) {
+        String fingerprint = list == null ? "[]" : list.toString();
+        if (fingerprint.equals(shownProcesses)) return;
+        shownProcesses = fingerprint; processesView.removeAllViews();
+        if (list == null || list.length() == 0) { processesView.addView(text("Nenhum processo disponível", 12, 0xff91a8be, false)); return; }
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject p = list.optJSONObject(i); if (p == null) continue;
+            final String name = p.optString("name");
+            Button entry = actionButton(p.optString("title", name) + "  •  " + p.optString("cpu", "--") + "% CPU  •  " + p.optString("memMb", "--") + " MB");
+            entry.setEnabled(!p.optBoolean("locked")); processesView.addView(entry, new LinearLayout.LayoutParams(-1, dp(44)));
+            entry.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                new AlertDialog.Builder(MainActivity.this).setTitle("Encerrar processo?").setMessage("Encerrar todas as instâncias de " + name + "? Dados não salvos podem ser perdidos.")
+                    .setPositiveButton("Encerrar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) { send("kill", name, "", null, null); } }).setNegativeButton("Cancelar", null).show();
+            } });
+        }
+    }
+    private void audioItem(JSONObject item, final String kind) {
+        final String id = item.optString("id"); final boolean muted = item.optBoolean("muted");
+        LinearLayout row = new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL); controlsView.addView(row);
+        TextView label = text(item.optString("name", id), 12, 0xffc8d9e9, false); row.addView(label, new LinearLayout.LayoutParams(0, -2, 2));
+        SeekBar volume = new SeekBar(this); volume.setMax(100); volume.setProgress(item.optInt("volume", 0)); row.addView(volume, new LinearLayout.LayoutParams(0, dp(48), 2));
+        volume.setEnabled(!"device".equals(kind) || item.optBoolean("canControl"));
+        volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar bar, int value, boolean fromUser) { }
+            public void onStartTrackingTouch(SeekBar bar) { adjusting = true; }
+            public void onStopTrackingTouch(SeekBar bar) { adjusting = false; send(kind, id, "", bar.getProgress(), null); }
+        });
+        Button mute = actionButton(muted ? "Ativar" : "Mudo"); row.addView(mute, new LinearLayout.LayoutParams(dp(75), dp(45)));
+        mute.setEnabled(!"device".equals(kind) || item.optBoolean("canControl"));
+        mute.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { send(kind, id, "", null, !muted); } });
+    }
+    private void renderControls(JSONObject controls) {
+        if (controls == null || adjusting) return;
+        JSONObject audio = controls.optJSONObject("audio"); String fingerprint = audio == null ? "{}" : audio.toString();
+        if (!fingerprint.equals(shownControls)) {
+            shownControls = fingerprint; controlsView.removeAllViews(); int count = 0;
+            if (audio != null) for (String key : new String[] {"devices", "sessions"}) {
+                JSONArray items = audio.optJSONArray(key); if (items == null) continue;
+                for (int i = 0; i < items.length(); i++) { JSONObject item = items.optJSONObject(i); if (item != null) { audioItem(item, "devices".equals(key) ? "device" : "session"); count++; } }
+            }
+            if (count == 0) controlsView.addView(text("Dispositivos de áudio indisponíveis", 12, 0xff91a8be, false));
+        }
+        JSONArray radio = controls.optJSONArray("actions"); String radioKey = radio == null ? "[]" : radio.toString();
+        if (!radioKey.equals(shownRadio)) {
+            shownRadio = radioKey; radioView.removeAllViews();
+            if (radio == null || radio.length() == 0) radioView.addView(text("Configure estações no Control Deck do PC", 12, 0xff91a8be, false));
+            else for (int i = 0; i < radio.length(); i++) { JSONObject r = radio.optJSONObject(i); if (r == null) continue;
+                LinearLayout row = new LinearLayout(this); radioView.addView(row); button(row, r.optString("name", "Rádio"), "radio", r.optString("id"), "toggle"); }
+        }
+    }
+    private void renderExtras(JSONObject payload, JSONObject pc) {
+        graph.add(pc.optDouble("cpu", Double.NaN));
+        double total = pc.optDouble("ramTotalGb", 0); if (total > 0) ramGraph.add(pc.optDouble("ramUsedGb", 0) * 100 / total);
+        JSONObject gpu = pc.optJSONObject("gpu"), ping = payload.optJSONObject("ping");
+        String gpuText = gpu == null ? "GPU indisponível" : gpu.optString("name", "GPU") + " • " + gpu.optString("util", "--") + "% • " + gpu.optString("temp", "--") + " °C";
+        hardwareDetail.setText(gpuText + "\nRede ↓ " + String.format(java.util.Locale.US, "%.1f", pc.optDouble("netDownBps", 0) / 1024) + " KB/s  ↑ " + String.format(java.util.Locale.US, "%.1f", pc.optDouble("netUpBps", 0) / 1024) + " KB/s  •  Ping " + (ping == null || ping.isNull("ms") ? "--" : ping.optString("ms")) + " ms");
+        renderProcesses(payload.optJSONArray("processes")); renderControls(payload.optJSONObject("controls"));
+        JSONObject obs = payload.optJSONObject("obs"); obsStatus.setText(obs != null && obs.optBoolean("connected") ? "OBS conectado" : "OBS indisponível • configure no PC");
+        JSONObject media = payload.optJSONObject("media"); mediaView.setText(media == null ? "Nenhuma mídia ativa" : media.optString("title", "Mídia") + " • " + media.optString("artist", "") + (media.optBoolean("playing") ? "  ▶" : "  ❚❚"));
+        JSONObject weather = payload.optJSONObject("weather"); weatherView.setText(weather == null ? "Clima indisponível • configure a cidade no PC" : weather.optString("city") + " • " + weather.optString("temperature", "--") + " °C");
+        JSONObject calendar = payload.optJSONObject("calendar"); JSONArray events = calendar == null ? null : calendar.optJSONArray("events");
+        if (events == null || events.length() == 0) calendarView.setText("Nenhum evento configurado");
+        else { StringBuilder upcoming = new StringBuilder("Agenda"); for (int i = 0; i < Math.min(3, events.length()); i++) { JSONObject e = events.optJSONObject(i); if (e != null) upcoming.append("\n").append(new java.text.SimpleDateFormat("dd/MM HH:mm", new java.util.Locale("pt", "BR")).format(new java.util.Date(e.optLong("start")))).append(" • ").append(e.optString("title")); } calendarView.setText(upcoming.toString()); }
+        String result = payload.optString("result", ""); if ("null".equals(result)) result = "";
+        if (result.length() > 0 && !result.equals(previousResult)) Toast.makeText(this, result, Toast.LENGTH_LONG).show(); previousResult = result;
+    }
     private void render(JSONObject payload) {
         JSONObject pc = payload.optJSONObject("pc");
         if (pc == null) { status.setText("●  AGENTE INDISPONÍVEL"); status.setTextColor(0xffffbe68); return; }
@@ -168,6 +348,7 @@ public class MainActivity extends Activity {
         diskValue.setText("--");
         if (disks != null) for (int i = 0; i < disks.length(); i++) { JSONObject d = disks.optJSONObject(i); if (d != null) { if (i == 0) diskValue.setText(d.optString("usedGb", "--") + " GB"); detail.append("   •   ").append(d.optString("name")).append(" ").append(d.optString("usedGb")).append(" / ").append(d.optString("totalGb")).append(" GB"); } }
         disksDetail.setText(detail.toString());
+        renderExtras(payload, pc);
         JSONArray list = payload.optJSONArray("shortcuts");
         String fingerprint = list == null ? "[]" : list.toString();
         if (fingerprint.equals(shownShortcuts)) return;

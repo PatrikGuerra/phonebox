@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 import bridge
 
 
@@ -9,6 +10,39 @@ class BridgeTest(unittest.TestCase):
         self.assertNotEqual(signed, bridge.signature(key, "tablet", "abc", "payload"))
         self.assertNotEqual(signed, bridge.signature(key, "host", "def", "payload"))
         self.assertNotEqual(signed, bridge.signature(key, "host", "abc", "other"))
+
+    @patch("bridge.api", return_value={"ok": True})
+    def test_controls_only_forward_known_targets(self, api):
+        controls = {"audio": {"devices": [{"id": "speaker", "canControl": True}]}, "actions": []}
+        bridge.execute('action:{"kind":"device","id":"speaker","value":40}', [], controls, [])
+        self.assertIn("/api/controls/command/device?", api.call_args.args[0])
+        with self.assertRaises(ValueError):
+            bridge.execute('action:{"kind":"device","id":"other","value":40}', [], controls, [])
+        with self.assertRaises(ValueError):
+            bridge.execute('action:{"kind":"device","id":"speaker","value":101}', [], controls, [])
+        with self.assertRaises(ValueError):
+            bridge.execute('action:{"kind":"kill","id":"protected"}', [], controls, [{"name":"protected", "locked":True}])
+
+    @patch("bridge.api", return_value={"ok": False, "error": "desativado"})
+    def test_agent_rejection_is_reported(self, api):
+        with self.assertRaisesRegex(ValueError, "desativado"):
+            bridge.execute('action:{"kind":"media","op":"next"}', [], {}, [])
+
+    @patch("bridge.api", return_value={"ok": True})
+    def test_radio_and_process_must_be_in_snapshot(self, api):
+        controls = {"actions": [{"id":"radio-1", "kind":"radio"}]}
+        bridge.execute('action:{"kind":"radio","id":"radio-1","op":"toggle"}', [], controls, [])
+        bridge.execute('action:{"kind":"kill","id":"test.exe"}', [], controls, [{"name":"test.exe", "locked":False}])
+        with self.assertRaises(ValueError):
+            bridge.execute('action:{"kind":"radio","id":"other","op":"toggle"}', [], controls, [])
+        with self.assertRaises(ValueError):
+            bridge.execute('action:{"kind":"media","op":"shutdown"}', [], controls, [])
+
+    def test_weather_rejects_invalid_coordinates(self):
+        weather = bridge.Weather()
+        with patch("bridge.threading.Thread") as thread:
+            weather.update({"weather":{"lat":1000, "lon":0}})
+            thread.assert_not_called()
 
 
 if __name__ == "__main__":

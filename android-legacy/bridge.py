@@ -7,6 +7,7 @@ import re
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -23,7 +24,91 @@ def signature(key, role, nonce, data):
 def api(path, post=False):
     request = urllib.request.Request(AGENT + path, data=b"" if post else None)
     with urllib.request.urlopen(request, timeout=4) as response:
-        return json.load(response) if not post else None
+        body = response.read()
+        return json.loads(body) if body else None
+
+
+def optional(path, fallback):
+    try:
+        return api(path)
+    except (OSError, ValueError):
+        return fallback
+
+
+def execute(command, shortcuts, controls, processes):
+    """Only forward actions for controls present in the latest agent snapshot."""
+    if not command:
+        return None
+    if not command.startswith("action:"):
+        if command not in {s["id"] for s in shortcuts}:
+            raise ValueError("Atalho desconhecido")
+        return api("/api/run/" + urllib.parse.quote(command, safe=""), post=True)
+    action = json.loads(command[7:])
+    if not isinstance(action, dict):
+        raise ValueError("Comando inválido")
+    kind, op, ident = action.get("kind"), action.get("op", ""), action.get("id", "")
+    if not all(isinstance(x, str) and len(x) <= 2048 for x in (kind, op, ident)):
+        raise ValueError("Comando inválido")
+    path = None
+    if kind == "media" and op in {"prev", "next", "playpause"}:
+        path = "/api/media/" + op
+    elif kind == "obs" and op in {"record", "stream", "pause", "mic"}:
+        path = ("/api/obs/" if op == "mic" else "/api/controls/obs/") + op
+    elif kind == "kill" and any(p.get("name") == ident and not p.get("locked") for p in processes):
+        path = "/api/procs/kill?" + urllib.parse.urlencode({"name": ident})
+    elif kind in {"device", "session"}:
+        audio = controls.get("audio") or {}
+        entries = audio.get("devices" if kind == "device" else "sessions") or []
+        if not any(x.get("id") == ident and (kind != "device" or x.get("canControl")) for x in entries):
+            raise ValueError("Controle de áudio indisponível")
+        query = {"id": ident}
+        if type(action.get("value")) is int and 0 <= action["value"] <= 100:
+            query["value"] = action["value"]
+        elif type(action.get("muted")) is bool:
+            query["muted"] = str(action["muted"]).lower()
+        else:
+            raise ValueError("Volume inválido")
+        path = "/api/controls/command/" + kind + "?" + urllib.parse.urlencode(query)
+    elif kind == "radio" and op == "toggle" and any(a.get("id") == ident and a.get("kind") == "radio" for a in controls.get("actions", [])):
+        path = "/api/controls/command/action?" + urllib.parse.urlencode({"id": ident, "op": "toggle"})
+    if path is None:
+        raise ValueError("Comando não permitido")
+    result = api(path, post=True)
+    if isinstance(result, dict) and (result.get("ok") is False or result.get("error")):
+        raise ValueError(result.get("error") or "Controle indisponível")
+    return result
+
+
+class Weather:
+    def __init__(self):
+        self.value = None
+        self.next_update = 0
+        self.location = None
+        self.loading = False
+
+    def update(self, config):
+        weather = config.get("weather") or {}
+        lat, lon = weather.get("lat"), weather.get("lon")
+        if type(lat) not in (int, float) or type(lon) not in (int, float) or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            return
+        location = (lat, lon, str(weather.get("city") or ""))
+        if self.loading or (self.location == location and time.monotonic() < self.next_update):
+            return
+        self.location, self.loading = location, True
+        threading.Thread(target=self._fetch, args=(location,), daemon=True).start()
+
+    def _fetch(self, location):
+        try:
+            query = urllib.parse.urlencode({"latitude": location[0], "longitude": location[1], "current": "temperature_2m,weather_code", "timezone": "auto"})
+            with urllib.request.urlopen("https://api.open-meteo.com/v1/forecast?" + query, timeout=8) as response:
+                data = json.load(response)
+            self.value = {"city": location[2], "temperature": data["current"]["temperature_2m"], "code": data["current"]["weather_code"]}
+            self.next_update = time.monotonic() + 840
+        except (OSError, ValueError, KeyError):
+            self.value = None
+            self.next_update = time.monotonic() + 60
+        finally:
+            self.loading = False
 
 
 def exchange(key, payload):
@@ -50,15 +135,32 @@ def main():
     key = bytes.fromhex(code)
     subprocess.run(["adb", "forward", "tcp:%d" % PORT, "tcp:%d" % PORT], check=True, stdout=subprocess.DEVNULL)
     print("Conectando ao tablet e ao agente PhoneBox. Ctrl+C encerra.")
+    weather = Weather()
+    result = None
     try:
         while True:
             try:
                 state = api("/api/state")
                 config = api("/api/config")["config"]
                 shortcuts = [{"id": s["id"], "label": s["label"]} for s in config.get("shortcuts", [])]
-                command = exchange(key, {"pc": state.get("pc"), "shortcuts": shortcuts})
-                if command and command in {s["id"] for s in shortcuts}:
-                    api("/api/run/" + urllib.parse.quote(command, safe=""), post=True)
+                raw_controls = optional("/api/controls/state", {})
+                audio = raw_controls.get("audio") or {}
+                controls = {"audio": {"devices": [{k: item.get(k) for k in ("id", "name", "direction", "volume", "muted", "canControl")} for item in audio.get("devices", [])[:20]],
+                                      "sessions": [{k: item.get(k) for k in ("id", "name", "volume", "muted")} for item in audio.get("sessions", [])[:20]]},
+                            "actions": [{k: item.get(k) for k in ("id", "name", "kind", "state")} for item in raw_controls.get("actions", [])[:40] if item.get("kind") == "radio"]}
+                processes = optional("/api/procs?top=10", {}).get("groups", [])
+                calendar = optional("/api/calendar", {})
+                obs = optional("/api/controls/obs", {})
+                weather.update(config)
+                command = exchange(key, {"pc": state.get("pc"), "ping": state.get("ping"), "media": state.get("media"), "shortcuts": shortcuts,
+                                         "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": weather.value, "result": result})
+                result = None
+                if command:
+                    try:
+                        execute(command, shortcuts, controls, processes)
+                        result = "Comando enviado"
+                    except (OSError, ValueError, KeyError, TypeError) as exc:
+                        result = "Falha: " + str(exc)
             except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
                 print("Aguardando conexão:", exc, flush=True)
                 # ADB can discard the forwarding rule after a USB disconnect.
