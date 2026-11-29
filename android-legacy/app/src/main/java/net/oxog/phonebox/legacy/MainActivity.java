@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
                 status.setText("●  AGUARDANDO USB");
                 status.setTextColor(Color.rgb(255, 190, 104));
                 cpuValue.setText("--"); ramValue.setText("--"); diskValue.setText("--");
+                clockView.setText("Relógio do PC indisponível");
                 disksDetail.setText("Conecte o PC para ver as métricas.");
                 buttons.removeAllViews();
                 processesView.removeAllViews(); controlsView.removeAllViews(); radioView.removeAllViews();
@@ -63,7 +64,6 @@ public class MainActivity extends Activity {
                 obsScenes.removeAllViews(); shownProcesses = ""; shownControls = ""; shownRadio = ""; shownObs = "";
                 shownShortcuts = "";
             }
-            clockView.setText(new java.text.SimpleDateFormat("HH:mm  •  EEEE, dd MMM", new java.util.Locale("pt", "BR")).format(new java.util.Date()));
             if (timerUntil > 0) {
                 timerSeconds = (int)Math.max(0, (timerUntil - System.currentTimeMillis() + 999) / 1000);
                 if (timerSeconds == 0) { timerUntil = 0; Toast.makeText(MainActivity.this, "Pomodoro concluído", Toast.LENGTH_LONG).show(); }
@@ -337,6 +337,7 @@ public class MainActivity extends Activity {
         }
     }
     private void renderExtras(JSONObject payload, JSONObject pc) {
+        clockView.setText(payload.optString("clock", "--:--"));
         graph.add(pc.optDouble("cpu", Double.NaN));
         double total = pc.optDouble("ramTotalGb", 0); if (total > 0) ramGraph.add(pc.optDouble("ramUsedGb", 0) * 100 / total);
         JSONObject gpu = pc.optJSONObject("gpu"), ping = payload.optJSONObject("ping");
@@ -355,7 +356,7 @@ public class MainActivity extends Activity {
             weatherView.setText(weather.optString("city") + " • " + weather.optString("temperature", "--") + " °C • " + condition); }
         JSONObject calendar = payload.optJSONObject("calendar"); JSONArray events = calendar == null ? null : calendar.optJSONArray("events");
         if (events == null || events.length() == 0) calendarView.setText("Nenhum evento configurado");
-        else { StringBuilder upcoming = new StringBuilder("Agenda"); for (int i = 0; i < Math.min(3, events.length()); i++) { JSONObject e = events.optJSONObject(i); if (e != null) upcoming.append("\n").append(new java.text.SimpleDateFormat("dd/MM HH:mm", new java.util.Locale("pt", "BR")).format(new java.util.Date(e.optLong("start")))).append(" • ").append(e.optString("title")); } calendarView.setText(upcoming.toString()); }
+        else { StringBuilder upcoming = new StringBuilder("Agenda"); for (int i = 0; i < Math.min(3, events.length()); i++) { JSONObject e = events.optJSONObject(i); if (e != null) upcoming.append("\n").append(e.optString("date", "--")).append(" • ").append(e.optString("title")); } calendarView.setText(upcoming.toString()); }
         String result = payload.optString("result", ""); if ("null".equals(result)) result = "";
         if (result.length() > 0 && !result.equals(previousResult)) Toast.makeText(this, result, Toast.LENGTH_LONG).show(); previousResult = result;
     }

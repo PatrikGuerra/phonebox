@@ -1,5 +1,6 @@
 """USB bridge for the Android 2.3 panel. Requires a running PhoneBox agent."""
 import getpass
+import datetime
 import hashlib
 import hmac
 import json
@@ -33,6 +34,16 @@ def optional(path, fallback):
         return api(path)
     except (OSError, ValueError):
         return fallback
+
+
+def calendar_events(calendar):
+    events = []
+    for event in calendar.get("events", [])[:3]:
+        timestamp = event.get("start")
+        if type(timestamp) in (int, float) and 0 <= timestamp <= 4102444800000:
+            events.append({"title": str(event.get("title", ""))[:160],
+                           "date": datetime.datetime.fromtimestamp(timestamp / 1000).strftime("%d/%m %H:%M")})
+    return events
 
 
 def execute(command, shortcuts, controls, processes, obs=None):
@@ -154,12 +165,13 @@ def main():
                             "actions": [{k: item.get(k) for k in ("id", "name", "kind", "state")} for item in raw_controls.get("actions", [])[:40] if item.get("kind") == "radio"]}
                 processes = optional("/api/procs?top=10", {}).get("groups", [])
                 raw_calendar = optional("/api/calendar", {})
-                calendar = {"events": [{"title": str(e.get("title", ""))[:160], "start": e.get("start", 0)} for e in raw_calendar.get("events", [])[:3]]}
+                calendar = {"events": calendar_events(raw_calendar)}
                 raw_obs = optional("/api/controls/obs", {})
                 obs = {"connected": bool(raw_obs.get("connected")), "scenes": [s for s in raw_obs.get("scenes", [])[:50] if isinstance(s, str) and len(s) <= 256]}
                 weather.update(config)
                 command = exchange(key, {"pc": state.get("pc"), "ping": state.get("ping"), "media": state.get("media"), "shortcuts": shortcuts,
-                                         "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": weather.value, "result": result})
+                                         "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": weather.value, "result": result,
+                                         "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")})
                 result = None
                 if command:
                     try:

@@ -44,6 +44,11 @@ class BridgeTest(unittest.TestCase):
             weather.update({"weather":{"lat":1000, "lon":0}})
             thread.assert_not_called()
 
+    def test_calendar_uses_pc_timezone_and_ignores_invalid_dates(self):
+        events = bridge.calendar_events({"events":[{"title":"Reunião", "start": 1700000000000}, {"title":"Inválido", "start": -1}]})
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["date"], bridge.datetime.datetime.fromtimestamp(1700000000).strftime("%d/%m %H:%M"))
+
     @patch("bridge.api", return_value={"ok": True})
     def test_obs_scene_must_be_advertised(self, api):
         bridge.execute('action:{"kind":"obs","op":"scene","id":"Live"}', [], {}, [], {"scenes":["Live"]})
