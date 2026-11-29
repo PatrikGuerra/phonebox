@@ -2,11 +2,23 @@ import unittest
 import json
 import socket
 import threading
+import datetime
 from unittest.mock import patch
 import bridge
 
 
 class BridgeTest(unittest.TestCase):
+    def test_timezone_offsets_use_pc_database_for_visible_page_and_dst(self):
+        layout = {"pages":[{"id":"home", "widgets":[{"type":"worldclock", "options":{"zones":["São Paulo=America/Sao_Paulo", "NY=America/New_York", "Invalid=Not/A_Zone"]}}, {"type":"analog", "options":{"zone":"Asia/Tokyo"}}]}, {"id":"other", "widgets":[{"type":"analog", "options":{"zone":"Europe/London"}}]}]}
+        winter = bridge.timezone_offsets(layout, "home", datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc))
+        summer = bridge.timezone_offsets(layout, "home", datetime.datetime(2026, 7, 1, tzinfo=datetime.timezone.utc))
+        self.assertEqual(winter["America/Sao_Paulo"], -3 * 3600000)
+        self.assertEqual(winter["Asia/Tokyo"], 9 * 3600000)
+        self.assertEqual(winter["America/New_York"], -5 * 3600000)
+        self.assertEqual(summer["America/New_York"], -4 * 3600000)
+        self.assertNotIn("Europe/London", winter)
+        self.assertNotIn("Not/A_Zone", winter)
+
     def test_trackpad_requires_opt_in_and_limits_movement(self):
         layout = {"pages":[{"id":"home", "widgets":[{"type":"trackpad", "options":{"control":True}}]}]}
         with patch("bridge.trackpad_api") as send:

@@ -12,6 +12,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from original_panel import OriginalPanel
 
 PORT = 18765
@@ -87,6 +88,24 @@ def has_widget(layout, types, page=None):
 def visible_widgets(layout, page, kind):
     return [w for p in layout.get("pages", []) if p.get("enabled", True) and (not page or page == "__dashboard__" or p.get("id") == page)
             for w in (p.get("widgets") or []) if w.get("type") == kind]
+
+
+def timezone_offsets(layout, page, now):
+    zones = set()
+    for widget in visible_widgets(layout, page, "analog"):
+        zones.add((widget.get("options") or {}).get("zone", ""))
+    for widget in visible_widgets(layout, page, "worldclock"):
+        listed = (widget.get("options") or {}).get("zones") or []
+        if isinstance(listed, list):
+            zones.update(x.split("=", 1)[-1].strip() for x in listed if isinstance(x, str))
+    offsets = {}
+    for zone in sorted(z for z in zones if isinstance(z, str) and 0 < len(z) <= 128)[:40]:
+        try:
+            offset = now.astimezone(ZoneInfo(zone)).utcoffset()
+            if offset is not None: offsets[zone] = int(offset.total_seconds() * 1000)
+        except (ZoneInfoNotFoundError, ValueError, OSError):
+            pass
+    return offsets
 
 
 def ha_items(options):
@@ -351,6 +370,7 @@ class SnapshotCollector:
                    "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status"}) else None,
                    "meetingObs": state.get("obs") if wants({"meeting-status"}) else None,
                    "epochMs": int(time.time() * 1000), "utcOffsetMs": int(datetime.datetime.now().astimezone().utcoffset().total_seconds() * 1000),
+                   "timezoneOffsets": timezone_offsets(layout, page, datetime.datetime.now(datetime.timezone.utc)),
                    "agentOffline": False, "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")}
         return {"payload": payload, "shortcuts": shortcuts, "controls": controls, "processes": processes, "obs": obs, "layout": layout}
 
