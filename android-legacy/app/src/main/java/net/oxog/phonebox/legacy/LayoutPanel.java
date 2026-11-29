@@ -182,6 +182,8 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("shortcuts")) allowed = ",ids,columns,";
         else if (type.equals("button")) allowed = ",id,";
         else if (type.equals("note") || type.equals("label")) allowed = ",text,";
+        else if (type.equals("push")) allowed = ",key,title,unit,";
+        else if (type.equals("inbox")) allowed = ",";
         else if (type.equals("processes")) allowed = ",allowKill,";
         else if (type.equals("checklist")) allowed = ",items,daily,title,";
         else if (type.equals("counter")) allowed = ",label,step,daily,";
@@ -196,7 +198,9 @@ final class LayoutPanel extends LinearLayout {
         StringBuilder unsupported = new StringBuilder(); java.util.Iterator<String> keys = options.keys();
         while (keys.hasNext()) { String key = keys.next(); if (!options.isNull(key) && !allowed.contains("," + key + ",")) { if (unsupported.length() > 0) unsupported.append(", "); unsupported.append(key); } }
         String limitation = "";
-        if (type.equals("stopwatch")) limitation = "marcação de voltas";
+        if (type.equals("push")) limitation = "estilos gráficos e valores grandes";
+        else if (type.equals("inbox")) limitation = "histórico limitado à sessão da ponte e sem botão limpar";
+        else if (type.equals("stopwatch")) limitation = "marcação de voltas";
         else if (type.equals("gauge")) limitation = "medidor gráfico";
         else if (type.equals("forecast")) limitation = "previsão horária e diária";
         else if (type.equals("media") || type.equals("media-remote")) limitation = "capa e barra de progresso";
@@ -315,6 +319,19 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("processes") || type.equals("topprocs")) { renderProcesses(data); return; }
             else if (type.equals("label")) value = options.optString("text", "");
             else if (type.equals("note")) { value = options.optString("text", "Toque para editar"); box.setOnClickListener(new OnClickListener() { public void onClick(View v) { editNote(); } }); }
+            else if (type.equals("push")) {
+                String key = options.optString("key", "my-value"); JSONObject pushed = data.optJSONObject("pushed"); JSONObject item = pushed == null ? null : pushed.optJSONObject(key);
+                if (item == null || item.isNull("data")) value = "Sem dados: " + key;
+                else { Object raw = item.opt("data"); JSONObject details = raw instanceof JSONObject ? (JSONObject)raw : null;
+                    if (details == null) value = String.valueOf(raw);
+                    else { StringBuilder text = new StringBuilder(); Object v = details.opt("value"); if (v != null && v != JSONObject.NULL) text.append(v);
+                        String unit = details.optString("unit", options.optString("unit", "")); if (unit.length() > 0) text.append(" ").append(unit);
+                        String sub = details.optString("sub", ""); if (sub.length() > 0) text.append("\n").append(sub);
+                        JSONArray items = details.optJSONArray("items"); if (items != null) for (int i = 0; i < Math.min(20, items.length()); i++) { Object entry = items.opt(i); if (entry instanceof JSONObject) { JSONObject row = (JSONObject)entry; text.append("\n").append(row.optString("label", row.optString("name", row.optString("title", "")))).append(": ").append(row.optString("value", row.optString("status", ""))); } else text.append("\n").append(String.valueOf(entry)); }
+                        value = text.length() == 0 ? details.toString() : text.toString(); }
+                    if (details == null && options.optString("unit", "").length() > 0) value += " " + options.optString("unit"); }
+            }
+            else if (type.equals("inbox")) { JSONArray notes = data.optJSONArray("notifications"); StringBuilder text = new StringBuilder(); if (notes != null) for (int i = 0; i < notes.length(); i++) { JSONObject n = notes.optJSONObject(i); if (n == null) continue; if (text.length() > 0) text.append("\n\n"); text.append(n.optString("title")); if (n.optString("text").length() > 0) { if (n.optString("title").length() > 0) text.append("\n"); text.append(n.optString("text")); } } value = text.length() == 0 ? "Nenhuma notificação" : text.toString(); }
             else if (type.equals("timer") || type.equals("pomodoro") || type.equals("stopwatch")) { tick(); return; }
             else if (type.equals("counter")) { renderCounter(data); return; }
             else if (type.equals("checklist")) { renderChecklist(data); return; }

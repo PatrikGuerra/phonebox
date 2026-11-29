@@ -7,6 +7,35 @@ import bridge
 
 
 class BridgeTest(unittest.TestCase):
+    def test_push_values_only_for_visible_page_and_notifications_follow_sequence(self):
+        config = {"pages":[{"id":"home", "widgets":[{"type":"push", "options":{"key":"build"}}, {"type":"inbox"}]}, {"id":"other", "widgets":[{"type":"push", "options":{"key":"private"}}]}]}
+        calls = []
+        def fake(path, post=False):
+            calls.append(path)
+            if path == "/api/config": return {"config":config}
+            if path == "/api/state": return {"pc":{}, "evSeq":10}
+            if path == "/api/state?ev=10": return {"pc":{}, "evSeq":11, "events":[{"kind":"notify", "data":{"title":"CI", "text":"OK"}}]}
+            if path == "/api/push/build": return {"data":{"value":42}}
+            return {}
+        collector = bridge.SnapshotCollector()
+        with patch("bridge.api", side_effect=fake):
+            first = collector.collect("home"); second = collector.collect("home")
+        self.assertEqual(first["payload"]["pushed"]["build"]["data"]["value"], 42)
+        self.assertNotIn("/api/push/private", calls)
+        self.assertEqual(second["payload"]["notifications"][0]["title"], "CI")
+        self.assertEqual(first["payload"]["notifications"], [])
+
+    def test_collector_recovers_notification_sequence_after_agent_restart(self):
+        collector = bridge.SnapshotCollector(); collector.event_seq = 90
+        def fake(path, post=False):
+            if path == "/api/config": return {"config":{"pages":[]}}
+            if path == "/api/state?ev=90": return {"pc":{}, "evSeq":2}
+            if path == "/api/state?ev=0": return {"pc":{}, "evSeq":2, "events":[{"kind":"notify", "data":{"text":"new"}}]}
+            return {}
+        with patch("bridge.api", side_effect=fake):
+            collector.collect("home"); result = collector.collect("home")
+        self.assertEqual(result["payload"]["notifications"][0]["text"], "new")
+
     def test_authenticated_exchange_preserves_viewer_selection(self):
         client, device = socket.socketpair()
         key, nonce = bytes(range(16)), "a" * 32

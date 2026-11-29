@@ -197,6 +197,8 @@ class SnapshotCollector:
         self.page = None
         self.snapshot = None
         self.generation = 0
+        self.event_seq = None
+        self.notifications = []
         self.stopped = False
         self.thread = threading.Thread(target=self._run, daemon=True)
 
@@ -218,12 +220,33 @@ class SnapshotCollector:
             return self.snapshot, self.generation
 
     def collect(self, page):
-        state = api("/api/state")
+        state = api("/api/state" + ("?ev=" + str(self.event_seq) if self.event_seq is not None else ""))
+        seq = state.get("evSeq")
+        if type(seq) is int:
+            if self.event_seq is not None and seq < self.event_seq:
+                self.event_seq = 0
+            else:
+                for event in state.get("events") or []:
+                    if event.get("kind") == "notify" and isinstance(event.get("data"), dict):
+                        item = event["data"]
+                        self.notifications.insert(0, {k: str(item.get(k) or "")[:300] for k in ("title", "text", "level")})
+                del self.notifications[20:]
+                self.event_seq = seq
         response = api("/api/config")
         config = response["config"]
         layout = panel_layout(config, response.get("version"))
         all_data = not page or page == "__dashboard__"
         def wants(types): return all_data or has_widget(layout, types, page)
+        pushed = {}
+        if wants({"push"}):
+            keys = {str((w.get("options") or {}).get("key") or "my-value") for p in layout.get("pages", [])
+                    if p.get("enabled", True) and (all_data or p.get("id") == page)
+                    for w in (p.get("widgets") or []) if w.get("type") == "push"}
+            for key in sorted(keys)[:16]:
+                if re.fullmatch(r"[a-zA-Z0-9._-]{1,64}", key):
+                    item = optional("/api/push/" + urllib.parse.quote(key, safe=""), None)
+                    if isinstance(item, dict) and len(json.dumps(item, ensure_ascii=True)) <= 1024:
+                        pushed[key] = item
         shortcuts = [{"id": s["id"], "label": s["label"]} for s in config.get("shortcuts", [])]
         controls = {}
         if wants({"volume", "audio-mixer", "app-volume", "device-volume", "microphone", "audio-inputs", "audio-outputs"} | DECK_WIDGETS):
@@ -249,7 +272,7 @@ class SnapshotCollector:
         if wants({"clock", "weather", "forecast"}): self.weather.update(config)
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "media": state.get("media"), "shortcuts": shortcuts,
                    "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": self.weather.value,
-                   "layout": layout, "quotas": quotas, "work": work, "agentOffline": False, "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")}
+                   "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:], "agentOffline": False, "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")}
         return {"payload": payload, "shortcuts": shortcuts, "controls": controls, "processes": processes, "obs": obs, "layout": layout}
 
     def _run(self):
