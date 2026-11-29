@@ -93,7 +93,8 @@ def visible_widgets(layout, page, kind):
 def timezone_offsets(layout, page, now):
     zones = set()
     for widget in visible_widgets(layout, page, "analog"):
-        zones.add((widget.get("options") or {}).get("zone", ""))
+        zone = (widget.get("options") or {}).get("zone", "")
+        if isinstance(zone, str): zones.add(zone.strip())
     for widget in visible_widgets(layout, page, "worldclock"):
         listed = (widget.get("options") or {}).get("zones") or []
         if isinstance(listed, list):

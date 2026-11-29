@@ -25,7 +25,7 @@ class BridgeTest(unittest.TestCase):
         self.assertNotIn("/api/push/private", calls)
 
     def test_timezone_offsets_use_pc_database_for_visible_page_and_dst(self):
-        layout = {"pages":[{"id":"home", "widgets":[{"type":"worldclock", "options":{"zones":["São Paulo=America/Sao_Paulo", "NY=America/New_York", "Invalid=Not/A_Zone"]}}, {"type":"analog", "options":{"zone":"Asia/Tokyo"}}]}, {"id":"other", "widgets":[{"type":"analog", "options":{"zone":"Europe/London"}}]}]}
+        layout = {"pages":[{"id":"home", "widgets":[{"type":"worldclock", "options":{"zones":["São Paulo=America/Sao_Paulo", "NY=America/New_York", "Invalid=Not/A_Zone"]}}, {"type":"analog", "options":{"zone":"Asia/Tokyo"}}, {"type":"analog", "options":{"zone":[]}}]}, {"id":"other", "widgets":[{"type":"analog", "options":{"zone":"Europe/London"}}]}]}
         winter = bridge.timezone_offsets(layout, "home", datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc))
         summer = bridge.timezone_offsets(layout, "home", datetime.datetime(2026, 7, 1, tzinfo=datetime.timezone.utc))
         self.assertEqual(winter["America/Sao_Paulo"], -3 * 3600000)
