@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private LayoutPanel layoutPanel;
     private RemotePanel remotePanel;
     private volatile boolean originalVisible;
+    private volatile boolean agentOnline;
     private volatile boolean showingLayouts = true, layoutVisible;
     private JSONObject lastPayload;
     private final JSONObject nativeData = new JSONObject();
@@ -106,8 +107,12 @@ public class MainActivity extends Activity {
         }
         return s.toString();
     }
-    private synchronized String takeCommand() { return pending.isEmpty() ? "" : pending.remove(0); }
+    private synchronized String takeCommand() {
+        if (lastUpdate != 0 && System.currentTimeMillis() - lastUpdate > 3000) pending.clear();
+        return pending.isEmpty() ? "" : pending.remove(0);
+    }
     synchronized void queue(String value) {
+        if (!originalVisible && (!agentOnline || lastUpdate == 0 || System.currentTimeMillis() - lastUpdate > 3000)) { Toast.makeText(this, "PC desconectado", Toast.LENGTH_SHORT).show(); return; }
         if (pending.size() >= 16) { Toast.makeText(this, "Aguarde os comandos anteriores", Toast.LENGTH_SHORT).show(); return; }
         pending.add(value);
     }
@@ -416,6 +421,7 @@ public class MainActivity extends Activity {
             payload = nativeData;
         }
         lastPayload = payload;
+        agentOnline = !payload.optBoolean("agentOffline") && !payload.isNull("pc");
         layoutPanel.update(payload);
         if (showingLayouts && layoutPanel.ready()) {
             if (!layoutVisible) { setContentView(layoutPanel); layoutVisible = true; }

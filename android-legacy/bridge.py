@@ -90,10 +90,12 @@ class PanelData:
         return self.values[key]
 
 
-def execute(command, shortcuts, controls, processes, obs=None, layout=None):
+def execute(command, shortcuts, controls, processes, obs=None, layout=None, online=True):
     """Only forward actions for controls present in the latest agent snapshot."""
     if not command:
         return None
+    if not online:
+        raise ValueError("Agente indisponível")
     if not isinstance(command, str) or len(command) > 8192:
         raise ValueError("Comando inválido")
     if not command.startswith("action:"):
@@ -294,10 +296,14 @@ class DeviceSession:
         self.stream = None
 
     def close(self):
-        if self.stream is not None:
-            self.stream.close()
-        if self.socket is not None:
-            self.socket.close()
+        try:
+            if self.stream is not None: self.stream.close()
+        except OSError:
+            pass
+        try:
+            if self.socket is not None: self.socket.close()
+        except OSError:
+            pass
         self.stream = self.socket = None
 
     def exchange(self, payload):
@@ -395,7 +401,7 @@ def main():
                             if not viewing_original: raise ValueError("Painel original não está aberto")
                             original.input(action)
                         else:
-                            execute(command, shortcuts, controls, processes, obs, layout)
+                            execute(command, shortcuts, controls, processes, obs, layout, online=not snapshot.get("agentOffline"))
                             result = "Comando enviado"
                     except (OSError, ValueError, KeyError, TypeError) as exc:
                         result = "Falha: " + str(exc)

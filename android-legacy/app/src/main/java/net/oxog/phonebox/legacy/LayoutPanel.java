@@ -200,6 +200,10 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("gauge")) limitation = "medidor gráfico";
         else if (type.equals("forecast")) limitation = "previsão horária e diária";
         else if (type.equals("media") || type.equals("media-remote")) limitation = "capa e barra de progresso";
+        else if (type.equals("quotas") || type.equals("codexbar") || type.equals("quotaring")) limitation = "gráficos e informações detalhadas";
+        else if (type.equals("sessions")) limitation = "aprovações e detalhes interativos";
+        else if (type.equals("github")) limitation = "detalhes e ações do GitHub";
+        else if (type.equals("obs") || type.equals("obs-recording") || type.equals("obs-scenes")) limitation = "controles avançados do OBS";
         else if (type.equals("calendar") || type.equals("agenda")) limitation = "mais de três eventos";
         else if (type.equals("processes") || type.equals("topprocs")) limitation = "mais de dez processos";
         else if (type.equals("shortcuts") || type.equals("button")) limitation = "pressão longa e estados";

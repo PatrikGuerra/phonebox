@@ -130,6 +130,23 @@ class BridgeTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "desativado"):
             bridge.execute('action:{"kind":"media","op":"next"}', [], {}, [])
 
+    @patch("bridge.api")
+    def test_offline_command_is_never_replayed(self, api):
+        with self.assertRaisesRegex(ValueError, "indisponível"):
+            bridge.execute("safe", [{"id":"safe"}], {}, [], online=False)
+        api.assert_not_called()
+
+    def test_session_closes_socket_even_when_stream_close_fails(self):
+        session = bridge.DeviceSession(b"key")
+        class Broken:
+            def close(self): raise OSError("closed")
+        class Socket:
+            closed = False
+            def close(self): self.closed = True
+        sock = Socket(); session.stream = Broken(); session.socket = sock
+        session.close()
+        self.assertTrue(sock.closed); self.assertIsNone(session.socket)
+
     @patch("bridge.api", return_value={"ok": True})
     def test_radio_and_process_must_be_in_snapshot(self, api):
         controls = {"actions": [{"id":"radio-1", "kind":"radio"}]}
