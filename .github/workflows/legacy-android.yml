@@ -14,7 +14,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: chmod +x android/gradlew && android/gradlew -p android-legacy assembleDebug lintDebug --no-daemon
+      - name: Build signed legacy APK
+        env:
+          PHONEBOX_LEGACY_KEYSTORE: ${{ secrets.PHONEBOX_LEGACY_KEYSTORE }}
+          PHONEBOX_LEGACY_PASSWORD: ${{ secrets.PHONEBOX_LEGACY_PASSWORD }}
+        run: |
+          test -n "$PHONEBOX_LEGACY_KEYSTORE" && test -n "$PHONEBOX_LEGACY_PASSWORD"
+          printf '%s' "$PHONEBOX_LEGACY_KEYSTORE" | base64 -d > "$RUNNER_TEMP/phonebox-legacy.jks"
+          export PHONEBOX_LEGACY_KEYSTORE_PATH="$RUNNER_TEMP/phonebox-legacy.jks"
+          chmod +x android/gradlew
+          android/gradlew -p android-legacy assembleDebug lintDebug --no-daemon
       - run: python -m unittest -v test_bridge.py
         working-directory: android-legacy
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
