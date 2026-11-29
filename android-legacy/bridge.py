@@ -296,10 +296,46 @@ class Weather:
             self.loading = False
 
 
+class Environment:
+    """Fetch slow environmental data outside the USB loop and retain it by location."""
+    def __init__(self):
+        self.values, self.next_update, self.loading = {}, {}, set()
+
+    def update(self, config, kind):
+        weather = config.get("weather") or {}; lat, lon = weather.get("lat"), weather.get("lon")
+        if type(lat) not in (int, float) or type(lon) not in (int, float) or not (-90 <= lat <= 90 and -180 <= lon <= 180): return None
+        key = (kind, lat, lon, str(weather.get("city") or "")[:100])
+        if key not in self.loading and time.monotonic() >= self.next_update.get(key, 0):
+            self.loading.add(key); threading.Thread(target=self._fetch, args=(key,), daemon=True).start()
+        return self.values.get(key)
+
+    def _fetch(self, key):
+        kind, lat, lon, city = key
+        try:
+            if kind == "sun":
+                url = "https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({"latitude":lat, "longitude":lon, "daily":"sunrise,sunset,daylight_duration,uv_index_max", "timezone":"auto", "forecast_days":1})
+            else:
+                url = "https://air-quality-api.open-meteo.com/v1/air-quality?" + urllib.parse.urlencode({"latitude":lat, "longitude":lon, "current":"european_aqi,pm2_5,pm10,ozone,nitrogen_dioxide", "timezone":"auto"})
+            with urllib.request.urlopen(url, timeout=8) as response: data = json.loads(response.read(65537))
+            if kind == "sun":
+                daily = data.get("daily") or {}
+                def first(name):
+                    values = daily.get(name) or []
+                    return values[0] if values else None
+                value = {"city":city, "sunrise":first("sunrise"), "sunset":first("sunset"), "daylight":first("daylight_duration"), "uv":first("uv_index_max")}
+            else:
+                current = data.get("current") or {}; value = {"city":city, **{k:current.get(k) for k in ("european_aqi", "pm2_5", "pm10", "ozone", "nitrogen_dioxide")}}
+            self.values[key] = value; self.next_update[key] = time.monotonic() + (900 if kind == "sun" else 1800)
+        except (OSError, ValueError, TypeError, AttributeError):
+            self.values[key] = None; self.next_update[key] = time.monotonic() + 60
+        finally:
+            self.loading.discard(key)
+
+
 class SnapshotCollector:
     """Collect visible-page data independently of the USB input loop."""
     def __init__(self):
-        self.weather, self.panel_data = Weather(), PanelData()
+        self.weather, self.panel_data, self.environment = Weather(), PanelData(), Environment()
         self.lock, self.wake = threading.Lock(), threading.Event()
         self.page = None
         self.stacks = {}
@@ -398,9 +434,12 @@ class SnapshotCollector:
             work = {"sessions": [{k: s.get(k) for k in ("id", "tool", "name", "project", "status", "model")} for s in (raw.get("sessions") or [])[:20]],
                     "github": {"notifications": github.get("notifications"), "reviews": len(github.get("reviewRequests") or []), "pullRequests": len(github.get("myPrs") or []), "error": github.get("error")}}
         if wants({"clock", "weather", "forecast"}): self.weather.update(config)
+        batteries = self.panel_data.get("batteries", "/api/batteries", 20).get("devices", [])[:40] if wants({"batteries"}) else []
+        sun = self.environment.update(config, "sun") if wants({"sun"}) else None
+        air = self.environment.update(config, "air") if wants({"air"}) else None
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "media": state.get("media"), "shortcuts": shortcuts,
                    "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": self.weather.value,
-                   "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:],
+                   "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:], "batteries": batteries, "sun": sun, "air": air,
                    "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,
                    "meetingObs": state.get("obs") if wants({"meeting-status", "onair"}) else None,
                    "epochMs": int(time.time() * 1000), "utcOffsetMs": int(datetime.datetime.now().astimezone().utcoffset().total_seconds() * 1000),

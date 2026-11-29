@@ -3,11 +3,39 @@ import json
 import socket
 import threading
 import datetime
+import io
 from unittest.mock import patch
 import bridge
 
 
 class BridgeTest(unittest.TestCase):
+    def test_environment_respects_location_and_loads_solar_and_air_data(self):
+        env = bridge.Environment(); key = ("sun", -23.5, -46.6, "São Paulo")
+        solar = {"daily":{"sunrise":["2026-01-01T05:30"], "sunset":["2026-01-01T19:00"], "daylight_duration":[48600], "uv_index_max":[8]}}
+        with patch("bridge.urllib.request.urlopen", return_value=io.BytesIO(json.dumps(solar).encode())):
+            env._fetch(key)
+        self.assertEqual(env.values[key]["sunrise"], "2026-01-01T05:30")
+        self.assertIsNone(env.update({"weather":{"lat":91,"lon":0}}, "sun"))
+        airkey = ("air", -23.5, -46.6, "São Paulo")
+        with patch("bridge.urllib.request.urlopen", return_value=io.BytesIO(b'{"current":{"european_aqi":25,"pm2_5":3}}')):
+            env._fetch(airkey)
+        self.assertEqual(env.values[airkey]["european_aqi"], 25)
+        with patch("bridge.urllib.request.urlopen", side_effect=OSError("offline")):
+            env._fetch(airkey)
+        self.assertIsNone(env.values[airkey])
+
+    def test_batteries_only_requested_for_visible_page(self):
+        config = {"pages":[{"id":"home", "widgets":[{"type":"stat"}]}, {"id":"battery", "widgets":[{"type":"batteries"}]}]}; calls = []
+        def fake(path, post=False):
+            calls.append(path)
+            if path.startswith("/api/state"): return {"pc":{}}
+            if path == "/api/config": return {"config":config}
+            if path == "/api/batteries": return {"devices":[{"name":"Mouse", "level":50}]}
+            return {}
+        with patch("bridge.api", side_effect=fake):
+            c = bridge.SnapshotCollector(); c.collect("home"); self.assertNotIn("/api/batteries", calls)
+            result = c.collect("battery"); self.assertEqual(result["payload"]["batteries"][0]["level"], 50)
+
     def test_stack_exposes_only_selected_enabled_child(self):
         layout = {"pages":[{"id":"home", "widgets":[{"id":"s", "type":"stack", "options":{"widgets":[{"id":"cpu", "type":"stat"}, {"id":"cal", "type":"calendar"}, {"id":"hidden", "type":"docker", "enabled":False}, {"id":"nested", "type":"stack"}]}}]}]}
         shown = bridge.active_layout(layout, "home", {"s":"cal"})
