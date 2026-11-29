@@ -22,7 +22,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 
-/** Renders the desktop editor's public pages without depending on the old Android WebView. */
+/** Renders the desktop editor's public pages, using WebView only for custom HTML. */
 final class LayoutPanel extends LinearLayout {
     private final MainActivity activity;
     private final TextView title, indicator;
@@ -123,8 +123,10 @@ final class LayoutPanel extends LinearLayout {
         if (payload != null) for (Card card : cards) card.refresh(payload);
     }
 
+    private void selectId(String id) { for (int i = 0; i < pages.size(); i++) if (pages.get(i).optString("id").equals(id)) { select(i); return; } }
+
     private void rebuild() {
-        grid.removeAllViews(); cards.clear(); stackState = "{}"; if (pages.isEmpty()) return;
+        for (Card card : cards) card.dispose(); grid.removeAllViews(); cards.clear(); stackState = "{}"; if (pages.isEmpty()) return;
         JSONObject page = pages.get(pageIndex); selectedId = page.optString("id");
         title.setText(page.optString("title", selectedId)); indicator.setText((pageIndex + 1) + " / " + pages.size() + "    •    USB");
         JSONObject display = payload.optJSONObject("layout").optJSONObject("display");
@@ -185,6 +187,7 @@ final class LayoutPanel extends LinearLayout {
     private String compatibility(String type, JSONObject options) {
         String allowed;
         if (deckKinds(type).length() > 0) allowed = ",title,ids,";
+        else if (type.equals("html")) allowed = ",html,url,transparent,title,";
         else if (type.equals("clock")) allowed = ",weather,";
         else if (type.equals("stat") || type.equals("gauge")) allowed = ",metric,";
         else if (type.equals("chart")) allowed = ",metrics,";
@@ -224,7 +227,8 @@ final class LayoutPanel extends LinearLayout {
         StringBuilder unsupported = new StringBuilder(); java.util.Iterator<String> keys = options.keys();
         while (keys.hasNext()) { String key = keys.next(); if (!options.isNull(key) && !allowed.contains("," + key + ",")) { if (unsupported.length() > 0) unsupported.append(", "); unsupported.append(key); } }
         String limitation = "";
-        if (type.equals("trackpad")) limitation = "arrastar arquivos, gestos avançados e rolagem inercial";
+        if (type.equals("html")) limitation = "HTML e JavaScript compatíveis com Android 2.3; páginas externas indisponíveis; dados parcialmente adaptados";
+        else if (type.equals("trackpad")) limitation = "arrastar arquivos, gestos avançados e rolagem inercial";
         else if (type.equals("mqtt")) limitation = "controles deslizantes usam entrada numérica";
         else if (type.equals("ha")) limitation = "ícones e algumas opções visuais";
         else if (type.equals("push")) limitation = "estilos gráficos e valores grandes";
@@ -287,6 +291,7 @@ final class LayoutPanel extends LinearLayout {
         final TextView caption, body;
         String contentKey = "";
         HistoryChart chart;
+        LegacyHtmlWidget html;
         long timerUntil;
         int timerSeconds;
         long stopwatchStart, stopwatchElapsed;
@@ -312,6 +317,14 @@ final class LayoutPanel extends LinearLayout {
             ScrollView scroller = new ScrollView(activity); scroller.setFillViewport(true); box.addView(scroller, new LayoutParams(-1, 0, 1));
             content = new LinearLayout(activity); content.setOrientation(VERTICAL); scroller.addView(content);
             body = activity.text("Aguardando dados...", 15, 0xffedf5ff, false); content.addView(body);
+            if (type.equals("html") && options.optString("url", "").trim().length() == 0) {
+                if (options.optBoolean("transparent")) box.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                box.removeView(scroller); html = new LegacyHtmlWidget(activity, options, new LegacyHtmlWidget.Actions() {
+                    public void run(String id) { activity.queue(id); }
+                    public void runValue(String id, double value) { try { JSONObject action = new JSONObject(); action.put("kind", "html-run"); action.put("id", id); action.put("value", value); activity.queue("action:" + action.toString()); } catch (org.json.JSONException ignored) { } }
+                    public void go(String page) { selectId(page); }
+                }); box.addView(html, new LayoutParams(-1, 0, 1));
+            } else if (type.equals("html")) body.setText("Páginas externas exigem Android 7 ou superior.");
             float scale = scaleValue instanceof Number ? Math.max(50, Math.min(200, ((Number)scaleValue).intValue())) / 100f : 1f; caption.setTextSize(11 * scale); body.setTextSize(15 * scale);
             if (fontValue instanceof String) { String font = (String)fontValue; android.graphics.Typeface face = font.equals("mono") ? android.graphics.Typeface.MONOSPACE : font.equals("serif") ? android.graphics.Typeface.SERIF : font.equals("condensed") ? android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL) : android.graphics.Typeface.SANS_SERIF; body.setTypeface(face); caption.setTypeface(face, android.graphics.Typeface.BOLD); }
             if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); if (metrics == null || metrics.length() == 0) { metrics = new JSONArray(); metrics.put("cpu"); } chart = new HistoryChart(metrics); content.addView(chart, new LayoutParams(-1, activity.dp(60))); }
@@ -350,6 +363,7 @@ final class LayoutPanel extends LinearLayout {
             }
         }
         String timerKey() { return "layout-timer:" + pageId + ":" + widget.optString("id"); }
+        void dispose() { if (stackChild != null) stackChild.dispose(); if (html != null) { box.removeView(html); html.destroy(); html = null; } }
         String stackChildId() { JSONObject item = stackItems == null ? null : stackItems.optJSONObject(stackIndex); return item == null ? "" : item.optString("id", "card-" + stackIndex); }
         void initStack() {
             Object raw = options.opt("widgets"); JSONArray input = raw instanceof JSONArray ? (JSONArray)raw : null;
@@ -360,7 +374,7 @@ final class LayoutPanel extends LinearLayout {
             prev.setOnClickListener(new OnClickListener() { public void onClick(View v) { rotateStack(-1); } }); next.setOnClickListener(new OnClickListener() { public void onClick(View v) { rotateStack(1); } }); pause.setOnClickListener(new OnClickListener() { public void onClick(View v) { stackPaused = !stackPaused; stackLast = android.os.SystemClock.elapsedRealtime(); pause.setText(stackPaused ? "Continuar" : "Pausar"); } });
             stackDots = activity.text("", 11, accent, false); if (options.optBoolean("showDots", true)) content.addView(stackDots); stackHost = new LinearLayout(activity); stackHost.setOrientation(VERTICAL); content.addView(stackHost, new LayoutParams(-1, -2)); showStack();
         }
-        void showStack() { stackLast = android.os.SystemClock.elapsedRealtime(); stackHost.removeAllViews(); stackChild = null; if (stackItems.length() == 0) { stackHost.addView(activity.text("Nenhum componente configurado", 12, 0xff91a8be, false)); return; }
+        void showStack() { stackLast = android.os.SystemClock.elapsedRealtime(); if (stackChild != null) stackChild.dispose(); stackHost.removeAllViews(); stackChild = null; if (stackItems.length() == 0) { stackHost.addView(activity.text("Nenhum componente configurado", 12, 0xff91a8be, false)); return; }
             JSONObject item = stackItems.optJSONObject(stackIndex); try { JSONObject child = new JSONObject(item.toString()); child.put("id", widget.optString("id") + ":" + stackChildId()); stackChild = new Card(child, true); stackHost.addView(stackChild.box, new LayoutParams(-1, activity.dp(180))); stackDots.setText((stackIndex + 1) + " / " + stackItems.length()); updateStackState(); if (payload != null) stackChild.refresh(payload); } catch (org.json.JSONException ignored) { }
         }
         void rotateStack(int by) { if (stackItems.length() == 0) return; stackIndex = (stackIndex + by + stackItems.length()) % stackItems.length(); showStack(); }
@@ -395,6 +409,7 @@ final class LayoutPanel extends LinearLayout {
         }
         void refresh(JSONObject data) {
             if (type.equals("stack")) { if (stackChild != null) stackChild.refresh(data); return; }
+            if (type.equals("html")) { if (html != null) html.refresh(data); return; }
             JSONObject pc = data.optJSONObject("pc"), gpu = pc == null ? null : pc.optJSONObject("gpu"), media = data.optJSONObject("media");
             String value = null;
             if (type.equals("clock")) { value = data.optString("clock", "--:--"); if (options.optBoolean("weather", false)) { JSONObject wx = data.optJSONObject("weather"); if (wx != null) value += "\n" + wx.optString("city") + "  " + wx.optString("temperature") + " °C"; } }

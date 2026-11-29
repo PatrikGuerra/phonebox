@@ -9,6 +9,30 @@ import bridge
 
 
 class BridgeTest(unittest.TestCase):
+    def test_html_value_shortcut_requires_configured_id_and_finite_number(self):
+        def cmd(ident, value): return 'action:' + json.dumps({'kind':'html-run', 'id':ident, 'value':value})
+        with patch('bridge.api', return_value={}) as api:
+            bridge.execute(cmd('safe', 1.25), [{'id':'safe'}], {}, [])
+            api.assert_called_once_with('/api/run/safe?value=1.25', post=True)
+            for ident, value in [('other', 1), ('safe', True), ('safe', float('nan')), ('safe', '1')]:
+                with self.assertRaises(ValueError): bridge.execute(cmd(ident, value), [{'id':'safe'}], {}, [])
+
+    def test_html_data_is_only_collected_for_visible_widget_and_is_bounded(self):
+        config = {'pages':[{'id':'home','widgets':[{'type':'stat'}]}, {'id':'custom','widgets':[{'type':'html'}]}]}
+        calls = []
+        def fake(path, post=False):
+            calls.append(path)
+            if path.startswith('/api/state'): return {'pc':{'cpu':42}}
+            if path == '/api/config': return {'config':config}
+            if path == '/api/push': return {'items':{'small':{'data':42}, 'large':{'data':'x'*3000}}}
+            return {}
+        with patch('bridge.api', side_effect=fake):
+            collector = bridge.SnapshotCollector(); collector.collect('home')
+            self.assertNotIn('/api/push', calls)
+            data = collector.collect('custom')['payload']
+            self.assertEqual(data['htmlPush'], {'small':{'data':42}})
+            self.assertIn('/api/quotas', calls); self.assertIn('/api/work', calls)
+
     def test_media_seek_rejects_stale_track_and_invalid_position(self):
         media = {"app":"player", "title":"Música / Olá", "durMs":120000, "canSeek":True}
         track = bridge.media_identity(media)

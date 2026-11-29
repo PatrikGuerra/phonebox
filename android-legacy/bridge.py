@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import io
 import json
+import math
 import re
 import socket
 import subprocess
@@ -180,7 +181,12 @@ def execute(command, shortcuts, controls, processes, obs=None, layout=None, onli
     if not all(isinstance(x, str) and len(x) <= 2048 for x in (kind, op, ident)):
         raise ValueError("Comando inválido")
     path = None
-    if kind == "note":
+    if kind == "html-run":
+        value = action.get("value")
+        if ident not in {s["id"] for s in shortcuts} or type(value) not in (int, float) or not math.isfinite(value):
+            raise ValueError("Atalho ou valor inválido")
+        path = "/api/run/" + urllib.parse.quote(ident, safe="") + "?" + urllib.parse.urlencode({"value": format(value, ".12g")})
+    elif kind == "note":
         page_id, text, version = action.get("page"), action.get("text"), action.get("version")
         if not isinstance(page_id, str) or not isinstance(text, str) or len(text) > 500 or not isinstance(version, str):
             raise ValueError("Nota inválida")
@@ -487,15 +493,23 @@ class SnapshotCollector:
         raw_obs = optional("/api/controls/obs", {}) if wants({"obs", "obs-recording", "obs-scenes"}) else {}
         obs = {"connected": bool(raw_obs.get("connected")), "scenes": [s for s in raw_obs.get("scenes", [])[:50] if isinstance(s, str) and len(s) <= 256]}
         quotas = {}
-        if wants({"quotas", "codexbar", "quotaring"}):
+        if wants({"quotas", "codexbar", "quotaring", "html"}):
             raw = self.panel_data.get("quotas", "/api/quotas", 30)
             quotas = {"providers": [{"id": p.get("id"), "name": p.get("name"), "error": p.get("error"), "limits": [{"label": l.get("label"), "percent": l.get("percent"), "resetDescription": l.get("resetDescription")} for l in (p.get("limits") or [])[:8]]} for p in (raw.get("providers") or [])[:20]]}
         work = {}
-        if wants({"sessions", "github"}):
+        if wants({"sessions", "github", "html"}):
             raw = self.panel_data.get("work", "/api/work", 5); github = raw.get("github") or {}
             work = {"sessions": [{k: s.get(k) for k in ("id", "tool", "name", "project", "status", "model")} for s in (raw.get("sessions") or [])[:20]],
                     "github": {"notifications": github.get("notifications"), "reviews": len(github.get("reviewRequests") or []), "pullRequests": len(github.get("myPrs") or []), "error": github.get("error")}}
-        if wants({"clock", "weather", "forecast"}): self.weather.update(config)
+        if wants({"clock", "weather", "forecast", "html"}): self.weather.update(config)
+        html_push = {}
+        if wants({"html"}):
+            raw_push = self.panel_data.get("html-push", "/api/push", 2)
+            items = raw_push.get("items", {}) if isinstance(raw_push, dict) else {}
+            if isinstance(items, dict):
+                for key, item in list(items.items())[:32]:
+                    if isinstance(key, str) and len(json.dumps(item, ensure_ascii=True)) <= 2048:
+                        html_push[key] = item
         media = optional("/api/media", {}).get("media") if wants({"media"}) else state.get("media")
         art = self.artwork.update(media) if wants({"media"}) else None
         batteries = self.panel_data.get("batteries", "/api/batteries", 20).get("devices", [])[:40] if wants({"batteries"}) else []
@@ -504,7 +518,7 @@ class SnapshotCollector:
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "media": media, "mediaArt": art, "shortcuts": shortcuts,
                    "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": self.weather.value,
                    "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:], "batteries": batteries, "sun": sun, "air": air,
-                   "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,
+                   "htmlPush": html_push, "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,
                    "meetingObs": state.get("obs") if wants({"meeting-status", "onair"}) else None,
                    "epochMs": int(time.time() * 1000), "utcOffsetMs": int(datetime.datetime.now().astimezone().utcoffset().total_seconds() * 1000),
                    "timezoneOffsets": timezone_offsets(active, page, datetime.datetime.now(datetime.timezone.utc)),

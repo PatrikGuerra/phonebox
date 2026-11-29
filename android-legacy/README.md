@@ -17,4 +17,20 @@ O Smart Stack usa os componentes e a ordem configurados no editor. Notas dentro 
 
 Notificações e valores enviados por `POST /api/notify` e `POST /api/push/{chave}` aparecem nos widgets nativos; o histórico de notificações dura enquanto a ponte estiver aberta. Docker, Home Assistant, MQTT e trackpad seguem as permissões dos widgets no editor. O trackpad oferece movimento, clique e rolagem básicos; o widget sinaliza as opções ainda não adaptadas. O relógio, os fusos e a contagem regressiva usam a hora recebida do PC. Se o PC não reconhecer um fuso, o widget indica que ele está indisponível.
 
+O widget Custom HTML renderiza o HTML configurado no PC localmente no WebView do tablet. Use HTML, CSS e JavaScript compatíveis com o navegador do Android 2.3; recursos modernos podem não funcionar. Endereços externos, acesso à rede e arquivos locais estão desativados; o aplicativo original também exige Android 7 ou superior para páginas por URL. Não há interface Java exposta ao JavaScript. Use apenas HTML de confiança: o WebView antigo não oferece isolamento equivalente ao navegador moderno.
+
+O widget oferece `phonebox.on(tipo, callback)`, `phonebox.data`, `phonebox.run(id)`, `phonebox.run(id, valor)` e `phonebox.goto(idPagina)`. Atalhos precisam existir na configuração do PC; valores numéricos também são validados pelo agente. `state`, `weather`, `work` e `quotas` contêm os dados simplificados disponíveis no cliente legado, com campos diferentes do aplicativo original. `push` inclui até 32 itens, com limite de 2 KiB por item. Os dados adicionais são consultados apenas quando o widget está visível. A página deve tolerar dados ausentes.
+
+Exemplo compatível com o tablet:
+
+```html
+<div>CPU: <span id="cpu">--</span>%</div>
+<button onclick="phonebox.run('meu-atalho')">Executar</button>
+<script>
+phonebox.on('state', function (s) {
+  if (s && s.pc) document.getElementById('cpu').innerHTML = Number(s.pc.cpu || 0).toFixed(0);
+});
+</script>
+```
+
 Para compilar: `android/gradlew -p android-legacy assembleDebug lintDebug`. O workflow usa os segredos `PHONEBOX_LEGACY_KEYSTORE` e `PHONEBOX_LEGACY_PASSWORD` para assinar atualizações com a mesma chave. Uma compilação local sem esses segredos usa assinatura de debug e não atualiza o APK do workflow. Este app não substitui o aplicativo oficial.
