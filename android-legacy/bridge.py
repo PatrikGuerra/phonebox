@@ -325,6 +325,9 @@ class SnapshotCollector:
             keys = set()
         for widget in visible_widgets(layout, page, "mqtt"):
             keys.update(x.strip() for x in str((widget.get("options") or {}).get("keys") or "").split(",") if x.strip())
+        for widget in visible_widgets(layout, page, "onair"):
+            key = (widget.get("options") or {}).get("key", "onair")
+            if isinstance(key, str) and key: keys.add(key)
         for key in sorted(keys)[:16]:
                 if re.fullmatch(r"[a-zA-Z0-9._-]{1,64}", key):
                     item = optional("/api/push/" + urllib.parse.quote(key, safe=""), None)
@@ -367,8 +370,8 @@ class SnapshotCollector:
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "media": state.get("media"), "shortcuts": shortcuts,
                    "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": self.weather.value,
                    "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:],
-                   "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status"}) else None,
-                   "meetingObs": state.get("obs") if wants({"meeting-status"}) else None,
+                   "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,
+                   "meetingObs": state.get("obs") if wants({"meeting-status", "onair"}) else None,
                    "epochMs": int(time.time() * 1000), "utcOffsetMs": int(datetime.datetime.now().astimezone().utcoffset().total_seconds() * 1000),
                    "timezoneOffsets": timezone_offsets(layout, page, datetime.datetime.now(datetime.timezone.utc)),
                    "agentOffline": False, "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")}

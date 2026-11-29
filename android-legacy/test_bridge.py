@@ -8,6 +8,22 @@ import bridge
 
 
 class BridgeTest(unittest.TestCase):
+    def test_onair_collects_privacy_and_only_its_visible_push_key(self):
+        config = {"pages":[{"id":"home", "widgets":[{"type":"onair", "options":{"key":"meeting"}}]}, {"id":"other", "widgets":[{"type":"onair", "options":{"key":"private"}}]}]}
+        calls = []
+        def fake(path, post=False):
+            calls.append(path)
+            if path.startswith("/api/state"): return {"pc":{}, "privacy":{"mic":True}, "obs":{"recording":True}}
+            if path == "/api/config": return {"config":config}
+            if path == "/api/push/meeting": return {"data":True}
+            return {}
+        with patch("bridge.api", side_effect=fake):
+            result = bridge.SnapshotCollector().collect("home")["payload"]
+        self.assertTrue(result["privacy"]["mic"])
+        self.assertTrue(result["meetingObs"]["recording"])
+        self.assertTrue(result["pushed"]["meeting"]["data"])
+        self.assertNotIn("/api/push/private", calls)
+
     def test_timezone_offsets_use_pc_database_for_visible_page_and_dst(self):
         layout = {"pages":[{"id":"home", "widgets":[{"type":"worldclock", "options":{"zones":["São Paulo=America/Sao_Paulo", "NY=America/New_York", "Invalid=Not/A_Zone"]}}, {"type":"analog", "options":{"zone":"Asia/Tokyo"}}]}, {"id":"other", "widgets":[{"type":"analog", "options":{"zone":"Europe/London"}}]}]}
         winter = bridge.timezone_offsets(layout, "home", datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc))
