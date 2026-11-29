@@ -113,6 +113,10 @@ public class MainActivity extends Activity {
             queue("action:" + action.toString());
         } catch (org.json.JSONException ignored) { }
     }
+    synchronized void sendNote(String page, String id, String value, String version) {
+        try { JSONObject action = new JSONObject(); action.put("kind", "note"); action.put("id", id); action.put("page", page); action.put("text", value); action.put("version", version); queue("action:" + action.toString()); }
+        catch (org.json.JSONException ignored) { }
+    }
 
     private final class Graph extends View {
         private final float[] values = new float[60]; private int count;

@@ -125,12 +125,12 @@ final class LayoutPanel extends LinearLayout {
 
     private final class Card {
         final JSONObject widget, options;
-        final String type;
+        final String type, pageId;
         final LinearLayout box, content;
         final TextView caption, body;
         String contentKey = "";
         Card(JSONObject w) {
-            widget = w; type = w.optString("type"); JSONObject o = w.optJSONObject("options"); options = o == null ? new JSONObject() : o;
+            widget = w; type = w.optString("type"); pageId = selectedId; JSONObject o = w.optJSONObject("options"); options = o == null ? new JSONObject() : o;
             box = new LinearLayout(activity); box.setOrientation(VERTICAL); box.setPadding(activity.dp(10), activity.dp(8), activity.dp(10), activity.dp(8)); activity.background(box, activity.shape(0xff162438, 0xff2a4159));
             caption = activity.text(label(type), 11, accent, true); box.addView(caption);
             ScrollView scroller = new ScrollView(activity); scroller.setFillViewport(true); box.addView(scroller, new LayoutParams(-1, 0, 1));
@@ -152,7 +152,7 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("calendar") || type.equals("agenda") || type.equals("nextup")) { JSONObject cal = data.optJSONObject("calendar"); JSONArray events = cal == null ? null : cal.optJSONArray("events"); StringBuilder b = new StringBuilder(); if (events != null) for (int i = 0; i < events.length(); i++) { JSONObject e = events.optJSONObject(i); if (e != null) b.append(e.optString("date")).append("  ").append(e.optString("title")).append("\n"); } value = b.length() == 0 ? "Nenhum evento" : b.toString(); }
             else if (type.equals("processes") || type.equals("topprocs")) { JSONArray ps = data.optJSONArray("processes"); StringBuilder b = new StringBuilder(); if (ps != null) for (int i = 0; i < Math.min(6, ps.length()); i++) { JSONObject p = ps.optJSONObject(i); if (p != null) b.append(p.optString("title", p.optString("name"))).append("  ").append(p.optString("cpu", "--")).append("%\n"); } value = b.length() == 0 ? "Sem processos" : b.toString(); }
             else if (type.equals("label")) value = options.optString("text", "");
-            else if (type.equals("note")) { final String id = "layout-note:" + widget.optString("id"); value = activity.getSharedPreferences("widgets", 0).getString(id, options.optString("text", "Toque para editar")); box.setOnClickListener(new OnClickListener() { public void onClick(View v) { editNote(id); } }); }
+            else if (type.equals("note")) { value = options.optString("text", "Toque para editar"); box.setOnClickListener(new OnClickListener() { public void onClick(View v) { editNote(); } }); }
             else if (type.equals("shortcuts") || type.equals("button")) { renderShortcuts(data); return; }
             else value = "Widget ainda não adaptado: " + type + "\nAbra Painel completo para os recursos disponíveis.";
             body.setText(value);
@@ -171,9 +171,10 @@ final class LayoutPanel extends LinearLayout {
             }
             if (count == 0) content.addView(activity.text("Nenhum atalho configurado", 12, 0xff91a8be, false));
         }
-        void editNote(final String id) {
-            final android.widget.EditText input = new android.widget.EditText(activity); input.setMinLines(3); input.setText(activity.getSharedPreferences("widgets", 0).getString(id, options.optString("text", "")));
-            new AlertDialog.Builder(activity).setTitle("Nota").setView(input).setPositiveButton("Salvar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) { activity.getSharedPreferences("widgets", 0).edit().putString(id, input.getText().toString()).commit(); body.setText(input.getText().toString()); } }).setNegativeButton("Cancelar", null).show();
+        void editNote() {
+            final android.widget.EditText input = new android.widget.EditText(activity); input.setMinLines(3); input.setText(options.optString("text", "")); input.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(500) });
+            JSONObject layout = payload.optJSONObject("layout"); final String version = layout == null ? "" : layout.optString("version", "");
+            new AlertDialog.Builder(activity).setTitle("Nota").setView(input).setPositiveButton("Salvar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) { activity.sendNote(pageId, widget.optString("id"), input.getText().toString(), version); } }).setNegativeButton("Cancelar", null).show();
         }
         void addCommand(LinearLayout row, String text, final String kind, final String id, final String op) { Button b = activity.actionButton(text); row.addView(b, new LayoutParams(0, activity.dp(42), 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send(kind, id, op, null, null); } }); }
     }

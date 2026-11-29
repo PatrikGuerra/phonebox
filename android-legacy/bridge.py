@@ -46,14 +46,14 @@ def calendar_events(calendar):
     return events
 
 
-def panel_layout(config):
+def panel_layout(config, version=None):
     """The editor's public page model; the agent already removes private widget options."""
     display = config.get("display") or {}
-    return {"pages": config.get("pages") or [], "homePage": config.get("homePage"),
+    return {"pages": config.get("pages") or [], "homePage": config.get("homePage"), "version": version,
             "display": {key: display.get(key) for key in ("appearance", "accent", "theme", "tabletRows", "orientation", "pageBar", "pageBarSide")}}
 
 
-def execute(command, shortcuts, controls, processes, obs=None):
+def execute(command, shortcuts, controls, processes, obs=None, layout=None):
     """Only forward actions for controls present in the latest agent snapshot."""
     if not command:
         return None
@@ -70,7 +70,14 @@ def execute(command, shortcuts, controls, processes, obs=None):
     if not all(isinstance(x, str) and len(x) <= 2048 for x in (kind, op, ident)):
         raise ValueError("Comando inválido")
     path = None
-    if kind == "media" and op in {"prev", "next", "playpause"}:
+    if kind == "note":
+        page_id, text, version = action.get("page"), action.get("text"), action.get("version")
+        if not isinstance(page_id, str) or not isinstance(text, str) or len(text) > 500 or not isinstance(version, str):
+            raise ValueError("Nota inválida")
+        if not layout or version != layout.get("version") or not any(p.get("id") == page_id and p.get("enabled", True) and any(w.get("id") == ident and w.get("type") == "note" for w in (p.get("widgets") or [])) for p in layout.get("pages", [])):
+            raise ValueError("A página mudou; abra a nota novamente")
+        path = "/api/widget/" + urllib.parse.quote(page_id, safe="") + "/" + urllib.parse.quote(ident, safe="") + "/note?" + urllib.parse.urlencode({"text": text, "version": version})
+    elif kind == "media" and op in {"prev", "next", "playpause"}:
         path = "/api/media/" + op
     elif kind == "obs" and op in {"record", "stream", "pause", "mic"}:
         path = ("/api/obs/" if op == "mic" else "/api/controls/obs/") + op
@@ -163,7 +170,9 @@ def main():
         while True:
             try:
                 state = api("/api/state")
-                config = api("/api/config")["config"]
+                config_response = api("/api/config")
+                config = config_response["config"]
+                layout = panel_layout(config, config_response.get("version"))
                 shortcuts = [{"id": s["id"], "label": s["label"]} for s in config.get("shortcuts", [])]
                 raw_controls = optional("/api/controls/state", {})
                 audio = raw_controls.get("audio") or {}
@@ -178,12 +187,12 @@ def main():
                 weather.update(config)
                 command = exchange(key, {"pc": state.get("pc"), "ping": state.get("ping"), "media": state.get("media"), "shortcuts": shortcuts,
                                          "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": weather.value, "result": result,
-                                         "layout": panel_layout(config),
+                                         "layout": layout,
                                          "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")})
                 result = None
                 if command:
                     try:
-                        execute(command, shortcuts, controls, processes, obs)
+                        execute(command, shortcuts, controls, processes, obs, layout)
                         result = "Comando enviado"
                     except (OSError, ValueError, KeyError, TypeError) as exc:
                         result = "Falha: " + str(exc)

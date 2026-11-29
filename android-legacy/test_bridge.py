@@ -57,6 +57,17 @@ class BridgeTest(unittest.TestCase):
         self.assertNotIn("secret", layout)
         self.assertNotIn("secret", layout["display"])
 
+    @patch("bridge.api", return_value={"version": "8"})
+    def test_note_updates_only_current_note_and_version(self, api):
+        layout = {"version":"7", "pages":[{"id":"p", "enabled":True, "widgets":[{"id":"n", "type":"note"}]}]}
+        command = 'action:{"kind":"note","id":"n","page":"p","text":"Olá","version":"7"}'
+        bridge.execute(command, [], {}, [], None, layout)
+        self.assertIn("/api/widget/p/n/note?", api.call_args.args[0])
+        with self.assertRaises(ValueError):
+            bridge.execute(command.replace('"version":"7"', '"version":"6"'), [], {}, [], None, layout)
+        with self.assertRaises(ValueError):
+            bridge.execute(command.replace('"id":"n"', '"id":"other"'), [], {}, [], None, layout)
+
     @patch("bridge.api", return_value={"ok": True})
     def test_obs_scene_must_be_advertised(self, api):
         bridge.execute('action:{"kind":"obs","op":"scene","id":"Live"}', [], {}, [], {"scenes":["Live"]})
