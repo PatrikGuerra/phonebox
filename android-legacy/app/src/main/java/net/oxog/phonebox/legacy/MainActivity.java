@@ -382,6 +382,7 @@ public class MainActivity extends Activity {
             if (!layoutVisible) { setContentView(layoutPanel); layoutVisible = true; }
             return;
         }
+        if (layoutVisible && !layoutPanel.ready()) { setContentView(dashboard); layoutVisible = false; }
         JSONObject pc = payload.optJSONObject("pc");
         if (pc == null) { status.setText("●  AGENTE INDISPONÍVEL"); status.setTextColor(0xffffbe68); return; }
         status.setText("●  CONECTADO POR USB"); status.setTextColor(0xff54dfbd);

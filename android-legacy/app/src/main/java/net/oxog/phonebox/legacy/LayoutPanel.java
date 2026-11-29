@@ -32,6 +32,7 @@ final class LayoutPanel extends LinearLayout {
     private JSONObject payload;
     private String layoutKey = "", selectedId = "", previousResult = "";
     private int pageIndex, accent = 0xff54dfbd;
+    private String theme = "default";
     private final ArrayList<Float> cpu = new ArrayList<Float>(), gpu = new ArrayList<Float>(), ram = new ArrayList<Float>(), down = new ArrayList<Float>(), up = new ArrayList<Float>();
     private final Handler handler = new Handler();
     private final Runnable tick = new Runnable() { public void run() { for (Card card : cards) card.tick(); handler.postDelayed(this, 1000); } };
@@ -70,6 +71,8 @@ final class LayoutPanel extends LinearLayout {
             if (all != null) for (int i = 0; i < all.length(); i++) { JSONObject page = all.optJSONObject(i); if (page != null && page.optBoolean("enabled", true)) pages.add(page); }
             JSONObject display = layout.optJSONObject("display");
             if (display != null) try { accent = android.graphics.Color.parseColor(display.optString("accent", "#54dfbd")); } catch (IllegalArgumentException ignored) { }
+            theme = display == null ? "default" : display.optString("theme", "default");
+            setBackgroundColor(theme.equals("amoled") ? 0xff000000 : theme.equals("warm") ? 0xff0e0907 : theme.equals("graphite") ? 0xff16181c : theme.equals("midnight") ? 0xff060a17 : 0xff0a1422);
             indicator.setTextColor(accent);
             if (selectedId.length() == 0) selectedId = activity.getSharedPreferences("legacy", 0).getString("page", "");
             if (selectedId.length() == 0) selectedId = layout.optString("homePage", "");
@@ -102,7 +105,8 @@ final class LayoutPanel extends LinearLayout {
         JSONArray widgets = page.optJSONArray("widgets"); ArrayList<JSONObject> ordered = new ArrayList<JSONObject>();
         if (widgets != null) for (int i = 0; i < widgets.length(); i++) { JSONObject w = widgets.optJSONObject(i); if (w != null) ordered.add(w); }
         Collections.sort(ordered, new Comparator<JSONObject>() { public int compare(JSONObject a, JSONObject b) { int y = a.optInt("y") - b.optInt("y"); return y != 0 ? y : a.optInt("x") - b.optInt("x"); } });
-        boolean own = portrait && page.optBoolean("upright", false); boolean[][] occupied = new boolean[200][6];
+        boolean own = false; if (portrait && page.optBoolean("upright", false)) for (JSONObject w : ordered) if (w.optJSONObject("upright") != null) { own = true; break; }
+        boolean[][] occupied = new boolean[200][6];
         ArrayList<int[]> places = new ArrayList<int[]>(); ArrayList<JSONObject> shown = new ArrayList<JSONObject>();
         for (JSONObject widget : ordered) {
             int x = widget.optInt("x"), y = widget.optInt("y"), w = Math.max(1, widget.optInt("w", 1)), h = Math.max(1, widget.optInt("h", 1));
@@ -119,22 +123,32 @@ final class LayoutPanel extends LinearLayout {
             }
             shown.add(widget); places.add(new int[] {x,y,w,h});
         }
-        grid.configure(columns, rows);
+        Object configuredGap = appearance(page, null, "gap"); int gap = configuredGap instanceof Number ? Math.max(0, Math.min(24, ((Number)configuredGap).intValue())) : 5;
+        grid.configure(columns, rows, gap);
         for (int i = 0; i < shown.size(); i++) { Card card = new Card(shown.get(i)); cards.add(card); grid.add(card.box, places.get(i)); }
     }
 
     private final class Grid extends ViewGroup {
-        private int cols = 12, rows = 6; private final ArrayList<int[]> places = new ArrayList<int[]>();
+        private int cols = 12, rows = 6, gap = 5; private final ArrayList<int[]> places = new ArrayList<int[]>();
         Grid(MainActivity a) { super(a); }
-        void configure(int c, int r) { cols = c; rows = r; places.clear(); }
+        void configure(int c, int r, int g) { cols = c; rows = r; gap = g; places.clear(); }
         void add(View v, int[] at) { places.add(at); addView(v); }
         @Override protected void onMeasure(int ws, int hs) {
             int w = MeasureSpec.getSize(ws), h = MeasureSpec.getSize(hs); setMeasuredDimension(w, h);
-            for (int i = 0; i < getChildCount(); i++) { int[] p = places.get(i); getChildAt(i).measure(MeasureSpec.makeMeasureSpec(Math.max(0, w * p[2] / cols - activity.dp(5)), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(Math.max(0, h * p[3] / rows - activity.dp(5)), MeasureSpec.EXACTLY)); }
+            for (int i = 0; i < getChildCount(); i++) { int[] p = places.get(i); getChildAt(i).measure(MeasureSpec.makeMeasureSpec(Math.max(0, w * p[2] / cols - activity.dp(gap)), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(Math.max(0, h * p[3] / rows - activity.dp(gap)), MeasureSpec.EXACTLY)); }
         }
         @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
             int w = r - l, h = b - t; for (int i = 0; i < getChildCount(); i++) { int[] p = places.get(i); View v = getChildAt(i); int x = w * p[0] / cols, y = h * p[1] / rows; v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
         }
+    }
+
+    private Object appearance(JSONObject page, JSONObject widget, String key) {
+        JSONObject layout = payload == null ? null : payload.optJSONObject("layout"), display = layout == null ? null : layout.optJSONObject("display");
+        JSONObject global = display == null ? null : display.optJSONObject("appearance");
+        Object value = global == null ? null : global.opt(key);
+        JSONObject local = page == null ? null : page.optJSONObject("appearance"); if (local != null && !local.isNull(key)) value = local.opt(key);
+        local = widget == null ? null : widget.optJSONObject("appearance"); if (local != null && !local.isNull(key)) value = local.opt(key);
+        return value == JSONObject.NULL ? null : value;
     }
 
     private final class HistoryChart extends View {
@@ -163,11 +177,21 @@ final class LayoutPanel extends LinearLayout {
         boolean adjusting;
         Card(JSONObject w) {
             widget = w; type = w.optString("type"); pageId = selectedId; JSONObject o = w.optJSONObject("options"); options = o == null ? new JSONObject() : o;
-            box = new LinearLayout(activity); box.setOrientation(VERTICAL); box.setPadding(activity.dp(10), activity.dp(8), activity.dp(10), activity.dp(8)); activity.background(box, activity.shape(0xff162438, 0xff2a4159));
+            JSONObject page = pages.get(pageIndex); Object paddingValue = appearance(page, w, "padding"), radiusValue = appearance(page, w, "radius"), styleValue = appearance(page, w, "style"), borderValue = appearance(page, w, "border"), fontValue = appearance(page, w, "font"), scaleValue = appearance(page, w, "fontScale");
+            int padding = paddingValue instanceof Number ? Math.max(0, Math.min(24, ((Number)paddingValue).intValue())) : 10;
+            int radius = radiusValue instanceof Number ? Math.max(0, Math.min(32, ((Number)radiusValue).intValue())) : 12;
+            String style = styleValue instanceof String ? (String)styleValue : "default";
+            boolean border = borderValue instanceof Boolean ? (Boolean)borderValue : !style.equals("flat") && !style.equals("borderless");
+            int fill = theme.equals("warm") ? 0xff302119 : theme.equals("graphite") ? 0xff292b30 : theme.equals("amoled") ? 0xff121212 : 0xff162438;
+            if (style.equals("seamless")) fill = android.graphics.Color.TRANSPARENT;
+            android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable(); surface.setColor(fill); surface.setCornerRadius(activity.dp(radius)); if (border) surface.setStroke(activity.dp(1), 0xff2a4159);
+            box = new LinearLayout(activity); box.setOrientation(VERTICAL); box.setPadding(activity.dp(padding), activity.dp(padding), activity.dp(padding), activity.dp(padding)); activity.background(box, surface);
             caption = activity.text(options.optString("title", "").length() > 0 ? options.optString("title") : label(type), 11, accent, true); box.addView(caption);
             ScrollView scroller = new ScrollView(activity); scroller.setFillViewport(true); box.addView(scroller, new LayoutParams(-1, 0, 1));
             content = new LinearLayout(activity); content.setOrientation(VERTICAL); scroller.addView(content);
             body = activity.text("Aguardando dados...", 15, 0xffedf5ff, false); content.addView(body);
+            float scale = scaleValue instanceof Number ? Math.max(50, Math.min(200, ((Number)scaleValue).intValue())) / 100f : 1f; caption.setTextSize(11 * scale); body.setTextSize(15 * scale);
+            if (fontValue instanceof String) { String font = (String)fontValue; android.graphics.Typeface face = font.equals("mono") ? android.graphics.Typeface.MONOSPACE : font.equals("serif") ? android.graphics.Typeface.SERIF : font.equals("condensed") ? android.graphics.Typeface.create("sans-serif-condensed", 0) : android.graphics.Typeface.SANS_SERIF; body.setTypeface(face); caption.setTypeface(face, android.graphics.Typeface.BOLD); }
             if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); if (metrics == null || metrics.length() == 0) { metrics = new JSONArray(); metrics.put("cpu"); } chart = new HistoryChart(metrics); content.addView(chart, new LayoutParams(-1, activity.dp(60))); }
             if (type.equals("timer") || type.equals("pomodoro")) {
                 int initial = Math.max(1, Math.min(180, options.optInt("focus", type.equals("pomodoro") ? 25 : 5))) * 60;
