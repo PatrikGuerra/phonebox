@@ -149,6 +149,13 @@ def execute(command, shortcuts, controls, processes, obs=None, layout=None, onli
         path = "/api/controls/command/profile?" + urllib.parse.urlencode({"id": ident})
     elif kind == "sound-stop" and any(a.get("id") == ident and a.get("kind") in {"sound", "radio"} for a in controls.get("actions", [])):
         path = "/api/controls/command/sound-stop?" + urllib.parse.urlencode({"id": ident})
+    elif kind == "safety" and op in {"panic", "mics-camera-off", "mics-on"}:
+        widgets = {"panic-mute"} if op == "panic" else {"panic-mute", "mics-camera-off"} if op == "mics-on" else {"mics-camera-off"}
+        if not layout or not has_widget(layout, widgets):
+            raise ValueError("Controle indisponível")
+        if op == "mics-on" and not controls.get("micsToUnmute"):
+            raise ValueError("Nenhum microfone para reativar")
+        path = "/api/controls/command/" + op
     if path is None:
         raise ValueError("Comando não permitido")
     result = api(path, post=True)
@@ -249,13 +256,14 @@ class SnapshotCollector:
                         pushed[key] = item
         shortcuts = [{"id": s["id"], "label": s["label"]} for s in config.get("shortcuts", [])]
         controls = {}
-        if wants({"volume", "audio-mixer", "app-volume", "device-volume", "microphone", "audio-inputs", "audio-outputs"} | DECK_WIDGETS):
+        if wants({"volume", "audio-mixer", "app-volume", "device-volume", "microphone", "audio-inputs", "audio-outputs", "panic-mute", "mics-camera-off"} | DECK_WIDGETS):
             raw = optional("/api/controls/state", {}); audio = raw.get("audio") or {}
             controls = {"audio": {"devices": [{k: item.get(k) for k in ("id", "name", "direction", "volume", "muted", "canControl")} for item in audio.get("devices", [])[:20]],
                                   "sessions": [{k: item.get(k) for k in ("id", "name", "volume", "muted")} for item in audio.get("sessions", [])[:20]]},
                         "actions": [{k: item.get(k) for k in ("id", "name", "kind", "state", "available")} for item in raw.get("actions", [])[:100]],
                         "shortcuts": [{k: item.get(k) for k in ("id", "name", "kind", "state", "available")} for item in raw.get("shortcuts", [])[:100]],
-                        "profiles": [{k: item.get(k) for k in ("id", "name", "kind", "state", "available")} for item in raw.get("profiles", [])[:40]]}
+                        "profiles": [{k: item.get(k) for k in ("id", "name", "kind", "state", "available")} for item in raw.get("profiles", [])[:40]],
+                        "micsToUnmute": raw.get("micsToUnmute", 0)}
         processes = optional("/api/procs?top=10", {}).get("groups", []) if wants({"processes", "topprocs"}) else []
         calendar = {"events": calendar_events(optional("/api/calendar", {}))} if wants({"calendar", "agenda", "nextup"}) else {}
         raw_obs = optional("/api/controls/obs", {}) if wants({"obs", "obs-recording", "obs-scenes"}) else {}
@@ -272,7 +280,10 @@ class SnapshotCollector:
         if wants({"clock", "weather", "forecast"}): self.weather.update(config)
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "media": state.get("media"), "shortcuts": shortcuts,
                    "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": self.weather.value,
-                   "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:], "agentOffline": False, "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")}
+                   "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:],
+                   "privacy": state.get("privacy") if wants({"meeting-status"}) else None,
+                   "meetingObs": state.get("obs") if wants({"meeting-status"}) else None,
+                   "agentOffline": False, "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")}
         return {"payload": payload, "shortcuts": shortcuts, "controls": controls, "processes": processes, "obs": obs, "layout": layout}
 
     def _run(self):

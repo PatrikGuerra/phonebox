@@ -7,6 +7,16 @@ import bridge
 
 
 class BridgeTest(unittest.TestCase):
+    def test_safety_commands_require_widget_and_known_restore_state(self):
+        layout = {"pages":[{"id":"home", "widgets":[{"type":"panic-mute"}]}]}
+        with patch("bridge.api", return_value={"ok":True}) as api:
+            bridge.execute('action:{"kind":"safety","op":"panic"}', [], {}, [], layout=layout)
+            api.assert_called_once_with("/api/controls/command/panic", post=True)
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"safety","op":"mics-on"}', [], {}, [], layout=layout)
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"safety","op":"mics-camera-off"}', [], {}, [], layout=layout)
+            bridge.execute('action:{"kind":"safety","op":"mics-on"}', [], {"micsToUnmute":1}, [], layout=layout)
+            self.assertEqual(api.call_args.args[0], "/api/controls/command/mics-on")
+
     def test_push_values_only_for_visible_page_and_notifications_follow_sequence(self):
         config = {"pages":[{"id":"home", "widgets":[{"type":"push", "options":{"key":"build"}}, {"type":"inbox"}]}, {"id":"other", "widgets":[{"type":"push", "options":{"key":"private"}}]}]}
         calls = []

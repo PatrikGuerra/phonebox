@@ -184,6 +184,7 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("note") || type.equals("label")) allowed = ",text,";
         else if (type.equals("push")) allowed = ",key,title,unit,";
         else if (type.equals("inbox")) allowed = ",";
+        else if (type.equals("panic-mute") || type.equals("mics-camera-off") || type.equals("meeting-status")) allowed = ",title,";
         else if (type.equals("processes")) allowed = ",allowKill,";
         else if (type.equals("checklist")) allowed = ",items,daily,title,";
         else if (type.equals("counter")) allowed = ",label,step,daily,";
@@ -332,6 +333,8 @@ final class LayoutPanel extends LinearLayout {
                     if (details == null && options.optString("unit", "").length() > 0) value += " " + options.optString("unit"); }
             }
             else if (type.equals("inbox")) { JSONArray notes = data.optJSONArray("notifications"); StringBuilder text = new StringBuilder(); if (notes != null) for (int i = 0; i < notes.length(); i++) { JSONObject n = notes.optJSONObject(i); if (n == null) continue; if (text.length() > 0) text.append("\n\n"); text.append(n.optString("title")); if (n.optString("text").length() > 0) { if (n.optString("title").length() > 0) text.append("\n"); text.append(n.optString("text")); } } value = text.length() == 0 ? "Nenhuma notificação" : text.toString(); }
+            else if (type.equals("meeting-status")) { JSONObject privacy = data.optJSONObject("privacy"), status = data.optJSONObject("meetingObs"); value = "Microfone: " + privacyValue(privacy, "mic") + "\nCâmera: " + privacyValue(privacy, "camera") + "\nOBS: " + (status == null ? "indisponível" : status.optBoolean("recording") ? "gravando" : status.optBoolean("streaming") ? "transmitindo" : "parado"); }
+            else if (type.equals("panic-mute") || type.equals("mics-camera-off")) { renderSafety(data); return; }
             else if (type.equals("timer") || type.equals("pomodoro") || type.equals("stopwatch")) { tick(); return; }
             else if (type.equals("counter")) { renderCounter(data); return; }
             else if (type.equals("checklist")) { renderChecklist(data); return; }
@@ -347,6 +350,14 @@ final class LayoutPanel extends LinearLayout {
             if ((type.equals("media") || type.equals("media-remote")) && content.getChildCount() == 1) {
                 LinearLayout row = new LinearLayout(activity); content.addView(row); addCommand(row, "‹", "media", "", "prev"); addCommand(row, "▶ / ❚❚", "media", "", "playpause"); addCommand(row, "›", "media", "", "next");
             }
+        }
+        String privacyValue(JSONObject privacy, String key) { return privacy == null || privacy.isNull(key) ? "indisponível" : privacy.optBoolean(key) ? "em uso" : "livre"; }
+        void renderSafety(JSONObject data) {
+            JSONObject controls = data.optJSONObject("controls"); int reopen = controls == null ? 0 : controls.optInt("micsToUnmute");
+            String key = type + ":" + reopen; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            LinearLayout row = new LinearLayout(activity); content.addView(row);
+            addCommand(row, type.equals("panic-mute") ? "Silenciar tudo" : "Microfones e câmera OBS", "safety", "", type.equals("panic-mute") ? "panic" : "mics-camera-off");
+            if (reopen > 0) { LinearLayout restore = new LinearLayout(activity); content.addView(restore); addCommand(restore, "Reativar microfones", "safety", "", "mics-on"); }
         }
         void renderCounter(JSONObject data) {
             String clock = data.optString("clock", ""); int at = clock.lastIndexOf(' '); String today = at >= 0 ? clock.substring(at + 1) : "";
