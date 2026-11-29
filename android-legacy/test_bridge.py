@@ -98,6 +98,14 @@ class BridgeTest(unittest.TestCase):
             c.collect("home", {"s":"a"}); self.assertNotIn("/api/calendar", calls)
             c.collect("home", {"s":"b"}); self.assertIn("/api/calendar", calls)
 
+    def test_stack_child_mqtt_uses_composite_widget_identity(self):
+        layout = {"pages":[{"id":"home", "widgets":[{"id":"s", "type":"stack", "options":{"widgets":[{"id":"mqtt-card", "type":"mqtt", "options":{"control":True, "actions":"light"}}]}}]}], "mqttActions":[{"id":"light", "kind":"button"}]}
+        active = bridge.active_layout(layout, "home", {"s":"mqtt-card"})
+        command = 'action:' + json.dumps({"kind":"mqtt", "page":"home", "widget":"s:mqtt-card", "id":"light"})
+        with patch("bridge.api", return_value={"ok":True}) as api:
+            bridge.execute(command, [], {}, [], layout=active)
+            api.assert_called_once_with("/api/mqtt/action/light?widget=home%2Fs%3Amqtt-card", post=True)
+
     def test_onair_collects_privacy_and_only_its_visible_push_key(self):
         config = {"pages":[{"id":"home", "widgets":[{"type":"onair", "options":{"key":"meeting"}}]}, {"id":"other", "widgets":[{"type":"onair", "options":{"key":"private"}}]}]}
         calls = []
