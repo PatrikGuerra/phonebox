@@ -35,10 +35,12 @@ def optional(path, fallback):
         return fallback
 
 
-def execute(command, shortcuts, controls, processes):
+def execute(command, shortcuts, controls, processes, obs=None):
     """Only forward actions for controls present in the latest agent snapshot."""
     if not command:
         return None
+    if not isinstance(command, str) or len(command) > 8192:
+        raise ValueError("Comando inválido")
     if not command.startswith("action:"):
         if command not in {s["id"] for s in shortcuts}:
             raise ValueError("Atalho desconhecido")
@@ -54,6 +56,8 @@ def execute(command, shortcuts, controls, processes):
         path = "/api/media/" + op
     elif kind == "obs" and op in {"record", "stream", "pause", "mic"}:
         path = ("/api/obs/" if op == "mic" else "/api/controls/obs/") + op
+    elif kind == "obs" and op == "scene" and ident in (obs or {}).get("scenes", []):
+        path = "/api/controls/obs/scene?" + urllib.parse.urlencode({"id": ident})
     elif kind == "kill" and any(p.get("name") == ident and not p.get("locked") for p in processes):
         path = "/api/procs/kill?" + urllib.parse.urlencode({"name": ident})
     elif kind in {"device", "session"}:
@@ -157,7 +161,7 @@ def main():
                 result = None
                 if command:
                     try:
-                        execute(command, shortcuts, controls, processes)
+                        execute(command, shortcuts, controls, processes, obs)
                         result = "Comando enviado"
                     except (OSError, ValueError, KeyError, TypeError) as exc:
                         result = "Falha: " + str(exc)

@@ -39,10 +39,10 @@ public class MainActivity extends Activity {
     private String pending = "";
     private TextView status;
     private TextView cpuValue, ramValue, diskValue, disksDetail;
-    private LinearLayout buttons, processesView, controlsView, radioView, checklistItems;
+    private LinearLayout buttons, processesView, controlsView, radioView, checklistItems, obsScenes;
     private TextView hardwareDetail, clockView, weatherView, calendarView, mediaView, timerView, noteView, checklistView, obsStatus;
     private Graph graph, ramGraph;
-    private String shownProcesses = "", shownControls = "", shownRadio = "", previousResult = "";
+    private String shownProcesses = "", shownControls = "", shownRadio = "", shownObs = "", previousResult = "";
     private boolean adjusting;
     private long timerUntil;
     private int timerSeconds = 25 * 60;
@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
                 buttons.removeAllViews();
                 processesView.removeAllViews(); controlsView.removeAllViews(); radioView.removeAllViews();
                 hardwareDetail.setText("Aguardando dados do computador.");
-                shownProcesses = ""; shownControls = ""; shownRadio = "";
+                obsScenes.removeAllViews(); shownProcesses = ""; shownControls = ""; shownRadio = ""; shownObs = "";
                 shownShortcuts = "";
             }
             clockView.setText(new java.text.SimpleDateFormat("HH:mm  •  EEEE, dd MMM", new java.util.Locale("pt", "BR")).format(new java.util.Date()));
@@ -205,6 +205,7 @@ public class MainActivity extends Activity {
         obsStatus = text("OBS indisponível", 12, 0xff91a8be, false); root.addView(obsStatus);
         LinearLayout obsButtons = new LinearLayout(this); root.addView(obsButtons);
         button(obsButtons, "OBS gravar", "obs", "", "record"); button(obsButtons, "OBS transmitir", "obs", "", "stream"); button(obsButtons, "OBS microfone", "obs", "", "mic");
+        obsScenes = new LinearLayout(this); obsScenes.setOrientation(LinearLayout.VERTICAL); root.addView(obsScenes);
         section(root, "WIDGETS");
         clockView = text("--:--", 22, 0xff54dfbd, true); root.addView(clockView);
         weatherView = text("Clima indisponível", 13, 0xffc8d9e9, false); root.addView(weatherView);
@@ -325,12 +326,19 @@ public class MainActivity extends Activity {
         graph.add(pc.optDouble("cpu", Double.NaN));
         double total = pc.optDouble("ramTotalGb", 0); if (total > 0) ramGraph.add(pc.optDouble("ramUsedGb", 0) * 100 / total);
         JSONObject gpu = pc.optJSONObject("gpu"), ping = payload.optJSONObject("ping");
-        String gpuText = gpu == null ? "GPU indisponível" : gpu.optString("name", "GPU") + " • " + gpu.optString("util", "--") + "% • " + gpu.optString("temp", "--") + " °C";
+        String gpuText = gpu == null ? "GPU indisponível" : gpu.optString("name", "GPU") + " • " + gpu.optString("util", "--") + "% • " + gpu.optString("temp", "--") + " °C • VRAM " + gpu.optString("vramUsed", "--") + " / " + gpu.optString("vramTotal", "--") + " GB";
         hardwareDetail.setText(gpuText + "\nRede ↓ " + String.format(java.util.Locale.US, "%.1f", pc.optDouble("netDownBps", 0) / 1024) + " KB/s  ↑ " + String.format(java.util.Locale.US, "%.1f", pc.optDouble("netUpBps", 0) / 1024) + " KB/s  •  Ping " + (ping == null || ping.isNull("ms") ? "--" : ping.optString("ms")) + " ms");
         renderProcesses(payload.optJSONArray("processes")); renderControls(payload.optJSONObject("controls"));
         JSONObject obs = payload.optJSONObject("obs"); obsStatus.setText(obs != null && obs.optBoolean("connected") ? "OBS conectado" : "OBS indisponível • configure no PC");
+        JSONArray scenes = obs == null ? null : obs.optJSONArray("scenes"); String sceneKey = scenes == null ? "[]" : scenes.toString();
+        if (!sceneKey.equals(shownObs)) { shownObs = sceneKey; obsScenes.removeAllViews(); if (scenes != null) for (int i = 0; i < scenes.length(); i++) {
+            String scene = scenes.optString(i); LinearLayout row = new LinearLayout(this); obsScenes.addView(row); button(row, "Cena: " + scene, "obs", scene, "scene");
+        } }
         JSONObject media = payload.optJSONObject("media"); mediaView.setText(media == null ? "Nenhuma mídia ativa" : media.optString("title", "Mídia") + " • " + media.optString("artist", "") + (media.optBoolean("playing") ? "  ▶" : "  ❚❚"));
-        JSONObject weather = payload.optJSONObject("weather"); weatherView.setText(weather == null ? "Clima indisponível • configure a cidade no PC" : weather.optString("city") + " • " + weather.optString("temperature", "--") + " °C");
+        JSONObject weather = payload.optJSONObject("weather");
+        if (weather == null) weatherView.setText("Clima indisponível • configure a cidade no PC");
+        else { int code = weather.optInt("code", -1); String condition = code == 0 ? "Céu limpo" : code <= 3 && code >= 1 ? "Nublado" : code == 45 || code == 48 ? "Nevoeiro" : code >= 51 && code <= 67 || code >= 80 && code <= 82 ? "Chuva" : code >= 71 && code <= 77 || code == 85 || code == 86 ? "Neve" : code >= 95 ? "Tempestade" : "Condições indisponíveis";
+            weatherView.setText(weather.optString("city") + " • " + weather.optString("temperature", "--") + " °C • " + condition); }
         JSONObject calendar = payload.optJSONObject("calendar"); JSONArray events = calendar == null ? null : calendar.optJSONArray("events");
         if (events == null || events.length() == 0) calendarView.setText("Nenhum evento configurado");
         else { StringBuilder upcoming = new StringBuilder("Agenda"); for (int i = 0; i < Math.min(3, events.length()); i++) { JSONObject e = events.optJSONObject(i); if (e != null) upcoming.append("\n").append(new java.text.SimpleDateFormat("dd/MM HH:mm", new java.util.Locale("pt", "BR")).format(new java.util.Date(e.optLong("start")))).append(" • ").append(e.optString("title")); } calendarView.setText(upcoming.toString()); }

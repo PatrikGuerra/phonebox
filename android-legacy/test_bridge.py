@@ -44,6 +44,15 @@ class BridgeTest(unittest.TestCase):
             weather.update({"weather":{"lat":1000, "lon":0}})
             thread.assert_not_called()
 
+    @patch("bridge.api", return_value={"ok": True})
+    def test_obs_scene_must_be_advertised(self, api):
+        bridge.execute('action:{"kind":"obs","op":"scene","id":"Live"}', [], {}, [], {"scenes":["Live"]})
+        self.assertIn("/api/controls/obs/scene?", api.call_args.args[0])
+        with self.assertRaises(ValueError):
+            bridge.execute('action:{"kind":"obs","op":"scene","id":"Other"}', [], {}, [], {"scenes":["Live"]})
+        with self.assertRaises(ValueError):
+            bridge.execute(123, [], {}, [])
+
 
 if __name__ == "__main__":
     unittest.main()
