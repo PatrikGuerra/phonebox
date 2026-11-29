@@ -185,6 +185,7 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("push")) allowed = ",key,title,unit,";
         else if (type.equals("inbox")) allowed = ",";
         else if (type.equals("panic-mute") || type.equals("mics-camera-off") || type.equals("meeting-status")) allowed = ",title,";
+        else if (type.equals("docker")) allowed = ",title,filter,stopped,control,";
         else if (type.equals("processes")) allowed = ",allowKill,";
         else if (type.equals("checklist")) allowed = ",items,daily,title,";
         else if (type.equals("counter")) allowed = ",label,step,daily,";
@@ -335,6 +336,7 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("inbox")) { JSONArray notes = data.optJSONArray("notifications"); StringBuilder text = new StringBuilder(); if (notes != null) for (int i = 0; i < notes.length(); i++) { JSONObject n = notes.optJSONObject(i); if (n == null) continue; if (text.length() > 0) text.append("\n\n"); text.append(n.optString("title")); if (n.optString("text").length() > 0) { if (n.optString("title").length() > 0) text.append("\n"); text.append(n.optString("text")); } } value = text.length() == 0 ? "Nenhuma notificação" : text.toString(); }
             else if (type.equals("meeting-status")) { JSONObject privacy = data.optJSONObject("privacy"), status = data.optJSONObject("meetingObs"); value = "Microfone: " + privacyValue(privacy, "mic") + "\nCâmera: " + privacyValue(privacy, "camera") + "\nOBS: " + (status == null ? "indisponível" : status.optBoolean("recording") ? "gravando" : status.optBoolean("streaming") ? "transmitindo" : "parado"); }
             else if (type.equals("panic-mute") || type.equals("mics-camera-off")) { renderSafety(data); return; }
+            else if (type.equals("docker")) { renderDocker(data); return; }
             else if (type.equals("timer") || type.equals("pomodoro") || type.equals("stopwatch")) { tick(); return; }
             else if (type.equals("counter")) { renderCounter(data); return; }
             else if (type.equals("checklist")) { renderChecklist(data); return; }
@@ -352,6 +354,22 @@ final class LayoutPanel extends LinearLayout {
             }
         }
         String privacyValue(JSONObject privacy, String key) { return privacy == null || privacy.isNull(key) ? "indisponível" : privacy.optBoolean(key) ? "em uso" : "livre"; }
+        void renderDocker(JSONObject data) {
+            JSONObject controls = data.optJSONObject("controls"), docker = controls == null ? null : controls.optJSONObject("docker"), snap = docker == null ? null : docker.optJSONObject("snapshot");
+            String key = String.valueOf(docker) + options.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            if (snap == null || !snap.optBoolean("available")) { content.addView(activity.text(snap == null ? "Docker indisponível" : snap.optString("error", "Docker indisponível"), 12, 0xff91a8be, false)); return; }
+            JSONArray containers = snap.optJSONArray("containers"); int shown = 0; String filter = options.optString("filter", "").toLowerCase(java.util.Locale.US);
+            if (containers != null) for (int i = 0; i < containers.length(); i++) { JSONObject c = containers.optJSONObject(i); if (c == null) continue;
+                final String id = c.optString("id"), name = c.optString("name"), state = c.optString("state");
+                if ((!options.optBoolean("stopped", true) && !state.equals("running")) || (!filter.isEmpty() && !name.toLowerCase(java.util.Locale.US).contains(filter) && !c.optString("project").toLowerCase(java.util.Locale.US).contains(filter))) continue;
+                shown++; String stats = c.isNull("cpu") ? "" : " • CPU " + c.optString("cpu") + "%"; if (!c.isNull("mem")) stats += " • " + c.optString("mem");
+                content.addView(activity.text(name + "\n" + c.optString("status", state) + stats, 12, 0xffedf5ff, false));
+                if (docker.optBoolean("control") && options.optBoolean("control", false)) { LinearLayout row = new LinearLayout(activity); content.addView(row);
+                    if (state.equals("running")) { dockerButton(row, "Reiniciar", id, name, "restart"); dockerButton(row, "Parar", id, name, "stop"); } else dockerButton(row, "Iniciar", id, name, "start"); }
+            }
+            if (shown == 0) content.addView(activity.text("Nenhum container", 12, 0xff91a8be, false));
+        }
+        void dockerButton(LinearLayout row, String text, final String id, final String name, final String op) { Button button = activity.actionButton(text); row.addView(button, new LayoutParams(0, activity.dp(42), 1)); button.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Container").setMessage(op + ": " + name + "?").setPositiveButton("Confirmar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) { activity.send("docker", id, op, null, null); } }).setNegativeButton("Cancelar", null).show(); } }); }
         void renderSafety(JSONObject data) {
             JSONObject controls = data.optJSONObject("controls"); int reopen = controls == null ? 0 : controls.optInt("micsToUnmute");
             String key = type + ":" + reopen; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();

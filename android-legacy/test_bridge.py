@@ -7,6 +7,16 @@ import bridge
 
 
 class BridgeTest(unittest.TestCase):
+    def test_docker_actions_require_known_container_and_enabled_control(self):
+        controls = {"docker":{"control":True, "snapshot":{"containers":[{"id":"abc123"}]}}}
+        with patch("bridge.api", return_value={"ok":True}) as api:
+            bridge.execute('action:{"kind":"docker","id":"abc123","op":"restart"}', [], controls, [])
+            api.assert_called_once_with("/api/docker/abc123/restart", post=True)
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"docker","id":"other","op":"stop"}', [], controls, [])
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"docker","id":"abc123","op":"delete"}', [], controls, [])
+            controls["docker"]["control"] = False
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"docker","id":"abc123","op":"stop"}', [], controls, [])
+
     def test_safety_commands_require_widget_and_known_restore_state(self):
         layout = {"pages":[{"id":"home", "widgets":[{"type":"panic-mute"}]}]}
         with patch("bridge.api", return_value={"ok":True}) as api:

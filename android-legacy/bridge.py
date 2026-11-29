@@ -156,6 +156,11 @@ def execute(command, shortcuts, controls, processes, obs=None, layout=None, onli
         if op == "mics-on" and not controls.get("micsToUnmute"):
             raise ValueError("Nenhum microfone para reativar")
         path = "/api/controls/command/" + op
+    elif kind == "docker" and op in {"start", "stop", "restart"}:
+        docker = controls.get("docker") or {}
+        if not docker.get("control") or not any(c.get("id") == ident for c in (docker.get("snapshot") or {}).get("containers", [])):
+            raise ValueError("Controle de container indisponível")
+        path = "/api/docker/" + urllib.parse.quote(ident, safe="") + "/" + op
     if path is None:
         raise ValueError("Comando não permitido")
     result = api(path, post=True)
@@ -265,6 +270,11 @@ class SnapshotCollector:
                         "profiles": [{k: item.get(k) for k in ("id", "name", "kind", "state", "available")} for item in raw.get("profiles", [])[:40]],
                         "micsToUnmute": raw.get("micsToUnmute", 0)}
         processes = optional("/api/procs?top=10", {}).get("groups", []) if wants({"processes", "topprocs"}) else []
+        if wants({"docker"}):
+            raw = optional("/api/docker", {}); snap = raw.get("snapshot") or {}
+            controls["docker"] = {"control": bool(raw.get("control")), "snapshot": {
+                "available": bool(snap.get("available")), "error": str(snap.get("error") or "")[:200],
+                "containers": [{k: c.get(k) for k in ("id", "name", "image", "state", "status", "health", "cpu", "mem", "project")} for c in (snap.get("containers") or [])[:40]]}}
         calendar = {"events": calendar_events(optional("/api/calendar", {}))} if wants({"calendar", "agenda", "nextup"}) else {}
         raw_obs = optional("/api/controls/obs", {}) if wants({"obs", "obs-recording", "obs-scenes"}) else {}
         obs = {"connected": bool(raw_obs.get("connected")), "scenes": [s for s in raw_obs.get("scenes", [])[:50] if isinstance(s, str) and len(s) <= 256]}
