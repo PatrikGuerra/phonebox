@@ -61,6 +61,9 @@ def main():
                     api("/api/run/" + urllib.parse.quote(command, safe=""), post=True)
             except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
                 print("Aguardando conexão:", exc, flush=True)
+                # ADB can discard the forwarding rule after a USB disconnect.
+                subprocess.run(["adb", "forward", "tcp:%d" % PORT, "tcp:%d" % PORT],
+                               check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             time.sleep(2)
     finally:
         subprocess.run(["adb", "forward", "--remove", "tcp:%d" % PORT], check=False, stdout=subprocess.DEVNULL)
