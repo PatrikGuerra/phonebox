@@ -153,8 +153,10 @@ def main():
                                       "sessions": [{k: item.get(k) for k in ("id", "name", "volume", "muted")} for item in audio.get("sessions", [])[:20]]},
                             "actions": [{k: item.get(k) for k in ("id", "name", "kind", "state")} for item in raw_controls.get("actions", [])[:40] if item.get("kind") == "radio"]}
                 processes = optional("/api/procs?top=10", {}).get("groups", [])
-                calendar = optional("/api/calendar", {})
-                obs = optional("/api/controls/obs", {})
+                raw_calendar = optional("/api/calendar", {})
+                calendar = {"events": [{"title": str(e.get("title", ""))[:160], "start": e.get("start", 0)} for e in raw_calendar.get("events", [])[:3]]}
+                raw_obs = optional("/api/controls/obs", {})
+                obs = {"connected": bool(raw_obs.get("connected")), "scenes": [s for s in raw_obs.get("scenes", [])[:50] if isinstance(s, str) and len(s) <= 256]}
                 weather.update(config)
                 command = exchange(key, {"pc": state.get("pc"), "ping": state.get("ping"), "media": state.get("media"), "shortcuts": shortcuts,
                                          "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": weather.value, "result": result})
