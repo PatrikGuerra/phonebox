@@ -74,6 +74,8 @@ class BridgeTest(unittest.TestCase):
         with patch("bridge.api", side_effect=fake):
             first = collector.collect("home"); second = collector.collect("home")
         self.assertEqual(first["payload"]["pushed"]["build"]["data"]["value"], 42)
+        self.assertGreater(first["payload"]["epochMs"], 1_700_000_000_000)
+        self.assertIsInstance(first["payload"]["utcOffsetMs"], int)
         self.assertNotIn("/api/push/private", calls)
         self.assertEqual(second["payload"]["notifications"][0]["title"], "CI")
         self.assertEqual(first["payload"]["notifications"], [])

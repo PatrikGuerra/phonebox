@@ -36,6 +36,8 @@ final class LayoutPanel extends LinearLayout {
     private volatile String selectedId = "";
     private int pageIndex, accent = 0xff54dfbd;
     private String theme = "default";
+    private long hostEpoch = 0, hostElapsed = 0;
+    private int hostOffset = 0;
     private final ArrayList<Float> cpu = new ArrayList<Float>(), gpu = new ArrayList<Float>(), ram = new ArrayList<Float>(), down = new ArrayList<Float>(), up = new ArrayList<Float>();
     private final Handler handler = new Handler();
     private final Runnable tick = new Runnable() { public void run() { for (Card card : cards) card.tick(); handler.postDelayed(this, 1000); } };
@@ -67,9 +69,12 @@ final class LayoutPanel extends LinearLayout {
     @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); handler.post(tick); }
     @Override protected void onDetachedFromWindow() { handler.removeCallbacks(tick); super.onDetachedFromWindow(); }
     private void sample(ArrayList<Float> history, double value) { if (history.size() == 60) history.remove(0); history.add(Double.isNaN(value) ? Float.NaN : (float)value); }
+    private long nowMillis() { return hostEpoch > 0 ? hostEpoch + android.os.SystemClock.elapsedRealtime() - hostElapsed : System.currentTimeMillis(); }
+    private java.util.TimeZone hostZone() { return hostEpoch > 0 ? new java.util.SimpleTimeZone(hostOffset, "PhoneBox-PC") : java.util.TimeZone.getDefault(); }
 
     void update(JSONObject data) {
         payload = data;
+        long epoch = data.optLong("epochMs", 0); if (epoch > 0 && epoch != hostEpoch) { hostEpoch = epoch; hostElapsed = android.os.SystemClock.elapsedRealtime(); hostOffset = data.optInt("utcOffsetMs", 0); }
         JSONObject pc = data.optJSONObject("pc"), graphics = pc == null ? null : pc.optJSONObject("gpu");
         if (pc != null) { sample(cpu, pc.optDouble("cpu", Double.NaN)); sample(gpu, graphics == null ? Double.NaN : graphics.optDouble("util", Double.NaN));
             double total = pc.optDouble("ramTotalGb", 0); sample(ram, total > 0 ? pc.optDouble("ramUsedGb", 0) * 100 / total : Double.NaN);
@@ -209,7 +214,9 @@ final class LayoutPanel extends LinearLayout {
         StringBuilder unsupported = new StringBuilder(); java.util.Iterator<String> keys = options.keys();
         while (keys.hasNext()) { String key = keys.next(); if (!options.isNull(key) && !allowed.contains("," + key + ",")) { if (unsupported.length() > 0) unsupported.append(", "); unsupported.append(key); } }
         String limitation = "";
-        if (type.equals("trackpad")) limitation = "arrastar arquivos, gestos avançados e rolagem inercial";
+        if (type.equals("worldclock")) limitation = "fusos usam a base antiga do Android e podem estar desatualizados";
+        else if (type.equals("analog") && options.optString("zone", "").length() > 0) limitation = "fuso usa a base antiga do Android e pode estar desatualizado";
+        else if (type.equals("trackpad")) limitation = "arrastar arquivos, gestos avançados e rolagem inercial";
         else if (type.equals("mqtt")) limitation = "controles deslizantes usam entrada numérica";
         else if (type.equals("ha")) limitation = "ícones e algumas opções visuais";
         else if (type.equals("push")) limitation = "estilos gráficos e valores grandes";
@@ -239,7 +246,7 @@ final class LayoutPanel extends LinearLayout {
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(activity.dp(2)); paint.setColor(accent); canvas.drawCircle(x, y, radius, paint);
             paint.setStyle(Paint.Style.FILL); paint.setTextSize(activity.dp(12)); paint.setTextAlign(Paint.Align.CENTER);
             if (options.optBoolean("numbers")) { canvas.drawText("12", x, y - radius + activity.dp(16), paint); canvas.drawText("3", x + radius - activity.dp(10), y + activity.dp(4), paint); canvas.drawText("6", x, y + radius - activity.dp(5), paint); canvas.drawText("9", x - radius + activity.dp(10), y + activity.dp(4), paint); }
-            String zone = options.optString("zone", ""); java.util.Calendar now = java.util.Calendar.getInstance(zone.length() == 0 ? java.util.TimeZone.getDefault() : java.util.TimeZone.getTimeZone(zone));
+            String zone = options.optString("zone", ""); java.util.Calendar now = java.util.Calendar.getInstance(zone.length() == 0 ? hostZone() : java.util.TimeZone.getTimeZone(zone)); now.setTimeInMillis(nowMillis());
             float sec = now.get(java.util.Calendar.SECOND), minute = now.get(java.util.Calendar.MINUTE) + sec / 60f, hour = now.get(java.util.Calendar.HOUR) + minute / 60f;
             hand(canvas, x, y, radius * .5f, hour / 12f, 4, 0xffedf5ff); hand(canvas, x, y, radius * .72f, minute / 60f, 3, 0xffedf5ff);
             if (options.optBoolean("seconds", true)) hand(canvas, x, y, radius * .8f, sec / 60f, 1, accent);
@@ -380,8 +387,8 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("mqtt")) { renderMqtt(data); return; }
             else if (type.equals("trackpad")) return;
             else if (type.equals("analog")) return;
-            else if (type.equals("worldclock")) { JSONArray zones = options.optJSONArray("zones"); StringBuilder times = new StringBuilder(); if (zones != null) for (int i = 0; i < Math.min(20, zones.length()); i++) { String zone = zones.optString(i); int split = zone.indexOf('='); String name = split < 0 ? zone : zone.substring(0, split), tz = split < 0 ? zone : zone.substring(split + 1); java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US); format.setTimeZone(java.util.TimeZone.getTimeZone(tz)); if (times.length() > 0) times.append("\n"); times.append(name).append("  ").append(format.format(new java.util.Date())); } value = times.length() == 0 ? "Configure fusos no PC" : times.toString(); }
-            else if (type.equals("countdown")) { try { java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US); format.setLenient(false); long left = format.parse(options.optString("target", "")).getTime() - System.currentTimeMillis(); if (left <= 0) value = "Data alcançada"; else { long minutes = left / 60000; value = (minutes / 1440) + " dias  " + (minutes / 60 % 24) + " h  " + (minutes % 60) + " min"; } } catch (java.text.ParseException e) { value = "Configure uma data válida no PC"; } }
+            else if (type.equals("worldclock")) { JSONArray zones = options.optJSONArray("zones"); StringBuilder times = new StringBuilder(); if (zones != null) for (int i = 0; i < Math.min(20, zones.length()); i++) { String zone = zones.optString(i); int split = zone.indexOf('='); String name = split < 0 ? zone : zone.substring(0, split), tz = split < 0 ? zone : zone.substring(split + 1); java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US); format.setTimeZone(java.util.TimeZone.getTimeZone(tz)); if (times.length() > 0) times.append("\n"); times.append(name).append("  ").append(format.format(new java.util.Date(nowMillis()))); } value = times.length() == 0 ? "Configure fusos no PC" : times.toString(); }
+            else if (type.equals("countdown")) { try { java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US); format.setTimeZone(hostZone()); format.setLenient(false); long left = format.parse(options.optString("target", "")).getTime() - nowMillis(); if (left <= 0) value = "Data alcançada"; else { long minutes = left / 60000; value = (minutes / 1440) + " dias  " + (minutes / 60 % 24) + " h  " + (minutes % 60) + " min"; } } catch (java.text.ParseException e) { value = "Configure uma data válida no PC"; } }
             else if (type.equals("battery")) { android.content.Intent battery = activity.registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)); if (battery == null) value = "Bateria indisponível"; else { int level = battery.getIntExtra("level", -1), scale = battery.getIntExtra("scale", 100), status = battery.getIntExtra("status", -1), temp = battery.getIntExtra("temperature", -1); value = (level < 0 || scale <= 0 ? "--" : String.valueOf(level * 100 / scale)) + "%\n" + (status == 2 ? "Carregando" : status == 5 ? "Carregada" : status == 3 || status == 4 ? "Na bateria" : "Estado desconhecido") + (temp < 0 ? "" : String.format(java.util.Locale.US, "\n%.1f °C", temp / 10.0)); } }
             else if (type.equals("timer") || type.equals("pomodoro") || type.equals("stopwatch")) { tick(); return; }
             else if (type.equals("counter")) { renderCounter(data); return; }

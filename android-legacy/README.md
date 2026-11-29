@@ -13,4 +13,6 @@ Configure cidade, agenda, estações de rádio e OBS no agente do PC. O clima co
 
 Widgets e opções ainda não adaptados são indicados na tela. O último layout fica salvo no tablet e aparece mesmo sem conexão. A ponte mantém compatibilidade com versões anteriores do cliente durante a atualização; essas versões ainda podem solicitar o painel transmitido e precisam de `python -m pip install -r android-legacy/requirements.txt` e Microsoft Edge ou Google Chrome.
 
+Notificações e valores enviados por `POST /api/notify` e `POST /api/push/{chave}` aparecem nos widgets nativos; o histórico de notificações dura enquanto a ponte estiver aberta. Docker, Home Assistant, MQTT e trackpad seguem as permissões dos widgets no editor. O trackpad oferece movimento, clique e rolagem básicos; o widget sinaliza as opções ainda não adaptadas. O relógio e a contagem regressiva usam a hora recebida do PC. Fusos de outras regiões usam a base do Android, que pode estar desatualizada neste tablet.
+
 Para compilar: `android/gradlew -p android-legacy assembleDebug lintDebug`. O workflow usa os segredos `PHONEBOX_LEGACY_KEYSTORE` e `PHONEBOX_LEGACY_PASSWORD` para assinar atualizações com a mesma chave. Uma compilação local sem esses segredos usa assinatura de debug e não atualiza o APK do workflow. Este app não substitui o aplicativo oficial.

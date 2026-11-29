@@ -350,6 +350,7 @@ class SnapshotCollector:
                    "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:],
                    "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status"}) else None,
                    "meetingObs": state.get("obs") if wants({"meeting-status"}) else None,
+                   "epochMs": int(time.time() * 1000), "utcOffsetMs": int(datetime.datetime.now().astimezone().utcoffset().total_seconds() * 1000),
                    "agentOffline": False, "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")}
         return {"payload": payload, "shortcuts": shortcuts, "controls": controls, "processes": processes, "obs": obs, "layout": layout}
 
