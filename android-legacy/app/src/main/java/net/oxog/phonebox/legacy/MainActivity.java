@@ -2,6 +2,7 @@ package net.oxog.phonebox.legacy;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Handler;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -24,6 +25,18 @@ public class MainActivity extends Activity {
     private String pending = "";
     private TextView status;
     private LinearLayout buttons;
+    private final Handler handler = new Handler();
+    private final Runnable checkConnection = new Runnable() {
+        public void run() {
+            if (lastUpdate != 0 && System.currentTimeMillis() - lastUpdate > 10000) {
+                lastUpdate = 0;
+                synchronized (MainActivity.this) { pending = ""; }
+                status.setText("Aguardando PC via USB");
+                buttons.removeAllViews();
+            }
+            if (active) handler.postDelayed(this, 2000);
+        }
+    };
 
     private static String hex(byte[] bytes) {
         StringBuilder s = new StringBuilder();
@@ -66,6 +79,7 @@ public class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this); buttons = new LinearLayout(this); buttons.setOrientation(LinearLayout.VERTICAL); scroll.addView(buttons); root.addView(scroll);
         setContentView(root);
         active = true;
+        handler.postDelayed(checkConnection, 2000);
         new Thread(new Runnable() { public void run() { serve(); } }).start();
     }
     private void serve() {
@@ -108,5 +122,5 @@ public class MainActivity extends Activity {
             b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { synchronized (MainActivity.this) { pending = id; } } }); buttons.addView(b);
         }
     }
-    @Override protected void onDestroy() { active = false; try { if (server != null) server.close(); } catch (IOException ignored) { } super.onDestroy(); }
+    @Override protected void onDestroy() { active = false; handler.removeCallbacks(checkConnection); try { if (server != null) server.close(); } catch (IOException ignored) { } super.onDestroy(); }
 }
