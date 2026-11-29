@@ -30,6 +30,8 @@ final class LayoutPanel extends LinearLayout {
     private final ArrayList<JSONObject> pages = new ArrayList<JSONObject>();
     private final ArrayList<Card> cards = new ArrayList<Card>();
     private JSONObject payload;
+    private JSONObject cachedLayout;
+    private volatile String revision = "";
     private String layoutKey = "", selectedId = "", previousResult = "";
     private int pageIndex, accent = 0xff54dfbd;
     private String theme = "default";
@@ -54,6 +56,13 @@ final class LayoutPanel extends LinearLayout {
     }
 
     boolean ready() { return !pages.isEmpty(); }
+    String revision() { return revision; }
+    void restore() {
+        String stored = activity.getSharedPreferences("legacy", 0).getString("cachedLayout", "");
+        if (stored.length() == 0) return;
+        try { JSONObject data = new JSONObject(); data.put("layout", new JSONObject(stored)); update(data); offline(); }
+        catch (org.json.JSONException ignored) { }
+    }
     void offline() { indicator.setText("USB desconectado"); }
     @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); handler.post(tick); }
     @Override protected void onDetachedFromWindow() { handler.removeCallbacks(tick); super.onDetachedFromWindow(); }
@@ -66,6 +75,17 @@ final class LayoutPanel extends LinearLayout {
             double total = pc.optDouble("ramTotalGb", 0); sample(ram, total > 0 ? pc.optDouble("ramUsedGb", 0) * 100 / total : Double.NaN);
             sample(down, pc.optDouble("netDownBps", 0) / 1024); sample(up, pc.optDouble("netUpBps", 0) / 1024); }
         JSONObject layout = data.optJSONObject("layout");
+        if (layout != null) {
+            String incoming = layout.optString("revision", "");
+            cachedLayout = layout;
+            if (incoming.length() > 0 && !incoming.equals(revision)) {
+                revision = incoming;
+                activity.getSharedPreferences("legacy", 0).edit().putString("cachedLayout", layout.toString()).apply();
+            }
+        } else if (cachedLayout != null) {
+            layout = cachedLayout;
+            try { data.put("layout", layout); } catch (org.json.JSONException ignored) { }
+        }
         if (layout == null) return;
         String key = layout.toString();
         if (!key.equals(layoutKey)) {

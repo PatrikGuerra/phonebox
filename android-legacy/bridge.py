@@ -50,8 +50,11 @@ def calendar_events(calendar):
 def panel_layout(config, version=None):
     """The editor's public page model; the agent already removes private widget options."""
     display = config.get("display") or {}
-    return {"pages": config.get("pages") or [], "homePage": config.get("homePage"), "version": version,
-            "display": {key: display.get(key) for key in ("appearance", "accent", "theme", "tabletRows", "orientation", "pageBar", "pageBarSide")}}
+    layout = {"pages": config.get("pages") or [], "homePage": config.get("homePage"), "version": version,
+              "display": {key: display.get(key) for key in ("appearance", "accent", "theme", "tabletRows", "orientation", "pageBar", "pageBarSide")}}
+    canonical = json.dumps(layout, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
+    layout["revision"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return layout
 
 
 def has_widget(layout, types):
@@ -177,6 +180,47 @@ def exchange(key, payload, with_state=False):
             return response if with_state else response.get("command", "")
 
 
+class DeviceSession:
+    """Reuse authenticated USB connections when the tablet supports protocol 2."""
+    def __init__(self, key):
+        self.key = key
+        self.socket = None
+        self.stream = None
+
+    def close(self):
+        if self.stream is not None:
+            self.stream.close()
+        if self.socket is not None:
+            self.socket.close()
+        self.stream = self.socket = None
+
+    def exchange(self, payload):
+        try:
+            if self.socket is None:
+                self.socket = socket.create_connection(("127.0.0.1", PORT), timeout=5)
+                self.socket.settimeout(7)
+                self.stream = self.socket.makefile("rwb")
+            nonce = self.stream.readline(100).decode("ascii").strip()
+            if not re.fullmatch(r"[0-9a-f]{32}", nonce):
+                raise ValueError("Desafio inválido")
+            data = json.dumps(payload, ensure_ascii=True, separators=(",", ":"))
+            request = {"data": data, "mac": signature(self.key, "host", nonce, data)}
+            self.stream.write((json.dumps(request, ensure_ascii=True) + "\n").encode("ascii")); self.stream.flush()
+            reply = json.loads(self.stream.readline(65537))
+            data = reply["data"]
+            if not hmac.compare_digest(signature(self.key, "tablet", nonce, data), reply["mac"]):
+                raise ValueError("Autenticação do tablet falhou")
+            response = json.loads(data)
+            if not isinstance(response, dict):
+                raise ValueError("Resposta inválida do tablet")
+            if response.get("protocol") != 2:
+                self.close()
+            return response
+        except (OSError, ValueError, KeyError, TypeError):
+            self.close()
+            raise
+
+
 def main():
     code = getpass.getpass("Código exibido no tablet: ").strip().lower()
     if not re.fullmatch(r"[0-9a-f]{32}", code):
@@ -187,11 +231,16 @@ def main():
     weather = Weather()
     panel_data = PanelData()
     original = OriginalPanel(AGENT)
+    session = DeviceSession(key)
     viewing_original = False
     next_original_retry = 0
     next_poll = 0
     last_contact = time.monotonic()
     snapshot = None
+    known_revision = None
+    protocol = 1
+    generation = 0
+    delivered_generation = -1
     shortcuts, controls, processes, obs, layout = [], {}, [], {}, {}
     result = None
     try:
@@ -226,12 +275,21 @@ def main():
                     snapshot = {"pc": state.get("pc"), "ping": state.get("ping"), "media": state.get("media"), "shortcuts": shortcuts,
                                 "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": weather.value,
                                 "layout": layout, "quotas": quotas, "work": work, "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")}
+                    generation += 1
                     next_poll = time.monotonic() + 2
-                payload = {"originalFrame": original.frame, "originalError": original.error} if viewing_original else dict(snapshot or {})
+                needs_layout = bool(snapshot) and known_revision != (snapshot.get("layout") or {}).get("revision")
+                payload = ({"originalFrame": original.frame, "originalError": original.error} if viewing_original else
+                           dict(snapshot or {}) if protocol != 2 or generation != delivered_generation or needs_layout else {})
+                if not viewing_original and known_revision and (payload.get("layout") or {}).get("revision") == known_revision:
+                    payload.pop("layout", None)
                 payload["result"] = result
-                response = exchange(key, payload, with_state=True)
+                response = session.exchange(payload)
+                if not viewing_original and "pc" in payload:
+                    delivered_generation = generation
                 last_contact = time.monotonic()
                 command = response.get("command", "")
+                known_revision = response.get("layoutRevision")
+                protocol = response.get("protocol", 1)
                 result = None
                 wants_original = response.get("viewer") == "original"
                 if wants_original != viewing_original:
@@ -262,8 +320,9 @@ def main():
                 # ADB can discard the forwarding rule after a USB disconnect.
                 subprocess.run(["adb", "forward", "tcp:%d" % PORT, "tcp:%d" % PORT],
                                check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            time.sleep(.25 if viewing_original else 2)
+            time.sleep(.25 if viewing_original or protocol == 2 else 2)
     finally:
+        session.close()
         original.stop()
         subprocess.run(["adb", "forward", "--remove", "tcp:%d" % PORT], check=False, stdout=subprocess.DEVNULL)
 

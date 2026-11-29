@@ -26,6 +26,33 @@ class BridgeTest(unittest.TestCase):
             thread.join(timeout=3)
         self.assertFalse(thread.is_alive())
 
+    def test_persistent_session_uses_fresh_challenge_for_each_message(self):
+        client, device = socket.socketpair(); key = bytes(range(16)); seen = []
+        def tablet():
+            with device, device.makefile("rwb") as stream:
+                for nonce in ("a" * 32, "b" * 32):
+                    stream.write((nonce + "\n").encode()); stream.flush()
+                    request = json.loads(stream.readline()); seen.append(request["mac"])
+                    self.assertEqual(request["mac"], bridge.signature(key, "host", nonce, request["data"]))
+                    data = json.dumps({"protocol":2, "command":""})
+                    stream.write((json.dumps({"data":data, "mac":bridge.signature(key, "tablet", nonce, data)}) + "\n").encode()); stream.flush()
+        thread = threading.Thread(target=tablet); thread.start(); session = bridge.DeviceSession(key)
+        try:
+            with patch("bridge.socket.create_connection", return_value=client) as connect:
+                self.assertEqual(session.exchange({"x":1})["protocol"], 2)
+                self.assertEqual(session.exchange({"x":1})["protocol"], 2)
+                connect.assert_called_once()
+        finally:
+            session.close(); thread.join(timeout=3)
+        self.assertFalse(thread.is_alive()); self.assertNotEqual(seen[0], seen[1])
+
+    def test_layout_revision_changes_with_content(self):
+        first = bridge.panel_layout({"pages":[{"id":"a"}]}, "1")
+        same = bridge.panel_layout({"pages":[{"id":"a"}]}, "1")
+        changed = bridge.panel_layout({"pages":[{"id":"b"}]}, "1")
+        self.assertEqual(first["revision"], same["revision"])
+        self.assertNotEqual(first["revision"], changed["revision"])
+
     def test_authentication_binds_role_nonce_and_message(self):
         key = bytes(range(16))
         signed = bridge.signature(key, "host", "abc", "payload")

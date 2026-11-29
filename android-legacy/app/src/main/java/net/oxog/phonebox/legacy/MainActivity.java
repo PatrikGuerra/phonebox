@@ -291,7 +291,7 @@ public class MainActivity extends Activity {
         makeUi(secret);
         layoutPanel = new LayoutPanel(this);
         remotePanel = new RemotePanel(this);
-        showOriginal();
+        layoutPanel.restore(); showLayouts();
         active = true;
         handler.postDelayed(checkConnection, 2000);
         new Thread(new Runnable() { public void run() { serve(); } }).start();
@@ -306,9 +306,10 @@ public class MainActivity extends Activity {
         } catch (IOException ignored) { }
     }
     private void exchange(Socket socket) throws Exception {
-        socket.setSoTimeout(5000);
+        socket.setSoTimeout(7000);
         BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), "UTF-8"));
         PrintWriter out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), "UTF-8"), true);
+        while (active) {
         byte[] nonce = new byte[16]; new SecureRandom().nextBytes(nonce); String challenge = hex(nonce);
         out.println(challenge);
         JSONObject request = new JSONObject(readLine(in));
@@ -317,10 +318,12 @@ public class MainActivity extends Activity {
         final JSONObject payload = new JSONObject(data);
         java.util.Locale language = java.util.Locale.getDefault(); String tag = language.getLanguage(); if (language.getCountry().length() > 0) tag += "-" + language.getCountry();
         String response = new JSONObject().put("command", takeCommand()).put("viewer", originalVisible ? "original" : "native")
-            .put("width", remotePanel.viewportWidth()).put("height", remotePanel.viewportHeight()).put("locale", tag).toString();
+            .put("width", remotePanel.viewportWidth()).put("height", remotePanel.viewportHeight()).put("locale", tag)
+            .put("protocol", 2).put("layoutRevision", layoutPanel.revision()).toString();
         out.println(new JSONObject().put("data", response).put("mac", mac("tablet:" + challenge + ":" + response)).toString());
         lastUpdate = System.currentTimeMillis();
         runOnUiThread(new Runnable() { public void run() { render(payload); } });
+        }
     }
     private void renderProcesses(JSONArray list) {
         String fingerprint = list == null ? "[]" : list.toString();
@@ -399,6 +402,11 @@ public class MainActivity extends Activity {
         if (result.length() > 0 && !result.equals(previousResult)) Toast.makeText(this, result, Toast.LENGTH_LONG).show(); previousResult = result;
     }
     private void render(JSONObject payload) {
+        if (!originalVisible && !payload.has("pc") && !payload.has("layout")) {
+            String result = payload.optString("result", "");
+            if (result.length() > 0 && !result.equals("null")) Toast.makeText(this, result, Toast.LENGTH_SHORT).show();
+            return;
+        }
         lastPayload = payload;
         if (originalVisible) { if (payload.optJSONObject("layout") != null) layoutPanel.update(payload); remotePanel.update(payload); return; }
         layoutPanel.update(payload);
