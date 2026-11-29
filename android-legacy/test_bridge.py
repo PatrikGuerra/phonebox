@@ -46,6 +46,22 @@ class BridgeTest(unittest.TestCase):
             session.close(); thread.join(timeout=3)
         self.assertFalse(thread.is_alive()); self.assertNotEqual(seen[0], seen[1])
 
+    def test_session_closes_for_legacy_tablet(self):
+        client, device = socket.socketpair(); key = bytes(range(16)); nonce = "c" * 32
+        def tablet():
+            with device, device.makefile("rwb") as stream:
+                stream.write((nonce + "\n").encode()); stream.flush(); stream.readline()
+                data = json.dumps({"command":""})
+                stream.write((json.dumps({"data":data, "mac":bridge.signature(key, "tablet", nonce, data)}) + "\n").encode()); stream.flush()
+        thread = threading.Thread(target=tablet); thread.start(); session = bridge.DeviceSession(key)
+        try:
+            with patch("bridge.socket.create_connection", return_value=client):
+                self.assertEqual(session.exchange({})["command"], "")
+                self.assertIsNone(session.socket)
+        finally:
+            session.close(); thread.join(timeout=3)
+        self.assertFalse(thread.is_alive())
+
     def test_layout_revision_changes_with_content(self):
         first = bridge.panel_layout({"pages":[{"id":"a"}]}, "1")
         same = bridge.panel_layout({"pages":[{"id":"a"}]}, "1")
