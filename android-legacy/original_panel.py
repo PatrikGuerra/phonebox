@@ -35,10 +35,12 @@ def browser_path():
 
 
 class OriginalPanel:
-    def __init__(self, agent):
+    def __init__(self, agent, profile=None):
         self.agent = agent
+        self.profile = profile or os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "PhoneBoxLegacy", "browser")
         self.frame = None
         self.error = None
+        self.target_size = (WIDTH, HEIGHT)
         self.commands = queue.Queue(maxsize=48)
         self.stopped = threading.Event()
         self.thread = None
@@ -49,6 +51,7 @@ class OriginalPanel:
         self.stopped.clear()
         self.frame = None
         self.error = None
+        self.target_size = (WIDTH, HEIGHT)
         while not self.commands.empty():
             try: self.commands.get_nowait()
             except queue.Empty: break
@@ -67,6 +70,19 @@ class OriginalPanel:
         except queue.Full:
             raise ValueError("Aguarde o painel responder")
 
+    def resize(self, width, height):
+        if type(width) is not int or type(height) is not int or not (200 <= width <= 4096 and 200 <= height <= 4096):
+            return
+        scale = min(1, 1280 / width, 1280 / height)
+        size = (round(width * scale), round(height * scale))
+        if size == self.target_size:
+            return
+        try:
+            self.commands.put_nowait({"op": "resize", "width": size[0], "height": size[1]})
+            self.target_size = size
+        except queue.Full:
+            pass
+
     def _run(self):
         try:
             from playwright.sync_api import sync_playwright
@@ -74,9 +90,11 @@ class OriginalPanel:
             if not executable:
                 raise RuntimeError("Browser missing")
             with sync_playwright() as playwright:
-                browser = playwright.chromium.launch(headless=True, executable_path=executable)
+                context = playwright.chromium.launch_persistent_context(self.profile, headless=True, executable_path=executable,
+                                                                         viewport={"width": WIDTH, "height": HEIGHT}, device_scale_factor=1)
                 try:
-                    page = browser.new_page(viewport={"width": WIDTH, "height": HEIGHT}, device_scale_factor=1)
+                    page = context.pages[0] if context.pages else context.new_page()
+                    viewport = {"width": WIDTH, "height": HEIGHT}
                     origin = self.agent + "/panel/"
                     def restrict(route):
                         request = route.request
@@ -94,8 +112,11 @@ class OriginalPanel:
                             try: action = self.commands.get_nowait()
                             except queue.Empty: break
                             op = action["op"]
-                            if op in {"down", "move", "up"}:
-                                page.mouse.move(action["x"] * WIDTH, action["y"] * HEIGHT)
+                            if op == "resize":
+                                viewport = {"width": action["width"], "height": action["height"]}
+                                page.set_viewport_size(viewport)
+                            elif op in {"down", "move", "up"}:
+                                page.mouse.move(action["x"] * viewport["width"], action["y"] * viewport["height"])
                                 if op == "down": page.mouse.down(); pressed_at = time.monotonic()
                                 if op == "move" and pressed_at: pressed_at = time.monotonic()
                                 if op == "up": page.mouse.up(); pressed_at = 0
@@ -108,7 +129,7 @@ class OriginalPanel:
                             next_frame = time.monotonic() + .5
                         page.wait_for_timeout(50)
                 finally:
-                    browser.close()
+                    context.close()
         except Exception:
             self.error = "Painel original indisponível: verifique Playwright, navegador e agente no PC."
             self.frame = None

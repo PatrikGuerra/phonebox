@@ -237,6 +237,9 @@ def main():
                     viewing_original = wants_original
                     if viewing_original: original.start()
                     else: original.stop(); next_poll = 0
+                if viewing_original:
+                    if not original.error: original.start()
+                    original.resize(response.get("width"), response.get("height"))
                 if command:
                     try:
                         action = json.loads(command[7:]) if isinstance(command, str) and command.startswith("action:") else {}

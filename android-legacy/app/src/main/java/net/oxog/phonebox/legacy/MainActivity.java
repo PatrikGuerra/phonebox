@@ -304,7 +304,8 @@ public class MainActivity extends Activity {
         String data = request.getString("data");
         if (!java.security.MessageDigest.isEqual(mac("host:" + challenge + ":" + data).getBytes("UTF-8"), request.getString("mac").getBytes("UTF-8"))) return;
         final JSONObject payload = new JSONObject(data);
-        String response = new JSONObject().put("command", takeCommand()).put("viewer", originalVisible ? "original" : "native").toString();
+        String response = new JSONObject().put("command", takeCommand()).put("viewer", originalVisible ? "original" : "native")
+            .put("width", remotePanel.viewportWidth()).put("height", remotePanel.viewportHeight()).toString();
         out.println(new JSONObject().put("data", response).put("mac", mac("tablet:" + challenge + ":" + response)).toString());
         lastUpdate = System.currentTimeMillis();
         runOnUiThread(new Runnable() { public void run() { render(payload); } });

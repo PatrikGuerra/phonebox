@@ -1,5 +1,5 @@
 import unittest
-from original_panel import validate_input
+from original_panel import OriginalPanel, validate_input
 
 
 class OriginalPanelTest(unittest.TestCase):
@@ -13,6 +13,14 @@ class OriginalPanelTest(unittest.TestCase):
         self.assertEqual(validate_input({"op":"key", "key":"Enter"}), "key")
         for invalid in ({"op":"key", "key":"Control+A"}, {"op":"text", "text":"x" * 501}, {"op":"navigate", "url":"file:///"}):
             with self.assertRaises(ValueError): validate_input(invalid)
+
+    def test_resize_preserves_aspect_and_bounds(self):
+        panel = OriginalPanel("http://127.0.0.1:8765")
+        panel.resize(1600, 2400)
+        event = panel.commands.get_nowait()
+        self.assertEqual((event["width"], event["height"]), (853, 1280))
+        panel.resize(2, 3)
+        self.assertTrue(panel.commands.empty())
 
 
 if __name__ == "__main__": unittest.main()

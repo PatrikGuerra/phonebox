@@ -27,6 +27,7 @@ final class RemotePanel extends LinearLayout {
     private String previousResult = "";
     private boolean touching;
     private long lastMove;
+    private volatile int viewportWidth = 1024, viewportHeight = 650;
 
     RemotePanel(final MainActivity a) {
         super(a); activity = a; setOrientation(VERTICAL); setBackgroundColor(0xff06080b);
@@ -38,11 +39,14 @@ final class RemotePanel extends LinearLayout {
         Button erase = a.actionButton("Apagar"); bar.addView(erase, new LayoutParams(a.dp(72), -1)); erase.setOnClickListener(new OnClickListener() { public void onClick(View v) { key("Backspace"); } });
         Button enter = a.actionButton("Enter"); bar.addView(enter, new LayoutParams(a.dp(60), -1)); enter.setOnClickListener(new OnClickListener() { public void onClick(View v) { key("Enter"); } });
         Button escape = a.actionButton("Esc"); bar.addView(escape, new LayoutParams(a.dp(48), -1)); escape.setOnClickListener(new OnClickListener() { public void onClick(View v) { key("Escape"); } });
-        image = new ImageView(a); image.setScaleType(ImageView.ScaleType.FIT_CENTER); addView(image, new LayoutParams(-1, 0, 1));
+        image = new ImageView(a) { @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) { super.onSizeChanged(w, h, oldw, oldh); if (w >= 200 && h >= 200) { viewportWidth = w; viewportHeight = h; } } };
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER); addView(image, new LayoutParams(-1, 0, 1));
         image.setOnTouchListener(new OnTouchListener() { public boolean onTouch(View v, MotionEvent e) { return pointer(e); } });
     }
 
     void offline() { status.setText("USB desconectado"); }
+    int viewportWidth() { return viewportWidth; }
+    int viewportHeight() { return viewportHeight; }
     void update(JSONObject payload) {
         String result = payload.optString("result", ""); if ("null".equals(result)) result = "";
         if (result.startsWith("Falha:") && !result.equals(previousResult)) android.widget.Toast.makeText(activity, result, android.widget.Toast.LENGTH_LONG).show(); previousResult = result;
