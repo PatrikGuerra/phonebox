@@ -57,6 +57,17 @@ def panel_layout(config, version=None):
     return layout
 
 
+def native_delta(snapshot, previous, revision):
+    """Send changed fields only; resend layout until the tablet acknowledges it."""
+    payload = {key: value for key, value in snapshot.items() if previous is None or previous.get(key) != value}
+    layout = snapshot.get("layout") or {}
+    if revision != layout.get("revision"):
+        payload["layout"] = layout
+    else:
+        payload.pop("layout", None)
+    return payload
+
+
 def has_widget(layout, types, page=None):
     return any(w.get("type") in types for p in layout.get("pages", [])
                if p.get("enabled", True) and (not page or page == "__dashboard__" or p.get("id") == page)
@@ -220,7 +231,7 @@ class SnapshotCollector:
         if wants({"clock", "weather", "forecast"}): self.weather.update(config)
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "media": state.get("media"), "shortcuts": shortcuts,
                    "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": self.weather.value,
-                   "layout": layout, "quotas": quotas, "work": work, "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")}
+                   "layout": layout, "quotas": quotas, "work": work, "agentOffline": False, "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")}
         return {"payload": payload, "shortcuts": shortcuts, "controls": controls, "processes": processes, "obs": obs, "layout": layout}
 
     def _run(self):
@@ -318,6 +329,8 @@ def main():
     known_revision = None
     protocol = 1
     delivered_generation = -1
+    delivered_snapshot = None
+    tablet_instance = None
     shortcuts, controls, processes, obs, layout = [], {}, [], {}, {}
     result = None
     try:
@@ -330,18 +343,23 @@ def main():
                 shortcuts, controls, processes, obs, layout = (collected[k] for k in ("shortcuts", "controls", "processes", "obs", "layout"))
                 needs_layout = bool(snapshot) and known_revision != (snapshot.get("layout") or {}).get("revision")
                 payload = ({"originalFrame": original.frame, "originalError": original.error} if viewing_original else
-                           dict(snapshot or {}) if protocol != 2 or generation != delivered_generation or needs_layout else {})
+                           dict(snapshot or {}) if protocol != 2 else
+                           native_delta(snapshot or {}, delivered_snapshot, known_revision) if generation != delivered_generation or needs_layout else {})
                 if not viewing_original and known_revision and (payload.get("layout") or {}).get("revision") == known_revision:
                     payload.pop("layout", None)
                 payload["result"] = result
                 response = session.exchange(payload)
                 collector.set_page(response.get("page"))
-                if not viewing_original and "pc" in payload:
+                if not viewing_original and (generation != delivered_generation or needs_layout):
+                    delivered_snapshot = snapshot
                     delivered_generation = generation
                 last_contact = time.monotonic()
                 command = response.get("command", "")
                 known_revision = response.get("layoutRevision")
                 protocol = response.get("protocol", 1)
+                instance = response.get("instanceId")
+                if instance and instance != tablet_instance:
+                    tablet_instance = instance; delivered_snapshot = None; delivered_generation = -1
                 result = None
                 wants_original = response.get("viewer") == "original"
                 if wants_original != viewing_original:

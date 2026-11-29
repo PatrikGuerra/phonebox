@@ -50,6 +50,8 @@ public class MainActivity extends Activity {
     private volatile boolean originalVisible;
     private volatile boolean showingLayouts = true, layoutVisible;
     private JSONObject lastPayload;
+    private final JSONObject nativeData = new JSONObject();
+    private final String instanceId = java.util.UUID.randomUUID().toString();
     private long timerUntil;
     private int timerSeconds = 25 * 60;
     private String shownShortcuts = "";
@@ -320,7 +322,7 @@ public class MainActivity extends Activity {
         String response = new JSONObject().put("command", takeCommand()).put("viewer", originalVisible ? "original" : "native")
             .put("width", remotePanel.viewportWidth()).put("height", remotePanel.viewportHeight()).put("locale", tag)
             .put("protocol", 2).put("layoutRevision", layoutPanel.revision())
-            .put("page", showingLayouts && layoutVisible ? layoutPanel.currentPage() : "__dashboard__").toString();
+            .put("page", showingLayouts && layoutVisible ? layoutPanel.currentPage() : "__dashboard__").put("instanceId", instanceId).toString();
         out.println(new JSONObject().put("data", response).put("mac", mac("tablet:" + challenge + ":" + response)).toString());
         lastUpdate = System.currentTimeMillis();
         runOnUiThread(new Runnable() { public void run() { render(payload); } });
@@ -403,13 +405,17 @@ public class MainActivity extends Activity {
         if (result.length() > 0 && !result.equals(previousResult)) Toast.makeText(this, result, Toast.LENGTH_LONG).show(); previousResult = result;
     }
     private void render(JSONObject payload) {
-        if (!originalVisible && !payload.has("pc") && !payload.has("layout")) {
-            String result = payload.optString("result", "");
-            if (result.length() > 0 && !result.equals("null")) Toast.makeText(this, result, Toast.LENGTH_SHORT).show();
-            return;
+        if (originalVisible) { if (payload.optJSONObject("layout") != null) layoutPanel.update(payload); remotePanel.update(payload); return; }
+        String result = payload.optString("result", "");
+        if (result.length() > 0 && !result.equals("null")) Toast.makeText(this, result, Toast.LENGTH_SHORT).show();
+        boolean changed = false;
+        if (payload != nativeData) {
+            java.util.Iterator<String> keys = payload.keys();
+            while (keys.hasNext()) { String key = keys.next(); if (key.equals("result")) continue; try { nativeData.put(key, payload.get(key)); changed = true; } catch (org.json.JSONException ignored) { } }
+            if (!changed) return;
+            payload = nativeData;
         }
         lastPayload = payload;
-        if (originalVisible) { if (payload.optJSONObject("layout") != null) layoutPanel.update(payload); remotePanel.update(payload); return; }
         layoutPanel.update(payload);
         if (showingLayouts && layoutPanel.ready()) {
             if (!layoutVisible) { setContentView(layoutPanel); layoutVisible = true; }

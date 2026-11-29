@@ -69,6 +69,14 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(first["revision"], same["revision"])
         self.assertNotEqual(first["revision"], changed["revision"])
 
+    def test_delta_sends_only_changes_and_unacknowledged_layout(self):
+        layout = bridge.panel_layout({"pages":[{"id":"home"}]}, "1")
+        previous = {"layout":layout, "pc":{"cpu":1}, "weather":None}
+        current = {"layout":layout, "pc":{"cpu":2}, "weather":None}
+        self.assertEqual(bridge.native_delta(current, previous, layout["revision"]), {"pc":{"cpu":2}})
+        self.assertEqual(bridge.native_delta(current, current, ""), {"layout":layout})
+        self.assertEqual(bridge.native_delta(current, None, ""), current)
+
     def test_collector_requests_only_active_page_data(self):
         config = {"pages":[{"id":"home", "widgets":[{"type":"stat"}]}, {"id":"work", "widgets":[{"type":"processes"}, {"type":"calendar"}]}], "shortcuts":[]}
         calls = []
