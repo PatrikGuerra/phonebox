@@ -46,6 +46,13 @@ def calendar_events(calendar):
     return events
 
 
+def panel_layout(config):
+    """The editor's public page model; the agent already removes private widget options."""
+    display = config.get("display") or {}
+    return {"pages": config.get("pages") or [], "homePage": config.get("homePage"),
+            "display": {key: display.get(key) for key in ("appearance", "accent", "theme", "tabletRows", "orientation", "pageBar", "pageBarSide")}}
+
+
 def execute(command, shortcuts, controls, processes, obs=None):
     """Only forward actions for controls present in the latest agent snapshot."""
     if not command:
@@ -171,6 +178,7 @@ def main():
                 weather.update(config)
                 command = exchange(key, {"pc": state.get("pc"), "ping": state.get("ping"), "media": state.get("media"), "shortcuts": shortcuts,
                                          "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": weather.value, "result": result,
+                                         "layout": panel_layout(config),
                                          "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")})
                 result = None
                 if command:

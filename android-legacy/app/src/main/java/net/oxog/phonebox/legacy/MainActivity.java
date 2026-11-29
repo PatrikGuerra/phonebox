@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
     private static String readLine(BufferedReader r) throws IOException {
         StringBuilder s = new StringBuilder();
         for (int c; (c = r.read()) != -1 && c != '\n';) {
-            if (s.length() >= 65536) throw new IOException("message too long");
+            if (s.length() >= 1048576) throw new IOException("message too long");
             s.append((char)c);
         }
         return s.toString();

@@ -49,6 +49,14 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0]["date"], bridge.datetime.datetime.fromtimestamp(1700000000).strftime("%d/%m %H:%M"))
 
+    def test_layout_preserves_pages_and_public_widget_options(self):
+        pages = [{"id":"home", "enabled":True, "widgets":[{"type":"stat", "x":3, "y":1, "w":4, "h":2, "options":{"metric":"gpu"}}]}, {"id":"hidden", "enabled":False}]
+        layout = bridge.panel_layout({"pages":pages, "homePage":"home", "display":{"accent":"#123456", "secret":"private"}, "secret":"private"})
+        self.assertEqual(layout["pages"], pages)
+        self.assertEqual(layout["homePage"], "home")
+        self.assertNotIn("secret", layout)
+        self.assertNotIn("secret", layout["display"])
+
     @patch("bridge.api", return_value={"ok": True})
     def test_obs_scene_must_be_advertised(self, api):
         bridge.execute('action:{"kind":"obs","op":"scene","id":"Live"}', [], {}, [], {"scenes":["Live"]})
