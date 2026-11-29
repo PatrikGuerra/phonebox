@@ -47,6 +47,11 @@ class OriginalPanel:
         if self.thread and self.thread.is_alive():
             return
         self.stopped.clear()
+        self.frame = None
+        self.error = None
+        while not self.commands.empty():
+            try: self.commands.get_nowait()
+            except queue.Empty: break
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
 
@@ -83,6 +88,7 @@ class OriginalPanel:
                     page.goto(origin, wait_until="domcontentloaded", timeout=20000)
                     self.error = None
                     next_frame = 0
+                    pressed_at = 0
                     while not self.stopped.is_set():
                         for _ in range(24):
                             try: action = self.commands.get_nowait()
@@ -90,10 +96,13 @@ class OriginalPanel:
                             op = action["op"]
                             if op in {"down", "move", "up"}:
                                 page.mouse.move(action["x"] * WIDTH, action["y"] * HEIGHT)
-                                if op == "down": page.mouse.down()
-                                if op == "up": page.mouse.up()
+                                if op == "down": page.mouse.down(); pressed_at = time.monotonic()
+                                if op == "move" and pressed_at: pressed_at = time.monotonic()
+                                if op == "up": page.mouse.up(); pressed_at = 0
                             elif op == "text": page.keyboard.insert_text(action["text"])
                             elif op == "key": page.keyboard.press(action["key"])
+                        if pressed_at and time.monotonic() - pressed_at > 4:
+                            page.mouse.up(); pressed_at = 0
                         if time.monotonic() >= next_frame:
                             self.frame = base64.b64encode(page.screenshot(type="jpeg", quality=50, animations="disabled")).decode("ascii")
                             next_frame = time.monotonic() + .5

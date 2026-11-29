@@ -46,6 +46,8 @@ public class MainActivity extends Activity {
     private boolean adjusting;
     private View dashboard;
     private LayoutPanel layoutPanel;
+    private RemotePanel remotePanel;
+    private volatile boolean originalVisible;
     private boolean showingLayouts = true, layoutVisible;
     private JSONObject lastPayload;
     private long timerUntil;
@@ -67,6 +69,7 @@ public class MainActivity extends Activity {
                 hardwareDetail.setText("Aguardando dados do computador.");
                 obsScenes.removeAllViews(); shownProcesses = ""; shownControls = ""; shownRadio = ""; shownObs = "";
                 if (layoutPanel != null) layoutPanel.offline();
+                if (remotePanel != null) remotePanel.offline();
                 shownShortcuts = "";
             }
             if (timerUntil > 0) {
@@ -115,6 +118,10 @@ public class MainActivity extends Activity {
     }
     synchronized void sendNote(String page, String id, String value, String version) {
         try { JSONObject action = new JSONObject(); action.put("kind", "note"); action.put("id", id); action.put("page", page); action.put("text", value); action.put("version", version); queue("action:" + action.toString()); }
+        catch (org.json.JSONException ignored) { }
+    }
+    synchronized void sendScreen(JSONObject action) {
+        try { action.put("kind", "screen"); queue("action:" + action.toString()); }
         catch (org.json.JSONException ignored) { }
     }
 
@@ -256,8 +263,9 @@ public class MainActivity extends Activity {
         dashboard = scroll; setContentView(dashboard);
     }
 
-    void showDashboard() { showingLayouts = false; layoutVisible = false; setContentView(dashboard); if (lastPayload != null) render(lastPayload); }
-    void showLayouts() { showingLayouts = true; if (layoutPanel != null && layoutPanel.ready()) { setContentView(layoutPanel); layoutVisible = true; } }
+    void showDashboard() { originalVisible = false; showingLayouts = false; layoutVisible = false; setContentView(dashboard); if (lastPayload != null) render(lastPayload); }
+    void showLayouts() { originalVisible = false; showingLayouts = true; if (layoutPanel != null && layoutPanel.ready()) { setContentView(layoutPanel); layoutVisible = true; } else { setContentView(dashboard); layoutVisible = false; } }
+    void showOriginal() { originalVisible = true; showingLayouts = false; layoutVisible = false; setContentView(remotePanel); }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -271,6 +279,8 @@ public class MainActivity extends Activity {
         key = unhex(secret);
         makeUi(secret);
         layoutPanel = new LayoutPanel(this);
+        remotePanel = new RemotePanel(this);
+        showOriginal();
         active = true;
         handler.postDelayed(checkConnection, 2000);
         new Thread(new Runnable() { public void run() { serve(); } }).start();
@@ -294,7 +304,7 @@ public class MainActivity extends Activity {
         String data = request.getString("data");
         if (!java.security.MessageDigest.isEqual(mac("host:" + challenge + ":" + data).getBytes("UTF-8"), request.getString("mac").getBytes("UTF-8"))) return;
         final JSONObject payload = new JSONObject(data);
-        String response = new JSONObject().put("command", takeCommand()).toString();
+        String response = new JSONObject().put("command", takeCommand()).put("viewer", originalVisible ? "original" : "native").toString();
         out.println(new JSONObject().put("data", response).put("mac", mac("tablet:" + challenge + ":" + response)).toString());
         lastUpdate = System.currentTimeMillis();
         runOnUiThread(new Runnable() { public void run() { render(payload); } });
@@ -377,6 +387,7 @@ public class MainActivity extends Activity {
     }
     private void render(JSONObject payload) {
         lastPayload = payload;
+        if (originalVisible) { if (payload.optJSONObject("layout") != null) layoutPanel.update(payload); remotePanel.update(payload); return; }
         layoutPanel.update(payload);
         if (showingLayouts && layoutPanel.ready()) {
             if (!layoutVisible) { setContentView(layoutPanel); layoutVisible = true; }

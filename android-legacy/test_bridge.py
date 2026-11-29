@@ -1,9 +1,31 @@
 import unittest
+import json
+import socket
+import threading
 from unittest.mock import patch
 import bridge
 
 
 class BridgeTest(unittest.TestCase):
+    def test_authenticated_exchange_preserves_viewer_selection(self):
+        client, device = socket.socketpair()
+        key, nonce = bytes(range(16)), "a" * 32
+        def tablet():
+            with device, device.makefile("rwb") as stream:
+                stream.write((nonce + "\n").encode()); stream.flush()
+                request = json.loads(stream.readline())
+                self.assertEqual(request["mac"], bridge.signature(key, "host", nonce, request["data"]))
+                data = json.dumps({"command":"", "viewer":"original"})
+                response = {"data":data, "mac":bridge.signature(key, "tablet", nonce, data)}
+                stream.write((json.dumps(response) + "\n").encode()); stream.flush()
+        thread = threading.Thread(target=tablet); thread.start()
+        try:
+            with patch("bridge.socket.create_connection", return_value=client):
+                self.assertEqual(bridge.exchange(key, {"frame":"test"}, with_state=True)["viewer"], "original")
+        finally:
+            thread.join(timeout=3)
+        self.assertFalse(thread.is_alive())
+
     def test_authentication_binds_role_nonce_and_message(self):
         key = bytes(range(16))
         signed = bridge.signature(key, "host", "abc", "payload")

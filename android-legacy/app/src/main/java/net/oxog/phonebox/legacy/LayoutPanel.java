@@ -43,10 +43,12 @@ final class LayoutPanel extends LinearLayout {
         Button previous = a.actionButton("‹"); bar.addView(previous, new LayoutParams(a.dp(54), -1));
         title = a.text("PhoneBox", 17, 0xfff1f7ff, true); title.setGravity(Gravity.CENTER); bar.addView(title, new LayoutParams(0, -1, 1));
         Button next = a.actionButton("›"); bar.addView(next, new LayoutParams(a.dp(54), -1));
+        Button original = a.actionButton("Original"); bar.addView(original, new LayoutParams(a.dp(84), -1));
         Button dashboard = a.actionButton("Painel completo"); bar.addView(dashboard, new LayoutParams(a.dp(130), -1));
         previous.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(pageIndex - 1); } });
         next.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(pageIndex + 1); } });
         dashboard.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.showDashboard(); } });
+        original.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.showOriginal(); } });
         grid = new Grid(a); addView(grid, new LayoutParams(-1, 0, 1));
         indicator = a.text("", 11, accent, true); indicator.setGravity(Gravity.CENTER); addView(indicator, new LayoutParams(-1, a.dp(22)));
     }

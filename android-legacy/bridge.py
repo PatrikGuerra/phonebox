@@ -12,6 +12,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+from original_panel import OriginalPanel
 
 PORT = 18765
 AGENT = "http://127.0.0.1:8765"
@@ -156,7 +157,7 @@ class Weather:
             self.loading = False
 
 
-def exchange(key, payload):
+def exchange(key, payload, with_state=False):
     with socket.create_connection(("127.0.0.1", PORT), timeout=5) as sock:
         sock.settimeout(5)
         with sock.makefile("rwb") as stream:
@@ -170,7 +171,10 @@ def exchange(key, payload):
             data = response["data"]
             if not hmac.compare_digest(signature(key, "tablet", nonce, data), response["mac"]):
                 raise ValueError("Autenticação do tablet falhou")
-            return json.loads(data).get("command", "")
+            response = json.loads(data)
+            if not isinstance(response, dict):
+                raise ValueError("Resposta inválida do tablet")
+            return response if with_state else response.get("command", "")
 
 
 def main():
@@ -182,54 +186,78 @@ def main():
     print("Conectando ao tablet e ao agente PhoneBox. Ctrl+C encerra.")
     weather = Weather()
     panel_data = PanelData()
+    original = OriginalPanel(AGENT)
+    viewing_original = False
+    next_poll = 0
+    last_contact = time.monotonic()
+    snapshot = None
+    shortcuts, controls, processes, obs, layout = [], {}, [], {}, {}
     result = None
     try:
         while True:
             try:
-                state = api("/api/state")
-                config_response = api("/api/config")
-                config = config_response["config"]
-                layout = panel_layout(config, config_response.get("version"))
-                shortcuts = [{"id": s["id"], "label": s["label"]} for s in config.get("shortcuts", [])]
-                raw_controls = optional("/api/controls/state", {})
-                audio = raw_controls.get("audio") or {}
-                controls = {"audio": {"devices": [{k: item.get(k) for k in ("id", "name", "direction", "volume", "muted", "canControl")} for item in audio.get("devices", [])[:20]],
-                                      "sessions": [{k: item.get(k) for k in ("id", "name", "volume", "muted")} for item in audio.get("sessions", [])[:20]]},
-                            "actions": [{k: item.get(k) for k in ("id", "name", "kind", "state")} for item in raw_controls.get("actions", [])[:40] if item.get("kind") == "radio"]}
-                processes = optional("/api/procs?top=10", {}).get("groups", [])
-                raw_calendar = optional("/api/calendar", {})
-                calendar = {"events": calendar_events(raw_calendar)}
-                raw_obs = optional("/api/controls/obs", {})
-                obs = {"connected": bool(raw_obs.get("connected")), "scenes": [s for s in raw_obs.get("scenes", [])[:50] if isinstance(s, str) and len(s) <= 256]}
-                quotas = {}
-                if has_widget(layout, {"quotas", "codexbar", "quotaring"}):
-                    raw = panel_data.get("quotas", "/api/quotas", 30)
-                    quotas = {"providers": [{"id": p.get("id"), "name": p.get("name"), "error": p.get("error"), "limits": [{"label": l.get("label"), "percent": l.get("percent"), "resetDescription": l.get("resetDescription")} for l in (p.get("limits") or [])[:8]]} for p in (raw.get("providers") or [])[:20]]}
-                work = {}
-                if has_widget(layout, {"sessions", "github"}):
-                    raw = panel_data.get("work", "/api/work", 5)
-                    github = raw.get("github") or {}
-                    work = {"sessions": [{k: s.get(k) for k in ("id", "tool", "name", "project", "status", "model")} for s in (raw.get("sessions") or [])[:20]],
-                            "github": {"notifications": github.get("notifications"), "reviews": len(github.get("reviewRequests") or []), "pullRequests": len(github.get("myPrs") or []), "error": github.get("error")}}
-                weather.update(config)
-                command = exchange(key, {"pc": state.get("pc"), "ping": state.get("ping"), "media": state.get("media"), "shortcuts": shortcuts,
-                                         "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": weather.value, "result": result,
-                                         "layout": layout, "quotas": quotas, "work": work,
-                                         "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")})
+                if not viewing_original and (snapshot is None or time.monotonic() >= next_poll):
+                    state = api("/api/state")
+                    config_response = api("/api/config")
+                    config = config_response["config"]
+                    layout = panel_layout(config, config_response.get("version"))
+                    shortcuts = [{"id": s["id"], "label": s["label"]} for s in config.get("shortcuts", [])]
+                    raw_controls = optional("/api/controls/state", {})
+                    audio = raw_controls.get("audio") or {}
+                    controls = {"audio": {"devices": [{k: item.get(k) for k in ("id", "name", "direction", "volume", "muted", "canControl")} for item in audio.get("devices", [])[:20]],
+                                          "sessions": [{k: item.get(k) for k in ("id", "name", "volume", "muted")} for item in audio.get("sessions", [])[:20]]},
+                                "actions": [{k: item.get(k) for k in ("id", "name", "kind", "state")} for item in raw_controls.get("actions", [])[:40] if item.get("kind") == "radio"]}
+                    processes = optional("/api/procs?top=10", {}).get("groups", [])
+                    calendar = {"events": calendar_events(optional("/api/calendar", {}))}
+                    raw_obs = optional("/api/controls/obs", {})
+                    obs = {"connected": bool(raw_obs.get("connected")), "scenes": [s for s in raw_obs.get("scenes", [])[:50] if isinstance(s, str) and len(s) <= 256]}
+                    quotas = {}
+                    if has_widget(layout, {"quotas", "codexbar", "quotaring"}):
+                        raw = panel_data.get("quotas", "/api/quotas", 30)
+                        quotas = {"providers": [{"id": p.get("id"), "name": p.get("name"), "error": p.get("error"), "limits": [{"label": l.get("label"), "percent": l.get("percent"), "resetDescription": l.get("resetDescription")} for l in (p.get("limits") or [])[:8]]} for p in (raw.get("providers") or [])[:20]]}
+                    work = {}
+                    if has_widget(layout, {"sessions", "github"}):
+                        raw = panel_data.get("work", "/api/work", 5)
+                        github = raw.get("github") or {}
+                        work = {"sessions": [{k: s.get(k) for k in ("id", "tool", "name", "project", "status", "model")} for s in (raw.get("sessions") or [])[:20]],
+                                "github": {"notifications": github.get("notifications"), "reviews": len(github.get("reviewRequests") or []), "pullRequests": len(github.get("myPrs") or []), "error": github.get("error")}}
+                    weather.update(config)
+                    snapshot = {"pc": state.get("pc"), "ping": state.get("ping"), "media": state.get("media"), "shortcuts": shortcuts,
+                                "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": weather.value,
+                                "layout": layout, "quotas": quotas, "work": work, "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")}
+                    next_poll = time.monotonic() + 2
+                payload = {"originalFrame": original.frame, "originalError": original.error} if viewing_original else dict(snapshot or {})
+                payload["result"] = result
+                response = exchange(key, payload, with_state=True)
+                last_contact = time.monotonic()
+                command = response.get("command", "")
                 result = None
+                wants_original = response.get("viewer") == "original"
+                if wants_original != viewing_original:
+                    viewing_original = wants_original
+                    if viewing_original: original.start()
+                    else: original.stop(); next_poll = 0
                 if command:
                     try:
-                        execute(command, shortcuts, controls, processes, obs, layout)
-                        result = "Comando enviado"
+                        action = json.loads(command[7:]) if isinstance(command, str) and command.startswith("action:") else {}
+                        if isinstance(action, dict) and action.get("kind") == "screen":
+                            if not viewing_original: raise ValueError("Painel original não está aberto")
+                            original.input(action)
+                        else:
+                            execute(command, shortcuts, controls, processes, obs, layout)
+                            result = "Comando enviado"
                     except (OSError, ValueError, KeyError, TypeError) as exc:
                         result = "Falha: " + str(exc)
             except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
                 print("Aguardando conexão:", exc, flush=True)
+                if viewing_original and time.monotonic() - last_contact > 15:
+                    original.stop(); viewing_original = False; next_poll = 0
                 # ADB can discard the forwarding rule after a USB disconnect.
                 subprocess.run(["adb", "forward", "tcp:%d" % PORT, "tcp:%d" % PORT],
                                check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            time.sleep(2)
+            time.sleep(.25 if viewing_original else 2)
     finally:
+        original.stop()
         subprocess.run(["adb", "forward", "--remove", "tcp:%d" % PORT], check=False, stdout=subprocess.DEVNULL)
 
 
