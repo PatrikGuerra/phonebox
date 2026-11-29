@@ -282,6 +282,7 @@ final class LayoutPanel extends LinearLayout {
     private final class Card {
         final JSONObject widget, options;
         final String type, pageId;
+        final boolean insideStack;
         final LinearLayout box, content;
         final TextView caption, body;
         String contentKey = "";
@@ -292,8 +293,9 @@ final class LayoutPanel extends LinearLayout {
         boolean adjusting;
         JSONArray stackItems; int stackIndex; boolean stackPaused; long stackLast; Card stackChild; LinearLayout stackHost; TextView stackDots;
         android.widget.ImageView mediaImage; SeekBar mediaSeek; TextView mediaTime, mediaTitle; String mediaArt = "", mediaTrack = "", mediaPlayer = "", draggingTrack = ""; boolean mediaDragging; long mediaDuration;
-        Card(JSONObject w) {
-            widget = w; type = w.optString("type"); pageId = selectedId; JSONObject o = w.optJSONObject("options"); options = o == null ? new JSONObject() : o;
+        Card(JSONObject w) { this(w, false); }
+        Card(JSONObject w, boolean nested) {
+            widget = w; insideStack = nested; type = w.optString("type"); pageId = selectedId; JSONObject o = w.optJSONObject("options"); options = o == null ? new JSONObject() : o;
             JSONObject page = pages.get(pageIndex); Object paddingValue = appearance(page, w, "padding"), radiusValue = appearance(page, w, "radius"), styleValue = appearance(page, w, "style"), borderValue = appearance(page, w, "border"), fontValue = appearance(page, w, "font"), scaleValue = appearance(page, w, "fontScale");
             int padding = paddingValue instanceof Number ? Math.max(0, Math.min(24, ((Number)paddingValue).intValue())) : 10;
             int radius = radiusValue instanceof Number ? Math.max(0, Math.min(32, ((Number)radiusValue).intValue())) : 12;
@@ -303,7 +305,7 @@ final class LayoutPanel extends LinearLayout {
             if (style.equals("seamless")) fill = android.graphics.Color.TRANSPARENT;
             android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable(); surface.setColor(fill); surface.setCornerRadius(activity.dp(radius)); if (border) surface.setStroke(activity.dp(1), 0xff2a4159);
             box = new LinearLayout(activity); box.setOrientation(VERTICAL); box.setPadding(activity.dp(padding), activity.dp(padding), activity.dp(padding), activity.dp(padding)); activity.background(box, surface);
-            final String warning = compatibility(type, options);
+            String details = compatibility(type, options); if (insideStack && type.equals("note")) details = details.length() == 0 ? "Edição de nota dentro do Stack ainda não é suportada pelo agente" : details + "; edição de nota dentro do Stack indisponível"; final String warning = details;
             String captionText = options.optString("title", ""); if (captionText.length() == 0) captionText = options.optString("label", ""); if (captionText.length() == 0) captionText = label(type);
             caption = activity.text(captionText + (warning.length() > 0 ? "  [!]" : ""), 11, accent, true); box.addView(caption);
             if (warning.length() > 0) { caption.setContentDescription(warning); caption.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Compatibilidade").setMessage(warning).setPositiveButton("OK", null).show(); } }); }
@@ -359,7 +361,7 @@ final class LayoutPanel extends LinearLayout {
             stackDots = activity.text("", 11, accent, false); if (options.optBoolean("showDots", true)) content.addView(stackDots); stackHost = new LinearLayout(activity); stackHost.setOrientation(VERTICAL); content.addView(stackHost, new LayoutParams(-1, -2)); showStack();
         }
         void showStack() { stackLast = android.os.SystemClock.elapsedRealtime(); stackHost.removeAllViews(); stackChild = null; if (stackItems.length() == 0) { stackHost.addView(activity.text("Nenhum componente configurado", 12, 0xff91a8be, false)); return; }
-            JSONObject item = stackItems.optJSONObject(stackIndex); try { JSONObject child = new JSONObject(item.toString()); child.put("id", widget.optString("id") + ":" + stackChildId()); stackChild = new Card(child); stackHost.addView(stackChild.box, new LayoutParams(-1, activity.dp(180))); stackDots.setText((stackIndex + 1) + " / " + stackItems.length()); updateStackState(); if (payload != null) stackChild.refresh(payload); } catch (org.json.JSONException ignored) { }
+            JSONObject item = stackItems.optJSONObject(stackIndex); try { JSONObject child = new JSONObject(item.toString()); child.put("id", widget.optString("id") + ":" + stackChildId()); stackChild = new Card(child, true); stackHost.addView(stackChild.box, new LayoutParams(-1, activity.dp(180))); stackDots.setText((stackIndex + 1) + " / " + stackItems.length()); updateStackState(); if (payload != null) stackChild.refresh(payload); } catch (org.json.JSONException ignored) { }
         }
         void rotateStack(int by) { if (stackItems.length() == 0) return; stackIndex = (stackIndex + by + stackItems.length()) % stackItems.length(); showStack(); }
         void initMedia() {
@@ -412,7 +414,7 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("calendar") || type.equals("agenda") || type.equals("nextup")) { JSONObject cal = data.optJSONObject("calendar"); JSONArray events = cal == null ? null : cal.optJSONArray("events"); StringBuilder b = new StringBuilder(); if (events != null) for (int i = 0; i < events.length(); i++) { JSONObject e = events.optJSONObject(i); if (e != null) b.append(e.optString("date")).append("  ").append(e.optString("title")).append("\n"); } value = b.length() == 0 ? "Nenhum evento" : b.toString(); }
             else if (type.equals("processes") || type.equals("topprocs")) { renderProcesses(data); return; }
             else if (type.equals("label")) value = options.optString("text", "");
-            else if (type.equals("note")) { value = options.optString("text", "Toque para editar"); box.setOnClickListener(new OnClickListener() { public void onClick(View v) { editNote(); } }); }
+            else if (type.equals("note")) { value = options.optString("text", "Toque para editar"); if (!insideStack) box.setOnClickListener(new OnClickListener() { public void onClick(View v) { editNote(); } }); }
             else if (type.equals("push")) {
                 String key = options.optString("key", "my-value"); JSONObject pushed = data.optJSONObject("pushed"); JSONObject item = pushed == null ? null : pushed.optJSONObject(key);
                 if (item == null || item.isNull("data")) value = "Sem dados: " + key;

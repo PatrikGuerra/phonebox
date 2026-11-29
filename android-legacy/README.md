@@ -13,7 +13,7 @@ Configure cidade, agenda, estações de rádio e OBS no agente do PC. O clima co
 
 Widgets e opções ainda não adaptados são indicados na tela. O último layout fica salvo no tablet e aparece mesmo sem conexão. A ponte mantém compatibilidade com versões anteriores do cliente durante a atualização; essas versões ainda podem solicitar o painel transmitido e precisam de `python -m pip install -r android-legacy/requirements.txt` e Microsoft Edge ou Google Chrome.
 
-O Smart Stack usa os componentes e a ordem configurados no editor. Baterias e dados ambientais são buscados pelo PC apenas quando aparecem no painel; clima e qualidade do ar exigem coordenadas válidas e acesso ao Open-Meteo. O widget de mídia recebe apenas uma miniatura limitada quando a capa muda; não há streaming de tela.
+O Smart Stack usa os componentes e a ordem configurados no editor. Notas dentro de um Stack são exibidas, mas não podem ser editadas porque o agente ainda não suporta esse caminho. Baterias e dados ambientais são buscados pelo PC apenas quando aparecem no painel; clima e qualidade do ar exigem coordenadas válidas e acesso ao Open-Meteo. O widget de mídia recebe apenas uma miniatura limitada quando a capa muda; não há streaming de tela.
 
 Notificações e valores enviados por `POST /api/notify` e `POST /api/push/{chave}` aparecem nos widgets nativos; o histórico de notificações dura enquanto a ponte estiver aberta. Docker, Home Assistant, MQTT e trackpad seguem as permissões dos widgets no editor. O trackpad oferece movimento, clique e rolagem básicos; o widget sinaliza as opções ainda não adaptadas. O relógio, os fusos e a contagem regressiva usam a hora recebida do PC. Se o PC não reconhecer um fuso, o widget indica que ele está indisponível.
 

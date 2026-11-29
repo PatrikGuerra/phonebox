@@ -191,7 +191,9 @@ def execute(command, shortcuts, controls, processes, obs=None, layout=None, onli
         path = "/api/media/" + op
     elif kind == "media" and op == "seek":
         value = action.get("value"); track = action.get("track")
-        if not isinstance(media, dict) or not media.get("canSeek") or track != media_identity(media) or type(value) is not int or not 0 <= value <= media.get("durMs", 0): raise ValueError("Faixa mudou ou busca indisponível")
+        if not isinstance(media, dict) or not media.get("canSeek") or not same_track(track, media_identity(media)) or type(value) is not int or not 0 <= value <= media.get("durMs", 0): raise ValueError("Faixa mudou ou busca indisponível")
+        current = api("/api/media").get("media")
+        if not isinstance(current, dict) or not current.get("canSeek") or not same_track(track, media_identity(current)) or value > current.get("durMs", 0): raise ValueError("Faixa mudou ou busca indisponível")
         path = "/api/media/seek?" + urllib.parse.urlencode({"ms": value})
     elif kind == "deck-media" and op in {"seek", "prev", "next", "playpause"}:
         player = next((p for p in controls.get("media", []) if p.get("id") == ident), None)
@@ -199,7 +201,9 @@ def execute(command, shortcuts, controls, processes, obs=None, layout=None, onli
         query = {"id": ident, "op": op}
         if op == "seek":
             value = action.get("value")
-            if not player.get("canSeek") or action.get("track") != deck_media_identity(player) or type(value) is not int or not 0 <= value <= player.get("duration", 0): raise ValueError("Faixa mudou ou busca indisponível")
+            if not player.get("canSeek") or not same_track(action.get("track"), deck_media_identity(player)) or type(value) is not int or not 0 <= value <= player.get("duration", 0): raise ValueError("Faixa mudou ou busca indisponível")
+            fresh = api("/api/controls/state"); current = next((p for p in fresh.get("media", []) if p.get("id") == ident), None)
+            if not current or not current.get("canSeek") or not same_track(action.get("track"), deck_media_identity(current)) or value > current.get("duration", 0): raise ValueError("Faixa mudou ou busca indisponível")
             query["value"] = value
         path = "/api/controls/command/media?" + urllib.parse.urlencode(query)
     elif kind == "obs" and op in {"record", "stream", "pause", "mic"}:
@@ -357,6 +361,11 @@ def media_identity(media):
 
 def deck_media_identity(media):
     return json.dumps([media.get("id", ""), media.get("title", ""), media.get("duration", 0)], ensure_ascii=False, separators=(",", ":"))
+
+
+def same_track(received, expected):
+    try: return isinstance(received, str) and json.loads(received) == json.loads(expected)
+    except (TypeError, ValueError): return False
 
 
 class Artwork:

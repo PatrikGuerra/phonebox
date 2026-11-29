@@ -10,24 +10,31 @@ import bridge
 
 class BridgeTest(unittest.TestCase):
     def test_media_seek_rejects_stale_track_and_invalid_position(self):
-        media = {"app":"player", "title":"Faixa", "durMs":120000, "canSeek":True}
+        media = {"app":"player", "title":"Música / Olá", "durMs":120000, "canSeek":True}
         track = bridge.media_identity(media)
         def command(value, identity): return 'action:' + json.dumps({"kind":"media", "op":"seek", "value":value, "track":identity}, ensure_ascii=False)
-        with patch("bridge.api", return_value={"ok":True}) as api:
+        def fake(path, post=False): return {"media":media} if path == "/api/media" else {"ok":True}
+        with patch("bridge.api", side_effect=fake) as api:
             bridge.execute(command(30000, track), [], {}, [], media=media)
-            api.assert_called_once_with("/api/media/seek?ms=30000", post=True)
+            api.assert_any_call("/api/media/seek?ms=30000", post=True)
             with self.assertRaises(ValueError): bridge.execute(command(30000, 'old'), [], {}, [], media=media)
             with self.assertRaises(ValueError): bridge.execute(command(120001, track), [], {}, [], media=media)
             with self.assertRaises(ValueError): bridge.execute(command(10, track), [], {}, [], media=dict(media, canSeek=False))
+            bridge.execute(command(30000, json.dumps(json.loads(track), ensure_ascii=True).replace('/', '\\/')), [], {}, [], media=media)
+        with patch("bridge.api", return_value={"media":dict(media, title="Outra")}):
+            with self.assertRaises(ValueError): bridge.execute(command(30000, track), [], {}, [], media=media)
 
     def test_deck_media_seek_requires_matching_player_and_track(self):
         player = {"id":"p", "title":"song", "duration":10000, "canSeek":True}; controls = {"media":[player]}
         cmd = 'action:' + json.dumps({"kind":"deck-media", "id":"p", "op":"seek", "value":5000, "track":bridge.deck_media_identity(player)})
-        with patch("bridge.api", return_value={"ok":True}) as api:
+        def fake(path, post=False): return {"media":[player]} if path == "/api/controls/state" else {"ok":True}
+        with patch("bridge.api", side_effect=fake) as api:
             bridge.execute(cmd, [], controls, [])
             self.assertIn("/api/controls/command/media?id=p&op=seek&value=5000", api.call_args.args[0])
             controls["media"] = [dict(player, title="other")]
             with self.assertRaises(ValueError): bridge.execute(cmd, [], controls, [])
+        with patch("bridge.api", return_value={"media":[dict(player, title="other")]}):
+            with self.assertRaises(ValueError): bridge.execute(cmd, [], {"media":[player]}, [])
 
     @unittest.skipIf(bridge.Image is None, "Pillow unavailable")
     def test_artwork_is_bounded_and_stale_fetch_is_ignored(self):
