@@ -293,6 +293,8 @@ public class MainActivity extends Activity {
             JSONObject p = list.optJSONObject(i); if (p == null) continue;
             final String name = p.optString("name");
             Button entry = actionButton(p.optString("title", name) + "  •  " + p.optString("cpu", "--") + "% CPU  •  " + p.optString("memMb", "--") + " MB");
+            // Process samples refresh frequently; rebuilding a focused button would scroll the panel back to the top.
+            entry.setFocusable(false);
             entry.setEnabled(!p.optBoolean("locked")); processesView.addView(entry, new LinearLayout.LayoutParams(-1, dp(44)));
             entry.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
                 new AlertDialog.Builder(MainActivity.this).setTitle("Encerrar processo?").setMessage("Encerrar todas as instâncias de " + name + "? Dados não salvos podem ser perdidos.")
@@ -338,7 +340,7 @@ public class MainActivity extends Activity {
         graph.add(pc.optDouble("cpu", Double.NaN));
         double total = pc.optDouble("ramTotalGb", 0); if (total > 0) ramGraph.add(pc.optDouble("ramUsedGb", 0) * 100 / total);
         JSONObject gpu = pc.optJSONObject("gpu"), ping = payload.optJSONObject("ping");
-        String gpuText = gpu == null ? "GPU indisponível" : gpu.optString("name", "GPU") + " • " + gpu.optString("util", "--") + "% • " + gpu.optString("temp", "--") + " °C • VRAM " + gpu.optString("vramUsed", "--") + " / " + gpu.optString("vramTotal", "--") + " GB";
+        String gpuText = gpu == null ? "GPU indisponível" : gpu.optString("name", "GPU") + " • " + gpu.optString("util", "--") + "% • " + gpu.optString("temp", "--") + " °C • VRAM " + (gpu.isNull("vramUsed") ? "--" : String.format(java.util.Locale.US, "%.1f", gpu.optDouble("vramUsed"))) + " / " + gpu.optString("vramTotal", "--") + " GB";
         hardwareDetail.setText(gpuText + "\nRede ↓ " + String.format(java.util.Locale.US, "%.1f", pc.optDouble("netDownBps", 0) / 1024) + " KB/s  ↑ " + String.format(java.util.Locale.US, "%.1f", pc.optDouble("netUpBps", 0) / 1024) + " KB/s  •  Ping " + (ping == null || ping.isNull("ms") ? "--" : ping.optString("ms")) + " ms");
         renderProcesses(payload.optJSONArray("processes")); renderControls(payload.optJSONObject("controls"));
         JSONObject obs = payload.optJSONObject("obs"); obsStatus.setText(obs != null && obs.optBoolean("connected") ? "OBS conectado" : "OBS indisponível • configure no PC");
