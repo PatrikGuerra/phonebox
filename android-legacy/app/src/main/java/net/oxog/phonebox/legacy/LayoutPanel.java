@@ -237,7 +237,7 @@ final class LayoutPanel extends LinearLayout {
             box = new LinearLayout(activity); box.setOrientation(VERTICAL); box.setPadding(activity.dp(padding), activity.dp(padding), activity.dp(padding), activity.dp(padding)); activity.background(box, surface);
             final String warning = compatibility(type, options);
             String captionText = options.optString("title", ""); if (captionText.length() == 0) captionText = options.optString("label", ""); if (captionText.length() == 0) captionText = label(type);
-            caption = activity.text(captionText + (warning.length() > 0 ? "  ⚠" : ""), 11, accent, true); box.addView(caption);
+            caption = activity.text(captionText + (warning.length() > 0 ? "  [!]" : ""), 11, accent, true); box.addView(caption);
             if (warning.length() > 0) { caption.setContentDescription(warning); caption.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Compatibilidade").setMessage(warning).setPositiveButton("OK", null).show(); } }); }
             ScrollView scroller = new ScrollView(activity); scroller.setFillViewport(true); box.addView(scroller, new LayoutParams(-1, 0, 1));
             content = new LinearLayout(activity); content.setOrientation(VERTICAL); scroller.addView(content);
