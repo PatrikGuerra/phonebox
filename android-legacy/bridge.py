@@ -188,6 +188,7 @@ def main():
     panel_data = PanelData()
     original = OriginalPanel(AGENT)
     viewing_original = False
+    next_original_retry = 0
     next_poll = 0
     last_contact = time.monotonic()
     snapshot = None
@@ -238,7 +239,10 @@ def main():
                     if viewing_original: original.start()
                     else: original.stop(); next_poll = 0
                 if viewing_original:
-                    if not original.error: original.start()
+                    if not original.error:
+                        original.start()
+                    elif time.monotonic() >= next_original_retry:
+                        original.start(); next_original_retry = time.monotonic() + 10
                     original.resize(response.get("width"), response.get("height"))
                 if command:
                     try:

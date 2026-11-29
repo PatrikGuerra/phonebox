@@ -121,7 +121,18 @@ public class MainActivity extends Activity {
         catch (org.json.JSONException ignored) { }
     }
     synchronized void sendScreen(JSONObject action) {
-        try { action.put("kind", "screen"); queue("action:" + action.toString()); }
+        try {
+            action.put("kind", "screen"); String op = action.optString("op");
+            if (op.equals("move") && !pending.isEmpty()) {
+                String last = pending.get(pending.size() - 1);
+                if (last.startsWith("action:")) { JSONObject previous = new JSONObject(last.substring(7)); if (previous.optString("kind").equals("screen") && previous.optString("op").equals("move")) pending.remove(pending.size() - 1); }
+            }
+            if (op.equals("up") && pending.size() >= 16) for (int i = 0; i < pending.size(); i++) {
+                String item = pending.get(i); if (!item.startsWith("action:")) continue; JSONObject previous = new JSONObject(item.substring(7));
+                if (previous.optString("kind").equals("screen") && previous.optString("op").equals("move")) { pending.remove(i); break; }
+            }
+            queue("action:" + action.toString());
+        }
         catch (org.json.JSONException ignored) { }
     }
 
