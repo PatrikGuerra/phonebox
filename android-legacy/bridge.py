@@ -161,6 +161,14 @@ def execute(command, shortcuts, controls, processes, obs=None, layout=None, onli
         if not docker.get("control") or not any(c.get("id") == ident for c in (docker.get("snapshot") or {}).get("containers", [])):
             raise ValueError("Controle de container indisponível")
         path = "/api/docker/" + urllib.parse.quote(ident, safe="") + "/" + op
+    elif kind == "system" and op in {"lock", "monitor-off"} and layout and has_widget(layout, {"system-keys"}):
+        path = "/api/controls/command/" + op
+    elif kind == "power-plan" and any(p.get("id") == ident and p.get("available") is not False for p in controls.get("powerPlans", [])):
+        path = "/api/controls/command/power-plan?" + urllib.parse.urlencode({"id": ident})
+    elif kind == "brightness" and any(m.get("id") == ident and type(m.get("brightness")) is int for m in controls.get("monitors", [])):
+        value = action.get("value")
+        if type(value) is not int or not 0 <= value <= 100: raise ValueError("Brilho inválido")
+        path = "/api/controls/command/brightness?" + urllib.parse.urlencode({"id": ident, "value": value})
     if path is None:
         raise ValueError("Comando não permitido")
     result = api(path, post=True)
@@ -261,14 +269,16 @@ class SnapshotCollector:
                         pushed[key] = item
         shortcuts = [{"id": s["id"], "label": s["label"]} for s in config.get("shortcuts", [])]
         controls = {}
-        if wants({"volume", "audio-mixer", "app-volume", "device-volume", "microphone", "audio-inputs", "audio-outputs", "panic-mute", "mics-camera-off"} | DECK_WIDGETS):
+        if wants({"volume", "audio-mixer", "app-volume", "device-volume", "microphone", "audio-inputs", "audio-outputs", "panic-mute", "mics-camera-off", "brightness", "power-plans"} | DECK_WIDGETS):
             raw = optional("/api/controls/state", {}); audio = raw.get("audio") or {}
             controls = {"audio": {"devices": [{k: item.get(k) for k in ("id", "name", "direction", "volume", "muted", "canControl")} for item in audio.get("devices", [])[:20]],
                                   "sessions": [{k: item.get(k) for k in ("id", "name", "volume", "muted")} for item in audio.get("sessions", [])[:20]]},
                         "actions": [{k: item.get(k) for k in ("id", "name", "kind", "state", "available")} for item in raw.get("actions", [])[:100]],
                         "shortcuts": [{k: item.get(k) for k in ("id", "name", "kind", "state", "available")} for item in raw.get("shortcuts", [])[:100]],
                         "profiles": [{k: item.get(k) for k in ("id", "name", "kind", "state", "available")} for item in raw.get("profiles", [])[:40]],
-                        "micsToUnmute": raw.get("micsToUnmute", 0)}
+                        "micsToUnmute": raw.get("micsToUnmute", 0),
+                        "monitors": [{k: item.get(k) for k in ("id", "name", "brightness")} for item in raw.get("monitors", [])[:20]],
+                        "powerPlans": [{k: item.get(k) for k in ("id", "name", "state", "available")} for item in raw.get("powerPlans", [])[:20]]}
         processes = optional("/api/procs?top=10", {}).get("groups", []) if wants({"processes", "topprocs"}) else []
         if wants({"docker"}):
             raw = optional("/api/docker", {}); snap = raw.get("snapshot") or {}

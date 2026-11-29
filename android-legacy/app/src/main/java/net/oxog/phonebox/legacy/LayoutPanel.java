@@ -186,6 +186,8 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("inbox")) allowed = ",";
         else if (type.equals("panic-mute") || type.equals("mics-camera-off") || type.equals("meeting-status")) allowed = ",title,";
         else if (type.equals("docker")) allowed = ",title,filter,stopped,control,";
+        else if (type.equals("brightness")) allowed = ",title,device,";
+        else if (type.equals("power-plans") || type.equals("system-keys")) allowed = ",title,";
         else if (type.equals("processes")) allowed = ",allowKill,";
         else if (type.equals("checklist")) allowed = ",items,daily,title,";
         else if (type.equals("counter")) allowed = ",label,step,daily,";
@@ -337,6 +339,7 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("meeting-status")) { JSONObject privacy = data.optJSONObject("privacy"), status = data.optJSONObject("meetingObs"); value = "Microfone: " + privacyValue(privacy, "mic") + "\nCâmera: " + privacyValue(privacy, "camera") + "\nOBS: " + (status == null ? "indisponível" : status.optBoolean("recording") ? "gravando" : status.optBoolean("streaming") ? "transmitindo" : "parado"); }
             else if (type.equals("panic-mute") || type.equals("mics-camera-off")) { renderSafety(data); return; }
             else if (type.equals("docker")) { renderDocker(data); return; }
+            else if (type.equals("brightness") || type.equals("power-plans") || type.equals("system-keys")) { renderSystem(data); return; }
             else if (type.equals("timer") || type.equals("pomodoro") || type.equals("stopwatch")) { tick(); return; }
             else if (type.equals("counter")) { renderCounter(data); return; }
             else if (type.equals("checklist")) { renderChecklist(data); return; }
@@ -354,6 +357,16 @@ final class LayoutPanel extends LinearLayout {
             }
         }
         String privacyValue(JSONObject privacy, String key) { return privacy == null || privacy.isNull(key) ? "indisponível" : privacy.optBoolean(key) ? "em uso" : "livre"; }
+        void renderSystem(JSONObject data) {
+            if (adjusting) return; JSONObject controls = data.optJSONObject("controls"); JSONArray items = controls == null ? null : controls.optJSONArray(type.equals("brightness") ? "monitors" : "powerPlans");
+            String key = type + String.valueOf(items); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            if (type.equals("system-keys")) { LinearLayout row = new LinearLayout(activity); content.addView(row); addCommand(row, "Bloquear", "system", "", "lock"); addCommand(row, "Desligar tela", "system", "", "monitor-off"); return; }
+            if (items != null) for (int i = 0; i < items.length(); i++) { JSONObject item = items.optJSONObject(i); if (item == null) continue; final String id = item.optString("id");
+                if (type.equals("power-plans")) { LinearLayout row = new LinearLayout(activity); content.addView(row); Button b = activity.actionButton(item.optString("name") + (item.optString("state").equals("Active") ? " (ativo)" : "")); row.addView(b, new LayoutParams(-1, activity.dp(42))); b.setEnabled(item.optBoolean("available", true)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send("power-plan", id, "", null, null); } }); }
+                else { String filter = options.optString("device", ""); if (filter.length() > 0 && !filter.equals(id)) continue; content.addView(activity.text(item.optString("name"), 12, 0xffedf5ff, false)); SeekBar seek = new SeekBar(activity); seek.setMax(100); seek.setProgress(item.optInt("brightness", 0)); seek.setEnabled(!item.isNull("brightness")); content.addView(seek); seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int n, boolean user) { } public void onStartTrackingTouch(SeekBar b) { adjusting = true; } public void onStopTrackingTouch(SeekBar b) { adjusting = false; activity.send("brightness", id, "", b.getProgress(), null); } }); }
+            }
+            if (content.getChildCount() == 0) content.addView(activity.text("Controle indisponível", 12, 0xff91a8be, false));
+        }
         void renderDocker(JSONObject data) {
             JSONObject controls = data.optJSONObject("controls"), docker = controls == null ? null : controls.optJSONObject("docker"), snap = docker == null ? null : docker.optJSONObject("snapshot");
             String key = String.valueOf(docker) + options.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();

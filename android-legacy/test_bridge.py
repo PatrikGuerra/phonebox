@@ -7,6 +7,17 @@ import bridge
 
 
 class BridgeTest(unittest.TestCase):
+    def test_system_controls_validate_monitor_and_plan(self):
+        controls = {"monitors":[{"id":"screen", "brightness":50}], "powerPlans":[{"id":"balanced", "available":True}]}
+        with patch("bridge.api", return_value={"ok":True}) as api:
+            bridge.execute('action:{"kind":"brightness","id":"screen","value":75}', [], controls, [])
+            self.assertIn("brightness?id=screen&value=75", api.call_args.args[0])
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"brightness","id":"screen","value":101}', [], controls, [])
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"power-plan","id":"other"}', [], controls, [])
+            bridge.execute('action:{"kind":"power-plan","id":"balanced"}', [], controls, [])
+            self.assertIn("power-plan?id=balanced", api.call_args.args[0])
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"system","op":"lock"}', [], controls, [], layout={"pages":[]})
+
     def test_docker_actions_require_known_container_and_enabled_control(self):
         controls = {"docker":{"control":True, "snapshot":{"containers":[{"id":"abc123"}]}}}
         with patch("bridge.api", return_value={"ok":True}) as api:
