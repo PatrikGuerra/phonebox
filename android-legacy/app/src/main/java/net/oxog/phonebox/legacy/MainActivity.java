@@ -44,6 +44,10 @@ public class MainActivity extends Activity {
     private Graph graph, ramGraph;
     private String shownProcesses = "", shownControls = "", shownRadio = "", shownObs = "", previousResult = "";
     private boolean adjusting;
+    private View dashboard;
+    private LayoutPanel layoutPanel;
+    private boolean showingLayouts = true, layoutVisible;
+    private JSONObject lastPayload;
     private long timerUntil;
     private int timerSeconds = 25 * 60;
     private String shownShortcuts = "";
@@ -62,6 +66,7 @@ public class MainActivity extends Activity {
                 processesView.removeAllViews(); controlsView.removeAllViews(); radioView.removeAllViews();
                 hardwareDetail.setText("Aguardando dados do computador.");
                 obsScenes.removeAllViews(); shownProcesses = ""; shownControls = ""; shownRadio = ""; shownObs = "";
+                if (layoutPanel != null) layoutPanel.offline();
                 shownShortcuts = "";
             }
             if (timerUntil > 0) {
@@ -97,11 +102,11 @@ public class MainActivity extends Activity {
         return s.toString();
     }
     private synchronized String takeCommand() { return pending.isEmpty() ? "" : pending.remove(0); }
-    private synchronized void queue(String value) {
+    synchronized void queue(String value) {
         if (pending.size() >= 16) { Toast.makeText(this, "Aguarde os comandos anteriores", Toast.LENGTH_SHORT).show(); return; }
         pending.add(value);
     }
-    private synchronized void send(String kind, String id, String op, Integer value, Boolean muted) {
+    synchronized void send(String kind, String id, String op, Integer value, Boolean muted) {
         try {
             JSONObject action = new JSONObject(); action.put("kind", kind); action.put("id", id); action.put("op", op);
             if (value != null) action.put("value", value); if (muted != null) action.put("muted", muted);
@@ -122,15 +127,15 @@ public class MainActivity extends Activity {
         }
     }
 
-    private int dp(float n) { return (int)(n * getResources().getDisplayMetrics().density + .5f); }
-    private GradientDrawable shape(int color, int border) {
+    int dp(float n) { return (int)(n * getResources().getDisplayMetrics().density + .5f); }
+    GradientDrawable shape(int color, int border) {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color); drawable.setCornerRadius(dp(12));
         if (border != 0) drawable.setStroke(dp(1), border);
         return drawable;
     }
-    @SuppressWarnings("deprecation") private void background(View view, android.graphics.drawable.Drawable drawable) { view.setBackgroundDrawable(drawable); }
-    private TextView text(String value, int size, int color, boolean bold) {
+    @SuppressWarnings("deprecation") void background(View view, android.graphics.drawable.Drawable drawable) { view.setBackgroundDrawable(drawable); }
+    TextView text(String value, int size, int color, boolean bold) {
         TextView view = new TextView(this); view.setText(value); view.setTextSize(size); view.setTextColor(color);
         if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         return view;
@@ -148,7 +153,7 @@ public class MainActivity extends Activity {
         TextView heading = text(label, 13, 0xffe3edf7, true);
         LinearLayout.LayoutParams margin = new LinearLayout.LayoutParams(-1, -2); margin.setMargins(0, dp(18), 0, dp(8)); root.addView(heading, margin);
     }
-    private Button actionButton(String label) {
+    Button actionButton(String label) {
         Button b = new Button(this); b.setText(label); b.setTextSize(12); b.setTextColor(0xffeaf4ff);
         StateListDrawable states = new StateListDrawable(); states.addState(new int[] { android.R.attr.state_pressed }, shape(0xff256451, 0xff54dfbd)); states.addState(new int[] {}, shape(0xff1a2c40, 0xff2c435c)); background(b, states); return b;
     }
@@ -186,6 +191,8 @@ public class MainActivity extends Activity {
         background(pairing, shape(0xff1b2e42, 0xff3a536b));
         pairing.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(MainActivity.this).setTitle("Código de conexão").setMessage(secret).setPositiveButton("OK", null).show(); } });
         header.addView(pairing, new LinearLayout.LayoutParams(dp(84), dp(42)));
+        Button pagesButton = actionButton("Telas"); header.addView(pagesButton, new LinearLayout.LayoutParams(dp(84), dp(42)));
+        pagesButton.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showLayouts(); } });
         status = text("●  AGUARDANDO USB", 11, 0xffffbe68, true); LinearLayout.LayoutParams statusSpace = new LinearLayout.LayoutParams(-1, -2); statusSpace.setMargins(0, dp(10), 0, dp(16)); root.addView(status, statusSpace);
         LinearLayout metrics = new LinearLayout(this); root.addView(metrics);
         cpuValue = card(metrics, "PROCESSADOR", "Uso da CPU"); ramValue = card(metrics, "MEMÓRIA", "RAM utilizada"); diskValue = card(metrics, "ARMAZENAMENTO", "Primeiro disco");
@@ -242,8 +249,11 @@ public class MainActivity extends Activity {
             new AlertDialog.Builder(MainActivity.this).setTitle("Tarefas: uma por linha").setView(input).setPositiveButton("Salvar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) { widgets.edit().putString("checklist", input.getText().toString()).commit(); renderChecklist(); } }).setNegativeButton("Cancelar", null).show();
         } });
         renderChecklist();
-        setContentView(scroll);
+        dashboard = scroll; setContentView(dashboard);
     }
+
+    void showDashboard() { showingLayouts = false; layoutVisible = false; setContentView(dashboard); if (lastPayload != null) render(lastPayload); }
+    void showLayouts() { showingLayouts = true; if (layoutPanel != null && layoutPanel.ready()) { setContentView(layoutPanel); layoutVisible = true; } }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -256,6 +266,7 @@ public class MainActivity extends Activity {
         }
         key = unhex(secret);
         makeUi(secret);
+        layoutPanel = new LayoutPanel(this);
         active = true;
         handler.postDelayed(checkConnection, 2000);
         new Thread(new Runnable() { public void run() { serve(); } }).start();
@@ -361,6 +372,12 @@ public class MainActivity extends Activity {
         if (result.length() > 0 && !result.equals(previousResult)) Toast.makeText(this, result, Toast.LENGTH_LONG).show(); previousResult = result;
     }
     private void render(JSONObject payload) {
+        lastPayload = payload;
+        layoutPanel.update(payload);
+        if (showingLayouts && layoutPanel.ready()) {
+            if (!layoutVisible) { setContentView(layoutPanel); layoutVisible = true; }
+            return;
+        }
         JSONObject pc = payload.optJSONObject("pc");
         if (pc == null) { status.setText("●  AGENTE INDISPONÍVEL"); status.setTextColor(0xffffbe68); return; }
         status.setText("●  CONECTADO POR USB"); status.setTextColor(0xff54dfbd);
