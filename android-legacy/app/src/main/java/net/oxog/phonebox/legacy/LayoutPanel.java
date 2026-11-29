@@ -32,7 +32,8 @@ final class LayoutPanel extends LinearLayout {
     private JSONObject payload;
     private JSONObject cachedLayout;
     private volatile String revision = "";
-    private String layoutKey = "", selectedId = "", previousResult = "";
+    private String layoutKey = "", previousResult = "";
+    private volatile String selectedId = "";
     private int pageIndex, accent = 0xff54dfbd;
     private String theme = "default";
     private final ArrayList<Float> cpu = new ArrayList<Float>(), gpu = new ArrayList<Float>(), ram = new ArrayList<Float>(), down = new ArrayList<Float>(), up = new ArrayList<Float>();
@@ -45,18 +46,17 @@ final class LayoutPanel extends LinearLayout {
         Button previous = a.actionButton("‹"); bar.addView(previous, new LayoutParams(a.dp(54), -1));
         title = a.text("PhoneBox", 17, 0xfff1f7ff, true); title.setGravity(Gravity.CENTER); bar.addView(title, new LayoutParams(0, -1, 1));
         Button next = a.actionButton("›"); bar.addView(next, new LayoutParams(a.dp(54), -1));
-        Button original = a.actionButton("Original"); bar.addView(original, new LayoutParams(a.dp(84), -1));
         Button dashboard = a.actionButton("Painel completo"); bar.addView(dashboard, new LayoutParams(a.dp(130), -1));
         previous.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(pageIndex - 1); } });
         next.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(pageIndex + 1); } });
         dashboard.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.showDashboard(); } });
-        original.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.showOriginal(); } });
         grid = new Grid(a); addView(grid, new LayoutParams(-1, 0, 1));
         indicator = a.text("", 11, accent, true); indicator.setGravity(Gravity.CENTER); addView(indicator, new LayoutParams(-1, a.dp(22)));
     }
 
     boolean ready() { return !pages.isEmpty(); }
     String revision() { return revision; }
+    String currentPage() { return selectedId; }
     void restore() {
         String stored = activity.getSharedPreferences("legacy", 0).getString("cachedLayout", "");
         if (stored.length() == 0) return;
@@ -101,7 +101,7 @@ final class LayoutPanel extends LinearLayout {
             pageIndex = 0; for (int i = 0; i < pages.size(); i++) if (pages.get(i).optString("id").equals(selectedId)) pageIndex = i;
             rebuild();
         }
-        if (!pages.isEmpty()) indicator.setText((pageIndex + 1) + " / " + pages.size() + "    •    USB");
+        if (!pages.isEmpty()) indicator.setText(data.optBoolean("agentOffline") ? "Agente indisponível • último layout salvo" : (pageIndex + 1) + " / " + pages.size() + "    •    USB");
         for (Card card : cards) card.refresh(data);
         String result = data.optString("result", ""); if ("null".equals(result)) result = "";
         if (result.length() > 0 && !result.equals(previousResult)) Toast.makeText(activity, result, Toast.LENGTH_LONG).show(); previousResult = result;

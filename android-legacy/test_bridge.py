@@ -53,6 +53,24 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(first["revision"], same["revision"])
         self.assertNotEqual(first["revision"], changed["revision"])
 
+    def test_collector_requests_only_active_page_data(self):
+        config = {"pages":[{"id":"home", "widgets":[{"type":"stat"}]}, {"id":"work", "widgets":[{"type":"processes"}, {"type":"calendar"}]}], "shortcuts":[]}
+        calls = []
+        def fake(path, post=False):
+            calls.append(path)
+            if path == "/api/state": return {"pc": {}}
+            if path == "/api/config": return {"config":config, "version":"1"}
+            return {"groups":[], "events":[]}
+        collector = bridge.SnapshotCollector()
+        with patch("bridge.api", side_effect=fake):
+            collector.collect("home")
+            self.assertNotIn("/api/procs?top=10", calls)
+            self.assertNotIn("/api/calendar", calls)
+            calls.clear(); collector.collect("work")
+            self.assertIn("/api/procs?top=10", calls)
+            self.assertIn("/api/calendar", calls)
+            self.assertNotIn("/api/controls/state", calls)
+
     def test_authentication_binds_role_nonce_and_message(self):
         key = bytes(range(16))
         signed = bridge.signature(key, "host", "abc", "payload")

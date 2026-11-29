@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     private LayoutPanel layoutPanel;
     private RemotePanel remotePanel;
     private volatile boolean originalVisible;
-    private boolean showingLayouts = true, layoutVisible;
+    private volatile boolean showingLayouts = true, layoutVisible;
     private JSONObject lastPayload;
     private long timerUntil;
     private int timerSeconds = 25 * 60;
@@ -319,7 +319,8 @@ public class MainActivity extends Activity {
         java.util.Locale language = java.util.Locale.getDefault(); String tag = language.getLanguage(); if (language.getCountry().length() > 0) tag += "-" + language.getCountry();
         String response = new JSONObject().put("command", takeCommand()).put("viewer", originalVisible ? "original" : "native")
             .put("width", remotePanel.viewportWidth()).put("height", remotePanel.viewportHeight()).put("locale", tag)
-            .put("protocol", 2).put("layoutRevision", layoutPanel.revision()).toString();
+            .put("protocol", 2).put("layoutRevision", layoutPanel.revision())
+            .put("page", showingLayouts && layoutVisible ? layoutPanel.currentPage() : "__dashboard__").toString();
         out.println(new JSONObject().put("data", response).put("mac", mac("tablet:" + challenge + ":" + response)).toString());
         lastUpdate = System.currentTimeMillis();
         runOnUiThread(new Runnable() { public void run() { render(payload); } });
