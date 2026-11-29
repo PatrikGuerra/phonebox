@@ -188,6 +188,8 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("docker")) allowed = ",title,filter,stopped,control,";
         else if (type.equals("brightness")) allowed = ",title,device,";
         else if (type.equals("power-plans") || type.equals("system-keys")) allowed = ",title,";
+        else if (type.equals("ha")) allowed = ",title,items,entities,control,";
+        else if (type.equals("mqtt")) allowed = ",title,keys,actions,control,";
         else if (type.equals("processes")) allowed = ",allowKill,";
         else if (type.equals("checklist")) allowed = ",items,daily,title,";
         else if (type.equals("counter")) allowed = ",label,step,daily,";
@@ -202,7 +204,9 @@ final class LayoutPanel extends LinearLayout {
         StringBuilder unsupported = new StringBuilder(); java.util.Iterator<String> keys = options.keys();
         while (keys.hasNext()) { String key = keys.next(); if (!options.isNull(key) && !allowed.contains("," + key + ",")) { if (unsupported.length() > 0) unsupported.append(", "); unsupported.append(key); } }
         String limitation = "";
-        if (type.equals("push")) limitation = "estilos gráficos e valores grandes";
+        if (type.equals("mqtt")) limitation = "controles deslizantes usam entrada numérica";
+        else if (type.equals("ha")) limitation = "ícones e algumas opções visuais";
+        else if (type.equals("push")) limitation = "estilos gráficos e valores grandes";
         else if (type.equals("inbox")) limitation = "histórico limitado à sessão da ponte e sem botão limpar";
         else if (type.equals("stopwatch")) limitation = "marcação de voltas";
         else if (type.equals("gauge")) limitation = "medidor gráfico";
@@ -340,6 +344,8 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("panic-mute") || type.equals("mics-camera-off")) { renderSafety(data); return; }
             else if (type.equals("docker")) { renderDocker(data); return; }
             else if (type.equals("brightness") || type.equals("power-plans") || type.equals("system-keys")) { renderSystem(data); return; }
+            else if (type.equals("ha")) { renderHa(data); return; }
+            else if (type.equals("mqtt")) { renderMqtt(data); return; }
             else if (type.equals("timer") || type.equals("pomodoro") || type.equals("stopwatch")) { tick(); return; }
             else if (type.equals("counter")) { renderCounter(data); return; }
             else if (type.equals("checklist")) { renderChecklist(data); return; }
@@ -357,6 +363,34 @@ final class LayoutPanel extends LinearLayout {
             }
         }
         String privacyValue(JSONObject privacy, String key) { return privacy == null || privacy.isNull(key) ? "indisponível" : privacy.optBoolean(key) ? "em uso" : "livre"; }
+        void renderHa(JSONObject data) {
+            JSONObject ha = data.optJSONObject("ha"); String key = String.valueOf(ha) + options.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            JSONArray rows = options.optJSONArray("items"), entities = ha == null ? null : ha.optJSONArray("entities");
+            if (rows == null || rows.length() == 0) { rows = new JSONArray(); String[] ids = options.optString("entities", "").split("[,;\\s]+"); for (String id : ids) if (id.length() > 0) { JSONObject row = new JSONObject(); try { row.put("id", id); } catch (org.json.JSONException ignored) { } rows.put(row); } }
+            for (int i = 0; i < rows.length(); i++) { JSONObject row = rows.optJSONObject(i); if (row == null) continue; final String id = row.optString("id"); JSONObject entity = null;
+                if (entities != null) for (int j = 0; j < entities.length(); j++) { JSONObject e = entities.optJSONObject(j); if (e != null && id.equals(e.optString("id"))) { entity = e; break; } }
+                String state = entity == null ? "indisponível" : entity.optString("state", "indisponível"); String name = row.optString("name", ""); if (name.length() == 0) name = entity == null ? id : entity.optString("name", id);
+                TextView line = activity.text(name + ": " + state, 13, 0xffedf5ff, false); line.setPadding(0, activity.dp(6), 0, activity.dp(6)); content.addView(line);
+                boolean allowed = row.has("control") ? row.optBoolean("control") : options.optBoolean("control"); String domain = id.contains(".") ? id.substring(0, id.indexOf('.')) : "";
+                if (allowed && !state.equals("unavailable") && !state.equals("indisponível") && (",light,switch,fan,input_boolean,automation,siren,humidifier,group,cover,media_player,lock,scene,script,".contains("," + domain + ","))) { final String label = name; line.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Home Assistant").setMessage("Acionar " + label + "?").setPositiveButton("Confirmar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) { activity.send("ha", id, "", null, null); } }).setNegativeButton("Cancelar", null).show(); } }); }
+            }
+            if (content.getChildCount() == 0) content.addView(activity.text("Configure entidades no PC", 12, 0xff91a8be, false));
+        }
+        void renderMqtt(JSONObject data) {
+            JSONObject mqtt = data.optJSONObject("mqtt"), pushed = data.optJSONObject("pushed"), layout = data.optJSONObject("layout"); JSONArray actions = layout == null ? null : layout.optJSONArray("mqttActions");
+            String key = String.valueOf(mqtt) + String.valueOf(pushed) + String.valueOf(actions) + options.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            content.addView(activity.text("MQTT: " + (mqtt == null ? "indisponível" : mqtt.optString("state", "indisponível")), 12, 0xff91a8be, false));
+            for (String raw : options.optString("keys", "").split(",")) { String id = raw.trim(); if (id.length() == 0) continue; JSONObject item = pushed == null ? null : pushed.optJSONObject(id); Object v = item == null ? null : item.opt("data"); if (v instanceof JSONObject) v = ((JSONObject)v).opt("value"); content.addView(activity.text(id + ": " + (v == null || v == JSONObject.NULL ? "--" : String.valueOf(v)), 13, 0xffedf5ff, false)); }
+            String selected = "," + options.optString("actions", "").replace(" ", "") + ",";
+            if (options.optBoolean("control") && actions != null) for (int i = 0; i < actions.length(); i++) { final JSONObject a = actions.optJSONObject(i); if (a == null || !selected.contains("," + a.optString("id") + ",")) continue; LinearLayout row = new LinearLayout(activity); content.addView(row); Button b = activity.actionButton(a.optString("name", a.optString("id"))); row.addView(b, new LayoutParams(-1, activity.dp(42)));
+                b.setOnClickListener(new OnClickListener() { public void onClick(View v) { mqttAction(a); } }); }
+        }
+        void mqttAction(final JSONObject action) {
+            final String id = action.optString("id"), name = action.optString("name", id); final boolean slider = action.optString("kind").equals("slider");
+            final android.widget.EditText input = new android.widget.EditText(activity); input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL | android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
+            android.app.AlertDialog.Builder dialog = new AlertDialog.Builder(activity).setTitle(name); if (slider) dialog.setView(input); else dialog.setMessage("Enviar ação MQTT?");
+            dialog.setPositiveButton("Enviar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) { Double number = null; if (slider) try { number = Double.valueOf(input.getText().toString()); if (number.isNaN() || number.isInfinite()) throw new NumberFormatException(); } catch (NumberFormatException e) { Toast.makeText(activity, "Valor inválido", Toast.LENGTH_SHORT).show(); return; } activity.sendMqtt(pageId, widget.optString("id"), id, number); } }).setNegativeButton("Cancelar", null).show();
+        }
         void renderSystem(JSONObject data) {
             if (adjusting) return; JSONObject controls = data.optJSONObject("controls"); JSONArray items = controls == null ? null : controls.optJSONArray(type.equals("brightness") ? "monitors" : "powerPlans");
             String key = type + String.valueOf(items); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();

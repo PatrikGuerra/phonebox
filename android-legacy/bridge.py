@@ -54,7 +54,7 @@ def calendar_events(calendar):
 def panel_layout(config, version=None):
     """The editor's public page model; the agent already removes private widget options."""
     display = config.get("display") or {}
-    layout = {"pages": config.get("pages") or [], "homePage": config.get("homePage"), "version": version,
+    layout = {"pages": config.get("pages") or [], "homePage": config.get("homePage"), "version": version, "mqttActions": config.get("mqttActions") or [],
               "display": {key: display.get(key) for key in ("appearance", "accent", "theme", "tabletRows", "orientation", "pageBar", "pageBarSide")}}
     canonical = json.dumps(layout, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
     layout["revision"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
@@ -76,6 +76,18 @@ def has_widget(layout, types, page=None):
     return any(w.get("type") in types for p in layout.get("pages", [])
                if p.get("enabled", True) and (not page or page == "__dashboard__" or p.get("id") == page)
                for w in (p.get("widgets") or []))
+
+
+def visible_widgets(layout, page, kind):
+    return [w for p in layout.get("pages", []) if p.get("enabled", True) and (not page or page == "__dashboard__" or p.get("id") == page)
+            for w in (p.get("widgets") or []) if w.get("type") == kind]
+
+
+def ha_items(options):
+    items = options.get("items") or []
+    if items:
+        return [(x.get("id", ""), x.get("control", options.get("control") is True) is True) for x in items if isinstance(x, dict)]
+    return [(s, options.get("control") is True) for s in re.split(r"[,;\s]+", options.get("entities") or "") if s]
 
 
 class PanelData:
@@ -169,6 +181,21 @@ def execute(command, shortcuts, controls, processes, obs=None, layout=None, onli
         value = action.get("value")
         if type(value) is not int or not 0 <= value <= 100: raise ValueError("Brilho inválido")
         path = "/api/controls/command/brightness?" + urllib.parse.urlencode({"id": ident, "value": value})
+    elif kind == "ha" and layout and any(ident == entity and can for w in visible_widgets(layout, None, "ha") for entity, can in ha_items(w.get("options") or {})):
+        path = "/api/ha/toggle/" + urllib.parse.quote(ident, safe="")
+    elif kind == "mqtt" and layout:
+        page_id, widget_id = action.get("page"), action.get("widget")
+        widget = next((w for p in layout.get("pages", []) if p.get("enabled", True) and p.get("id") == page_id for w in (p.get("widgets") or []) if w.get("id") == widget_id and w.get("type") == "mqtt"), None)
+        opts = (widget or {}).get("options") or {}
+        definition = next((a for a in layout.get("mqttActions", []) if a.get("id") == ident), None)
+        if opts.get("control") is not True or ident not in [x.strip() for x in str(opts.get("actions") or "").split(",")] or not definition:
+            raise ValueError("Ação MQTT indisponível")
+        query = {"widget": str(page_id) + "/" + str(widget_id)}
+        if definition.get("kind") == "slider":
+            value = action.get("value")
+            if not isinstance(value, (int, float)) or isinstance(value, bool) or not -1000000000 <= value <= 1000000000: raise ValueError("Valor MQTT inválido")
+            query["value"] = str(value)
+        path = "/api/mqtt/action/" + urllib.parse.quote(ident, safe="") + "?" + urllib.parse.urlencode(query)
     if path is None:
         raise ValueError("Comando não permitido")
     result = api(path, post=True)
@@ -262,7 +289,11 @@ class SnapshotCollector:
             keys = {str((w.get("options") or {}).get("key") or "my-value") for p in layout.get("pages", [])
                     if p.get("enabled", True) and (all_data or p.get("id") == page)
                     for w in (p.get("widgets") or []) if w.get("type") == "push"}
-            for key in sorted(keys)[:16]:
+        else:
+            keys = set()
+        for widget in visible_widgets(layout, page, "mqtt"):
+            keys.update(x.strip() for x in str((widget.get("options") or {}).get("keys") or "").split(",") if x.strip())
+        for key in sorted(keys)[:16]:
                 if re.fullmatch(r"[a-zA-Z0-9._-]{1,64}", key):
                     item = optional("/api/push/" + urllib.parse.quote(key, safe=""), None)
                     if isinstance(item, dict) and len(json.dumps(item, ensure_ascii=True)) <= 1024:
@@ -285,6 +316,9 @@ class SnapshotCollector:
             controls["docker"] = {"control": bool(raw.get("control")), "snapshot": {
                 "available": bool(snap.get("available")), "error": str(snap.get("error") or "")[:200],
                 "containers": [{k: c.get(k) for k in ("id", "name", "image", "state", "status", "health", "cpu", "mem", "project")} for c in (snap.get("containers") or [])[:40]]}}
+        ha_ids = list(dict.fromkeys(entity for w in visible_widgets(layout, page, "ha") for entity, _ in ha_items(w.get("options") or {}) if isinstance(entity, str) and "." in entity and len(entity) <= 200))[:40]
+        ha = optional("/api/ha/states?" + urllib.parse.urlencode({"ids": ",".join(ha_ids)}), {}) if ha_ids else {}
+        mqtt = optional("/api/mqtt/status", {}) if wants({"mqtt"}) else {}
         calendar = {"events": calendar_events(optional("/api/calendar", {}))} if wants({"calendar", "agenda", "nextup"}) else {}
         raw_obs = optional("/api/controls/obs", {}) if wants({"obs", "obs-recording", "obs-scenes"}) else {}
         obs = {"connected": bool(raw_obs.get("connected")), "scenes": [s for s in raw_obs.get("scenes", [])[:50] if isinstance(s, str) and len(s) <= 256]}
@@ -301,7 +335,7 @@ class SnapshotCollector:
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "media": state.get("media"), "shortcuts": shortcuts,
                    "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": self.weather.value,
                    "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:],
-                   "privacy": state.get("privacy") if wants({"meeting-status"}) else None,
+                   "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status"}) else None,
                    "meetingObs": state.get("obs") if wants({"meeting-status"}) else None,
                    "agentOffline": False, "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")}
         return {"payload": payload, "shortcuts": shortcuts, "controls": controls, "processes": processes, "obs": obs, "layout": layout}

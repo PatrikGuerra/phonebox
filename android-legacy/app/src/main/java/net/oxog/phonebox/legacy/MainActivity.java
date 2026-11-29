@@ -127,6 +127,10 @@ public class MainActivity extends Activity {
         try { JSONObject action = new JSONObject(); action.put("kind", "note"); action.put("id", id); action.put("page", page); action.put("text", value); action.put("version", version); queue("action:" + action.toString()); }
         catch (org.json.JSONException ignored) { }
     }
+    synchronized void sendMqtt(String page, String widget, String id, Double value) {
+        try { JSONObject action = new JSONObject(); action.put("kind", "mqtt"); action.put("page", page); action.put("widget", widget); action.put("id", id); if (value != null) action.put("value", value); queue("action:" + action.toString()); }
+        catch (org.json.JSONException ignored) { }
+    }
     synchronized void sendScreen(JSONObject action) {
         try {
             action.put("kind", "screen"); String op = action.optString("op");

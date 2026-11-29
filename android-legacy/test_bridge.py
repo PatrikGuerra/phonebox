@@ -7,6 +7,19 @@ import bridge
 
 
 class BridgeTest(unittest.TestCase):
+    def test_mqtt_and_ha_actions_respect_widget_permissions(self):
+        layout = {"pages":[{"id":"home", "widgets":[
+            {"id":"m", "type":"mqtt", "options":{"control":True, "actions":"lamp"}},
+            {"id":"h", "type":"ha", "options":{"items":[{"id":"light.office", "control":True}, {"id":"lock.door", "control":False}]}}]}],
+            "mqttActions":[{"id":"lamp", "kind":"button"}]}
+        with patch("bridge.api", return_value={"ok":True}) as api:
+            bridge.execute('action:{"kind":"mqtt","id":"lamp","page":"home","widget":"m"}', [], {}, [], layout=layout)
+            self.assertEqual(api.call_args.args[0], "/api/mqtt/action/lamp?widget=home%2Fm")
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"mqtt","id":"lamp","page":"home","widget":"other"}', [], {}, [], layout=layout)
+            bridge.execute('action:{"kind":"ha","id":"light.office"}', [], {}, [], layout=layout)
+            self.assertEqual(api.call_args.args[0], "/api/ha/toggle/light.office")
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"ha","id":"lock.door"}', [], {}, [], layout=layout)
+
     def test_system_controls_validate_monitor_and_plan(self):
         controls = {"monitors":[{"id":"screen", "brightness":50}], "powerPlans":[{"id":"balanced", "available":True}]}
         with patch("bridge.api", return_value={"ok":True}) as api:
