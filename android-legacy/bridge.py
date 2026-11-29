@@ -53,6 +53,22 @@ def panel_layout(config, version=None):
             "display": {key: display.get(key) for key in ("appearance", "accent", "theme", "tabletRows", "orientation", "pageBar", "pageBarSide")}}
 
 
+def has_widget(layout, types):
+    return any(w.get("type") in types for p in layout.get("pages", []) if p.get("enabled", True) for w in (p.get("widgets") or []))
+
+
+class PanelData:
+    def __init__(self):
+        self.values = {}
+        self.next_update = {}
+
+    def get(self, key, path, interval):
+        if time.monotonic() >= self.next_update.get(key, 0):
+            self.values[key] = optional(path, {})
+            self.next_update[key] = time.monotonic() + interval
+        return self.values[key]
+
+
 def execute(command, shortcuts, controls, processes, obs=None, layout=None):
     """Only forward actions for controls present in the latest agent snapshot."""
     if not command:
@@ -165,6 +181,7 @@ def main():
     subprocess.run(["adb", "forward", "tcp:%d" % PORT, "tcp:%d" % PORT], check=True, stdout=subprocess.DEVNULL)
     print("Conectando ao tablet e ao agente PhoneBox. Ctrl+C encerra.")
     weather = Weather()
+    panel_data = PanelData()
     result = None
     try:
         while True:
@@ -184,10 +201,20 @@ def main():
                 calendar = {"events": calendar_events(raw_calendar)}
                 raw_obs = optional("/api/controls/obs", {})
                 obs = {"connected": bool(raw_obs.get("connected")), "scenes": [s for s in raw_obs.get("scenes", [])[:50] if isinstance(s, str) and len(s) <= 256]}
+                quotas = {}
+                if has_widget(layout, {"quotas", "codexbar", "quotaring"}):
+                    raw = panel_data.get("quotas", "/api/quotas", 30)
+                    quotas = {"providers": [{"id": p.get("id"), "name": p.get("name"), "error": p.get("error"), "limits": [{"label": l.get("label"), "percent": l.get("percent"), "resetDescription": l.get("resetDescription")} for l in (p.get("limits") or [])[:8]]} for p in (raw.get("providers") or [])[:20]]}
+                work = {}
+                if has_widget(layout, {"sessions", "github"}):
+                    raw = panel_data.get("work", "/api/work", 5)
+                    github = raw.get("github") or {}
+                    work = {"sessions": [{k: s.get(k) for k in ("id", "tool", "name", "project", "status", "model")} for s in (raw.get("sessions") or [])[:20]],
+                            "github": {"notifications": github.get("notifications"), "reviews": len(github.get("reviewRequests") or []), "pullRequests": len(github.get("myPrs") or []), "error": github.get("error")}}
                 weather.update(config)
                 command = exchange(key, {"pc": state.get("pc"), "ping": state.get("ping"), "media": state.get("media"), "shortcuts": shortcuts,
                                          "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": weather.value, "result": result,
-                                         "layout": layout,
+                                         "layout": layout, "quotas": quotas, "work": work,
                                          "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")})
                 result = None
                 if command:

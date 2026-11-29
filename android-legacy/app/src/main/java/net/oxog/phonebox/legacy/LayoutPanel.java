@@ -12,6 +12,10 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.CheckBox;
+import android.widget.CompoundButton;
+import android.widget.SeekBar;
+import android.os.Handler;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
@@ -28,6 +32,9 @@ final class LayoutPanel extends LinearLayout {
     private JSONObject payload;
     private String layoutKey = "", selectedId = "", previousResult = "";
     private int pageIndex, accent = 0xff54dfbd;
+    private final ArrayList<Float> cpu = new ArrayList<Float>(), gpu = new ArrayList<Float>(), ram = new ArrayList<Float>(), down = new ArrayList<Float>(), up = new ArrayList<Float>();
+    private final Handler handler = new Handler();
+    private final Runnable tick = new Runnable() { public void run() { for (Card card : cards) card.tick(); handler.postDelayed(this, 1000); } };
 
     LayoutPanel(MainActivity a) {
         super(a); activity = a; setOrientation(VERTICAL); setPadding(a.dp(12), a.dp(10), a.dp(12), a.dp(8)); setBackgroundColor(0xff0a1422);
@@ -45,9 +52,16 @@ final class LayoutPanel extends LinearLayout {
 
     boolean ready() { return !pages.isEmpty(); }
     void offline() { indicator.setText("USB desconectado"); }
+    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); handler.post(tick); }
+    @Override protected void onDetachedFromWindow() { handler.removeCallbacks(tick); super.onDetachedFromWindow(); }
+    private void sample(ArrayList<Float> history, double value) { if (history.size() == 60) history.remove(0); history.add(Double.isNaN(value) ? Float.NaN : (float)value); }
 
     void update(JSONObject data) {
         payload = data;
+        JSONObject pc = data.optJSONObject("pc"), graphics = pc == null ? null : pc.optJSONObject("gpu");
+        if (pc != null) { sample(cpu, pc.optDouble("cpu", Double.NaN)); sample(gpu, graphics == null ? Double.NaN : graphics.optDouble("util", Double.NaN));
+            double total = pc.optDouble("ramTotalGb", 0); sample(ram, total > 0 ? pc.optDouble("ramUsedGb", 0) * 100 / total : Double.NaN);
+            sample(down, pc.optDouble("netDownBps", 0) / 1024); sample(up, pc.optDouble("netUpBps", 0) / 1024); }
         JSONObject layout = data.optJSONObject("layout");
         if (layout == null) return;
         String key = layout.toString();
@@ -123,19 +137,57 @@ final class LayoutPanel extends LinearLayout {
         }
     }
 
+    private final class HistoryChart extends View {
+        private final JSONArray metrics; private final Paint paint = new Paint(1);
+        HistoryChart(JSONArray m) { super(activity); metrics = m; }
+        private ArrayList<Float> values(String metric) { return metric.equals("gpu") ? gpu : metric.equals("ram") ? ram : metric.equals("down") ? down : metric.equals("up") ? up : cpu; }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas); paint.setColor(0xff34495d); paint.setStrokeWidth(activity.dp(1)); canvas.drawLine(0, getHeight() / 2, getWidth(), getHeight() / 2, paint);
+            for (int k = 0; k < Math.min(3, metrics.length()); k++) { String metric = metrics.optString(k, "cpu"); ArrayList<Float> history = values(metric); float scale = metric.equals("down") || metric.equals("up") ? 1 : 100;
+                if (metric.equals("down") || metric.equals("up")) for (float v : history) if (!Float.isNaN(v)) scale = Math.max(scale, v);
+                paint.setColor(k == 0 ? accent : k == 1 ? 0xff80b9ff : 0xffffbe68); paint.setStrokeWidth(activity.dp(2));
+                for (int i = 1; i < history.size(); i++) { float a = history.get(i - 1), b = history.get(i); if (!Float.isNaN(a) && !Float.isNaN(b)) canvas.drawLine((i - 1) * getWidth() / 59f, getHeight() * (1 - Math.min(1, a / scale)), i * getWidth() / 59f, getHeight() * (1 - Math.min(1, b / scale)), paint); }
+            }
+        }
+    }
+
     private final class Card {
         final JSONObject widget, options;
         final String type, pageId;
         final LinearLayout box, content;
         final TextView caption, body;
         String contentKey = "";
+        HistoryChart chart;
+        long timerUntil;
+        int timerSeconds;
+        boolean adjusting;
         Card(JSONObject w) {
             widget = w; type = w.optString("type"); pageId = selectedId; JSONObject o = w.optJSONObject("options"); options = o == null ? new JSONObject() : o;
             box = new LinearLayout(activity); box.setOrientation(VERTICAL); box.setPadding(activity.dp(10), activity.dp(8), activity.dp(10), activity.dp(8)); activity.background(box, activity.shape(0xff162438, 0xff2a4159));
-            caption = activity.text(label(type), 11, accent, true); box.addView(caption);
+            caption = activity.text(options.optString("title", "").length() > 0 ? options.optString("title") : label(type), 11, accent, true); box.addView(caption);
             ScrollView scroller = new ScrollView(activity); scroller.setFillViewport(true); box.addView(scroller, new LayoutParams(-1, 0, 1));
             content = new LinearLayout(activity); content.setOrientation(VERTICAL); scroller.addView(content);
             body = activity.text("Aguardando dados...", 15, 0xffedf5ff, false); content.addView(body);
+            if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); if (metrics == null || metrics.length() == 0) { metrics = new JSONArray(); metrics.put("cpu"); } chart = new HistoryChart(metrics); content.addView(chart, new LayoutParams(-1, activity.dp(60))); }
+            if (type.equals("timer") || type.equals("pomodoro")) {
+                int initial = Math.max(1, Math.min(180, options.optInt("focus", type.equals("pomodoro") ? 25 : 5))) * 60;
+                android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); String key = timerKey();
+                timerSeconds = prefs.getInt(key + ":left", initial); timerUntil = prefs.getLong(key + ":end", 0);
+                if (timerUntil > android.os.SystemClock.elapsedRealtime() + 10800000L) { timerUntil = 0; timerSeconds = initial; }
+                LinearLayout row = new LinearLayout(activity); content.addView(row);
+                Button start = activity.actionButton("Iniciar / pausar"); row.addView(start, new LayoutParams(0, activity.dp(44), 1));
+                start.setOnClickListener(new OnClickListener() { public void onClick(View v) { if (timerUntil == 0 && timerSeconds > 0) timerUntil = android.os.SystemClock.elapsedRealtime() + timerSeconds * 1000L; else timerUntil = 0; saveTimer(); tick(); } });
+                Button reset = activity.actionButton("Reiniciar"); row.addView(reset, new LayoutParams(0, activity.dp(44), 1));
+                reset.setOnClickListener(new OnClickListener() { public void onClick(View v) { timerUntil = 0; timerSeconds = Math.max(1, Math.min(180, options.optInt("focus", type.equals("pomodoro") ? 25 : 5))) * 60; saveTimer(); tick(); } });
+                tick();
+            }
+        }
+        String timerKey() { return "layout-timer:" + pageId + ":" + widget.optString("id"); }
+        void saveTimer() { activity.getSharedPreferences("widgets", 0).edit().putLong(timerKey() + ":end", timerUntil).putInt(timerKey() + ":left", timerSeconds).commit(); }
+        void tick() {
+            if (!type.equals("timer") && !type.equals("pomodoro")) return;
+            if (timerUntil > 0) { timerSeconds = (int)Math.max(0, (timerUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000); if (timerSeconds == 0) { timerUntil = 0; saveTimer(); Toast.makeText(activity, "Temporizador concluído", Toast.LENGTH_LONG).show(); } }
+            body.setText(String.format(java.util.Locale.US, "%02d:%02d", timerSeconds / 60, timerSeconds % 60));
         }
         void refresh(JSONObject data) {
             JSONObject pc = data.optJSONObject("pc"), gpu = pc == null ? null : pc.optJSONObject("gpu"), media = data.optJSONObject("media");
@@ -147,27 +199,93 @@ final class LayoutPanel extends LinearLayout {
             }
             else if (type.equals("meters")) value = "CPU  " + metric(pc,gpu,data,"cpu") + "\nGPU  " + metric(pc,gpu,data,"gpu") + "\nRAM  " + metric(pc,gpu,data,"ram") + "\nRede  " + metric(pc,gpu,data,"net");
             else if (type.equals("gpu")) value = gpu == null ? "GPU indisponível" : gpu.optString("name") + "\n" + metric(pc,gpu,data,"gpu") + "  •  " + gpu.optString("temp", "--") + " °C";
+            else if (type.equals("quotas") || type.equals("codexbar") || type.equals("quotaring")) { JSONObject q = data.optJSONObject("quotas"); JSONArray providers = q == null ? null : q.optJSONArray("providers"); StringBuilder b = new StringBuilder();
+                if (providers != null) for (int i = 0; i < providers.length(); i++) { JSONObject p = providers.optJSONObject(i); if (p == null) continue; b.append(p.optString("name")).append("\n"); JSONArray limits = p.optJSONArray("limits"); if (limits != null) for (int j = 0; j < limits.length(); j++) { JSONObject limit = limits.optJSONObject(j); if (limit != null) b.append("  ").append(limit.optString("label")).append(": ").append(limit.isNull("percent") ? "--" : limit.optString("percent") + "%").append("\n"); } }
+                value = b.length() == 0 ? "Cotas indisponíveis" : b.toString(); }
+            else if (type.equals("sessions")) { JSONObject work = data.optJSONObject("work"); JSONArray sessions = work == null ? null : work.optJSONArray("sessions"); StringBuilder b = new StringBuilder(); if (sessions != null) for (int i = 0; i < sessions.length(); i++) { JSONObject s = sessions.optJSONObject(i); if (s != null) b.append(s.optString("tool")).append(" • ").append(s.optString("project", s.optString("name"))).append("\n").append(s.optString("status")).append("\n"); } value = b.length() == 0 ? "Nenhuma sessão ativa" : b.toString(); }
+            else if (type.equals("github")) { JSONObject work = data.optJSONObject("work"), gh = work == null ? null : work.optJSONObject("github"); value = gh == null || gh.isNull("notifications") ? "GitHub indisponível" : "Notificações: " + gh.optString("notifications") + "\nRevisões: " + gh.optString("reviews") + "\nPull requests: " + gh.optString("pullRequests"); }
             else if (type.equals("weather") || type.equals("forecast")) { JSONObject weather = data.optJSONObject("weather"); value = weather == null ? "Clima indisponível" : weather.optString("city") + "\n" + weather.optString("temperature") + " °C"; }
-            else if (type.equals("media")) { value = media == null ? "Nenhuma mídia ativa" : media.optString("title", "Mídia") + "\n" + media.optString("artist", ""); }
+            else if (type.equals("media") || type.equals("media-remote")) { value = media == null ? "Nenhuma mídia ativa" : media.optString("title", "Mídia") + "\n" + media.optString("artist", ""); }
             else if (type.equals("calendar") || type.equals("agenda") || type.equals("nextup")) { JSONObject cal = data.optJSONObject("calendar"); JSONArray events = cal == null ? null : cal.optJSONArray("events"); StringBuilder b = new StringBuilder(); if (events != null) for (int i = 0; i < events.length(); i++) { JSONObject e = events.optJSONObject(i); if (e != null) b.append(e.optString("date")).append("  ").append(e.optString("title")).append("\n"); } value = b.length() == 0 ? "Nenhum evento" : b.toString(); }
-            else if (type.equals("processes") || type.equals("topprocs")) { JSONArray ps = data.optJSONArray("processes"); StringBuilder b = new StringBuilder(); if (ps != null) for (int i = 0; i < Math.min(6, ps.length()); i++) { JSONObject p = ps.optJSONObject(i); if (p != null) b.append(p.optString("title", p.optString("name"))).append("  ").append(p.optString("cpu", "--")).append("%\n"); } value = b.length() == 0 ? "Sem processos" : b.toString(); }
+            else if (type.equals("processes") || type.equals("topprocs")) { renderProcesses(data); return; }
             else if (type.equals("label")) value = options.optString("text", "");
             else if (type.equals("note")) { value = options.optString("text", "Toque para editar"); box.setOnClickListener(new OnClickListener() { public void onClick(View v) { editNote(); } }); }
+            else if (type.equals("timer") || type.equals("pomodoro")) { tick(); return; }
+            else if (type.equals("checklist")) { renderChecklist(data); return; }
+            else if (type.equals("radio")) { renderRadio(data); return; }
+            else if (type.equals("volume") || type.equals("audio-mixer") || type.equals("app-volume") || type.equals("device-volume") || type.equals("microphone") || type.equals("audio-inputs") || type.equals("audio-outputs")) { renderAudio(data); return; }
+            else if (type.equals("obs") || type.equals("obs-recording") || type.equals("obs-scenes")) { renderObs(data); return; }
+            else if (type.equals("pagebuttons")) { renderPageButtons(); return; }
             else if (type.equals("shortcuts") || type.equals("button")) { renderShortcuts(data); return; }
             else value = "Widget ainda não adaptado: " + type + "\nAbra Painel completo para os recursos disponíveis.";
             body.setText(value);
-            if (type.equals("media") && content.getChildCount() == 1) {
+            if (chart != null) chart.invalidate();
+            if ((type.equals("media") || type.equals("media-remote")) && content.getChildCount() == 1) {
                 LinearLayout row = new LinearLayout(activity); content.addView(row); addCommand(row, "‹", "media", "", "prev"); addCommand(row, "▶ / ❚❚", "media", "", "playpause"); addCommand(row, "›", "media", "", "next");
             }
+        }
+        void renderProcesses(JSONObject data) {
+            JSONArray processes = data.optJSONArray("processes"); String key = processes == null ? "[]" : processes.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            if (processes != null) for (int i = 0; i < Math.min(10, processes.length()); i++) { JSONObject p = processes.optJSONObject(i); if (p == null) continue; final String id = p.optString("name");
+                TextView line = activity.text(p.optString("title", id) + "  •  " + p.optString("cpu", "--") + "%  •  " + p.optString("memMb", "--") + " MB", 12, 0xffedf5ff, false); line.setPadding(0, activity.dp(4), 0, activity.dp(4)); content.addView(line);
+                if (!p.optBoolean("locked") && type.equals("processes") && options.optBoolean("allowKill", true)) line.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Encerrar processo?").setMessage("Encerrar " + id + "? Dados não salvos podem ser perdidos.").setPositiveButton("Encerrar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) { activity.send("kill", id, "", null, null); } }).setNegativeButton("Cancelar", null).show(); } });
+            }
+            if (content.getChildCount() == 0) content.addView(activity.text("Sem processos", 12, 0xff91a8be, false));
+        }
+        void renderAudio(JSONObject data) {
+            if (adjusting) return; JSONObject controls = data.optJSONObject("controls"), audio = controls == null ? null : controls.optJSONObject("audio"); String key = audio == null ? "{}" : audio.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            for (String group : new String[] {"devices", "sessions"}) { JSONArray list = audio == null ? null : audio.optJSONArray(group); if (list == null) continue;
+                for (int i = 0; i < list.length(); i++) { JSONObject item = list.optJSONObject(i); if (item == null) continue; final String kind = group.equals("devices") ? "device" : "session", id = item.optString("id");
+                    String direction = item.optString("direction"); if ((type.equals("microphone") || type.equals("audio-inputs")) && (!kind.equals("device") || !direction.equals("input"))) continue;
+                    if ((type.equals("audio-outputs") || type.equals("device-volume") || type.equals("volume")) && (!kind.equals("device") || !direction.equals("output"))) continue;
+                    if (type.equals("app-volume") && !kind.equals("session")) continue;
+                    String filter = options.optString(kind.equals("device") ? "device" : "application", ""); if (filter.length() > 0 && !id.equalsIgnoreCase(filter) && !item.optString("name").toLowerCase(java.util.Locale.US).contains(filter.toLowerCase(java.util.Locale.US))) continue;
+                    final boolean muted = item.optBoolean("muted"); LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); content.addView(row);
+                    row.addView(activity.text(item.optString("name", id), 11, 0xffedf5ff, false), new LayoutParams(0, -2, 2)); SeekBar seek = new SeekBar(activity); seek.setMax(100); seek.setProgress(item.optInt("volume")); row.addView(seek, new LayoutParams(0, activity.dp(42), 2));
+                    seek.setEnabled(!kind.equals("device") || item.optBoolean("canControl")); seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int n, boolean user) { } public void onStartTrackingTouch(SeekBar b) { adjusting = true; } public void onStopTrackingTouch(SeekBar b) { adjusting = false; activity.send(kind, id, "", b.getProgress(), null); } });
+                    Button mute = activity.actionButton(muted ? "Som" : "Mudo"); row.addView(mute, new LayoutParams(activity.dp(64), activity.dp(42))); mute.setEnabled(!kind.equals("device") || item.optBoolean("canControl")); mute.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send(kind, id, "", null, !muted); } });
+                }
+            }
+            if (content.getChildCount() == 0) content.addView(activity.text("Áudio indisponível", 12, 0xff91a8be, false));
+        }
+        void renderObs(JSONObject data) {
+            JSONObject obs = data.optJSONObject("obs"); String key = obs == null ? "{}" : obs.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            if (obs == null || !obs.optBoolean("connected")) { content.addView(activity.text("OBS indisponível", 12, 0xff91a8be, false)); return; }
+            content.addView(activity.text("OBS conectado", 12, accent, true)); if (!options.optBoolean("control", type.equals("obs"))) return;
+            if (!type.equals("obs-scenes")) { LinearLayout row = new LinearLayout(activity); content.addView(row); addCommand(row, "Gravar", "obs", "", "record"); addCommand(row, "Transmitir", "obs", "", "stream"); }
+            if (!type.equals("obs-recording")) { JSONArray scenes = obs.optJSONArray("scenes"); if (scenes != null) for (int i = 0; i < scenes.length(); i++) { String name = scenes.optString(i); LinearLayout row = new LinearLayout(activity); content.addView(row); addCommand(row, name, "obs", name, "scene"); } }
+        }
+        void renderChecklist(JSONObject data) {
+            JSONArray items = options.optJSONArray("items"); String today = data.optString("clock", ""); int at = today.lastIndexOf(' '); if (at >= 0) today = today.substring(at + 1);
+            final String prefix = "layout-check:" + pageId + ":" + widget.optString("id") + ":" + (options.optBoolean("daily", true) ? today : "always") + ":";
+            String key = (items == null ? "[]" : items.toString()) + prefix; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            if (items == null || items.length() == 0) { content.addView(activity.text("Configure tarefas no editor", 12, 0xff91a8be, false)); return; }
+            final android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0);
+            for (int i = 0; i < items.length(); i++) { final String id = prefix + i; CheckBox check = new CheckBox(activity); check.setText(items.optString(i)); check.setTextColor(0xffedf5ff); check.setChecked(prefs.getBoolean(id, false));
+                check.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean checked) { prefs.edit().putBoolean(id, checked).commit(); } }); content.addView(check); }
+        }
+        void renderRadio(JSONObject data) {
+            JSONObject controls = data.optJSONObject("controls"); JSONArray actions = controls == null ? null : controls.optJSONArray("actions"); String key = actions == null ? "[]" : actions.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            if (actions != null) for (int i = 0; i < actions.length(); i++) { JSONObject a = actions.optJSONObject(i); if (a == null || !a.optString("kind").equals("radio")) continue; LinearLayout row = new LinearLayout(activity); content.addView(row); addCommand(row, a.optString("name", "Rádio"), "radio", a.optString("id"), "toggle"); }
+            if (content.getChildCount() == 0) content.addView(activity.text("Configure estações no PC", 12, 0xff91a8be, false));
+        }
+        void renderPageButtons() {
+            String key = pages.toString() + options.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews(); JSONArray ids = options.optJSONArray("ids");
+            for (int i = 0; i < pages.size(); i++) { final int index = i; JSONObject p = pages.get(i); boolean visible = ids == null || ids.length() == 0; if (ids != null) for (int j = 0; j < ids.length(); j++) if (p.optString("id").equals(ids.optString(j))) visible = true; if (!visible) continue;
+                Button b = activity.actionButton(p.optString("title")); content.addView(b, new LayoutParams(-1, activity.dp(44))); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(index); } }); }
         }
         void renderShortcuts(JSONObject data) {
             JSONArray all = data.optJSONArray("shortcuts"); String key = (all == null ? "[]" : all.toString()) + options.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
             JSONArray ids = options.optJSONArray("ids"); String single = options.optString("id", ""); int columns = type.equals("button") ? 1 : Math.max(1, Math.min(8, options.optInt("columns", 4))); int count = 0; LinearLayout row = null;
-            if (all != null) for (int i = 0; i < all.length(); i++) { JSONObject s = all.optJSONObject(i); if (s == null) continue; final String id = s.optString("id"); boolean allowed = ids == null || ids.length() == 0;
-                if (ids != null) for (int j = 0; j < ids.length(); j++) if (id.equals(ids.optString(j))) allowed = true;
-                if (type.equals("button")) allowed = single.length() == 0 ? count == 0 : single.equals(id); if (!allowed) continue;
+            ArrayList<JSONObject> chosen = new ArrayList<JSONObject>();
+            if (all != null) {
+                if (type.equals("button")) { JSONObject found = null; for (int i = 0; i < all.length(); i++) { JSONObject s = all.optJSONObject(i); if (s != null && single.equals(s.optString("id"))) { found = s; break; } } if (found == null && all.length() > 0) found = all.optJSONObject(0); if (found != null) chosen.add(found); }
+                else if (ids != null && ids.length() > 0) { for (int j = 0; j < ids.length(); j++) for (int i = 0; i < all.length(); i++) { JSONObject s = all.optJSONObject(i); if (s != null && ids.optString(j).equals(s.optString("id"))) { chosen.add(s); break; } } }
+                else for (int i = 0; i < all.length(); i++) { JSONObject s = all.optJSONObject(i); if (s != null) chosen.add(s); }
+            }
+            for (JSONObject s : chosen) { final String id = s.optString("id");
                 if (count % columns == 0) { row = new LinearLayout(activity); content.addView(row); }
-                Button b = activity.actionButton(s.optString("label", id)); row.addView(b, new LayoutParams(0, activity.dp(48), 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.queue(id); } }); count++; if (type.equals("button")) break;
+                Button b = activity.actionButton(s.optString("label", id)); row.addView(b, new LayoutParams(0, activity.dp(48), 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.queue(id); } }); count++;
             }
             if (count == 0) content.addView(activity.text("Nenhum atalho configurado", 12, 0xff91a8be, false));
         }

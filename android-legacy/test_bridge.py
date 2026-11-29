@@ -56,6 +56,8 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(layout["homePage"], "home")
         self.assertNotIn("secret", layout)
         self.assertNotIn("secret", layout["display"])
+        self.assertTrue(bridge.has_widget(layout, {"stat"}))
+        self.assertFalse(bridge.has_widget(layout, {"clock"}))
 
     @patch("bridge.api", return_value={"version": "8"})
     def test_note_updates_only_current_note_and_version(self, api):
