@@ -218,6 +218,14 @@ public class MainActivity extends Activity {
         start.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (timerUntil == 0 && timerSeconds > 0) timerUntil = System.currentTimeMillis() + timerSeconds * 1000L; else timerUntil = 0; } });
         Button reset = actionButton("Reiniciar 25 min"); timerButtons.addView(reset, new LinearLayout.LayoutParams(0, dp(48), 1));
         reset.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { timerUntil = 0; timerSeconds = 25 * 60; timerView.setText("25:00"); } });
+        Button custom = actionButton("Definir minutos"); timerButtons.addView(custom, new LinearLayout.LayoutParams(0, dp(48), 1));
+        custom.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            final EditText input = new EditText(MainActivity.this); input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER); input.setText("10");
+            new AlertDialog.Builder(MainActivity.this).setTitle("Temporizador: 1 a 180 minutos").setView(input).setPositiveButton("Definir", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) {
+                try { int minutes = Integer.parseInt(input.getText().toString()); if (minutes < 1 || minutes > 180) throw new NumberFormatException(); timerUntil = 0; timerSeconds = minutes * 60; timerView.setText(String.format(java.util.Locale.US, "%02d:00", minutes)); }
+                catch (NumberFormatException e) { Toast.makeText(MainActivity.this, "Escolha de 1 a 180 minutos", Toast.LENGTH_LONG).show(); }
+            } }).setNegativeButton("Cancelar", null).show();
+        } });
         final android.content.SharedPreferences widgets = getSharedPreferences("widgets", MODE_PRIVATE);
         root.addView(text("Notas", 12, 0xffe3edf7, true));
         noteView = text(widgets.getString("note", "Toque para editar"), 14, 0xffc8d9e9, false); noteView.setPadding(dp(8), dp(8), dp(8), dp(8)); root.addView(noteView);
