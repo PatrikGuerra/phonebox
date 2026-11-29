@@ -131,6 +131,10 @@ public class MainActivity extends Activity {
         try { JSONObject action = new JSONObject(); action.put("kind", "mqtt"); action.put("page", page); action.put("widget", widget); action.put("id", id); if (value != null) action.put("value", value); queue("action:" + action.toString()); }
         catch (org.json.JSONException ignored) { }
     }
+    synchronized void sendMedia(String kind, String id, String op, Long value, String track) {
+        try { JSONObject action = new JSONObject(); action.put("kind", kind); action.put("id", id); action.put("op", op); if (value != null) action.put("value", value); if (track != null) action.put("track", track); queue("action:" + action.toString()); }
+        catch (org.json.JSONException ignored) { }
+    }
     synchronized void sendTrackpad(String op, int dx, int dy, int delta) {
         try { JSONObject action = new JSONObject(); action.put("kind", "trackpad"); action.put("op", op); action.put("dx", dx); action.put("dy", dy); action.put("delta", delta);
             if (op.equals("move") && !pending.isEmpty()) { String last = pending.get(pending.size() - 1); if (last.startsWith("action:")) { JSONObject prev = new JSONObject(last.substring(7)); if (prev.optString("kind").equals("trackpad") && prev.optString("op").equals("move")) { action.put("dx", Math.max(-500, Math.min(500, prev.optInt("dx") + dx))); action.put("dy", Math.max(-500, Math.min(500, prev.optInt("dy") + dy))); pending.remove(pending.size() - 1); } } }

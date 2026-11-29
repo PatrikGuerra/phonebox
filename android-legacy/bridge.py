@@ -1,8 +1,10 @@
 """USB bridge for the Android 2.3 panel. Requires a running PhoneBox agent."""
 import getpass
+import base64
 import datetime
 import hashlib
 import hmac
+import io
 import json
 import re
 import socket
@@ -14,6 +16,10 @@ import urllib.parse
 import urllib.request
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from original_panel import OriginalPanel
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
 
 PORT = 18765
 AGENT = "http://127.0.0.1:8765"
@@ -155,7 +161,7 @@ class PanelData:
         return self.values[key]
 
 
-def execute(command, shortcuts, controls, processes, obs=None, layout=None, online=True):
+def execute(command, shortcuts, controls, processes, obs=None, layout=None, online=True, media=None):
     """Only forward actions for controls present in the latest agent snapshot."""
     if not command:
         return None
@@ -183,6 +189,19 @@ def execute(command, shortcuts, controls, processes, obs=None, layout=None, onli
         path = "/api/widget/" + urllib.parse.quote(page_id, safe="") + "/" + urllib.parse.quote(ident, safe="") + "/note?" + urllib.parse.urlencode({"text": text, "version": version})
     elif kind == "media" and op in {"prev", "next", "playpause"}:
         path = "/api/media/" + op
+    elif kind == "media" and op == "seek":
+        value = action.get("value"); track = action.get("track")
+        if not isinstance(media, dict) or not media.get("canSeek") or track != media_identity(media) or type(value) is not int or not 0 <= value <= media.get("durMs", 0): raise ValueError("Faixa mudou ou busca indisponível")
+        path = "/api/media/seek?" + urllib.parse.urlencode({"ms": value})
+    elif kind == "deck-media" and op in {"seek", "prev", "next", "playpause"}:
+        player = next((p for p in controls.get("media", []) if p.get("id") == ident), None)
+        if not player: raise ValueError("Player indisponível")
+        query = {"id": ident, "op": op}
+        if op == "seek":
+            value = action.get("value")
+            if not player.get("canSeek") or action.get("track") != deck_media_identity(player) or type(value) is not int or not 0 <= value <= player.get("duration", 0): raise ValueError("Faixa mudou ou busca indisponível")
+            query["value"] = value
+        path = "/api/controls/command/media?" + urllib.parse.urlencode(query)
     elif kind == "obs" and op in {"record", "stream", "pause", "mic"}:
         path = ("/api/obs/" if op == "mic" else "/api/controls/obs/") + op
     elif kind == "obs" and op == "scene" and ident in (obs or {}).get("scenes", []):
@@ -332,10 +351,44 @@ class Environment:
             self.loading.discard(key)
 
 
+def media_identity(media):
+    return json.dumps([media.get("app", ""), media.get("title", ""), media.get("durMs", 0)], ensure_ascii=False, separators=(",", ":"))
+
+
+def deck_media_identity(media):
+    return json.dumps([media.get("id", ""), media.get("title", ""), media.get("duration", 0)], ensure_ascii=False, separators=(",", ":"))
+
+
+class Artwork:
+    def __init__(self):
+        self.key, self.value, self.loading, self.retry_at = None, None, False, 0
+
+    def update(self, media):
+        key = (media_identity(media), media.get("artId")) if isinstance(media, dict) and media.get("artId") else None
+        if key != self.key: self.key, self.value, self.retry_at = key, None, 0
+        if key and not self.value and not self.loading and Image is not None and time.monotonic() >= self.retry_at:
+            self.loading = True; threading.Thread(target=self._fetch, args=(key,), daemon=True).start()
+        return self.value if key == self.key else None
+
+    def _fetch(self, key):
+        try:
+            with urllib.request.urlopen(AGENT + "/api/art", timeout=4) as response: raw = response.read(4 * 1024 * 1024 + 1)
+            if len(raw) > 4 * 1024 * 1024: raise ValueError("Capa grande")
+            with Image.open(io.BytesIO(raw)) as image:
+                if image.width * image.height > 16000000: raise ValueError("Dimensões de capa excessivas")
+                image.thumbnail((160, 160)); image = image.convert("RGB"); out = io.BytesIO(); image.save(out, format="JPEG", quality=60)
+            value = base64.b64encode(out.getvalue()).decode("ascii") if out.tell() <= 24576 else None
+            if self.key == key: self.value = value
+        except (OSError, ValueError, Image.DecompressionBombError):
+            if self.key == key: self.value, self.retry_at = "", time.monotonic() + 30
+        finally:
+            self.loading = False
+
+
 class SnapshotCollector:
     """Collect visible-page data independently of the USB input loop."""
     def __init__(self):
-        self.weather, self.panel_data, self.environment = Weather(), PanelData(), Environment()
+        self.weather, self.panel_data, self.environment, self.artwork = Weather(), PanelData(), Environment(), Artwork()
         self.lock, self.wake = threading.Lock(), threading.Event()
         self.page = None
         self.stacks = {}
@@ -402,14 +455,14 @@ class SnapshotCollector:
                         pushed[key] = item
         shortcuts = [{"id": s["id"], "label": s["label"]} for s in config.get("shortcuts", [])]
         controls = {}
-        if wants({"volume", "audio-mixer", "app-volume", "device-volume", "microphone", "audio-inputs", "audio-outputs", "panic-mute", "mics-camera-off", "brightness", "power-plans"} | DECK_WIDGETS):
+        if wants({"volume", "audio-mixer", "app-volume", "device-volume", "microphone", "audio-inputs", "audio-outputs", "panic-mute", "mics-camera-off", "brightness", "power-plans", "media-remote", "media-seek"} | DECK_WIDGETS):
             raw = optional("/api/controls/state", {}); audio = raw.get("audio") or {}
             controls = {"audio": {"devices": [{k: item.get(k) for k in ("id", "name", "direction", "volume", "muted", "canControl")} for item in audio.get("devices", [])[:20]],
                                   "sessions": [{k: item.get(k) for k in ("id", "name", "volume", "muted")} for item in audio.get("sessions", [])[:20]]},
                         "actions": [{k: item.get(k) for k in ("id", "name", "kind", "state", "available")} for item in raw.get("actions", [])[:100]],
                         "shortcuts": [{k: item.get(k) for k in ("id", "name", "kind", "state", "available")} for item in raw.get("shortcuts", [])[:100]],
                         "profiles": [{k: item.get(k) for k in ("id", "name", "kind", "state", "available")} for item in raw.get("profiles", [])[:40]],
-                        "micsToUnmute": raw.get("micsToUnmute", 0),
+                        "micsToUnmute": raw.get("micsToUnmute", 0), "media": [{k: item.get(k) for k in ("id", "name", "title", "playing", "position", "duration", "canSeek")} for item in raw.get("media", [])[:20]],
                         "monitors": [{k: item.get(k) for k in ("id", "name", "brightness")} for item in raw.get("monitors", [])[:20]],
                         "powerPlans": [{k: item.get(k) for k in ("id", "name", "state", "available")} for item in raw.get("powerPlans", [])[:20]]}
         processes = optional("/api/procs?top=10", {}).get("groups", []) if wants({"processes", "topprocs"}) else []
@@ -434,10 +487,12 @@ class SnapshotCollector:
             work = {"sessions": [{k: s.get(k) for k in ("id", "tool", "name", "project", "status", "model")} for s in (raw.get("sessions") or [])[:20]],
                     "github": {"notifications": github.get("notifications"), "reviews": len(github.get("reviewRequests") or []), "pullRequests": len(github.get("myPrs") or []), "error": github.get("error")}}
         if wants({"clock", "weather", "forecast"}): self.weather.update(config)
+        media = optional("/api/media", {}).get("media") if wants({"media"}) else state.get("media")
+        art = self.artwork.update(media) if wants({"media"}) else None
         batteries = self.panel_data.get("batteries", "/api/batteries", 20).get("devices", [])[:40] if wants({"batteries"}) else []
         sun = self.environment.update(config, "sun") if wants({"sun"}) else None
         air = self.environment.update(config, "air") if wants({"air"}) else None
-        payload = {"pc": state.get("pc"), "ping": state.get("ping"), "media": state.get("media"), "shortcuts": shortcuts,
+        payload = {"pc": state.get("pc"), "ping": state.get("ping"), "media": media, "mediaArt": art, "shortcuts": shortcuts,
                    "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": self.weather.value,
                    "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:], "batteries": batteries, "sun": sun, "air": air,
                    "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,
@@ -445,7 +500,7 @@ class SnapshotCollector:
                    "epochMs": int(time.time() * 1000), "utcOffsetMs": int(datetime.datetime.now().astimezone().utcoffset().total_seconds() * 1000),
                    "timezoneOffsets": timezone_offsets(active, page, datetime.datetime.now(datetime.timezone.utc)),
                    "agentOffline": False, "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")}
-        return {"payload": payload, "shortcuts": shortcuts, "controls": controls, "processes": processes, "obs": obs, "layout": active}
+        return {"payload": payload, "shortcuts": shortcuts, "controls": controls, "processes": processes, "obs": obs, "layout": active, "media": media}
 
     def _run(self):
         while not self.stopped:
@@ -596,7 +651,7 @@ def main():
                             if not viewing_original: raise ValueError("Painel original não está aberto")
                             original.input(action)
                         else:
-                            execute(command, shortcuts, controls, processes, obs, layout, online=not snapshot.get("agentOffline"))
+                            execute(command, shortcuts, controls, processes, obs, layout, online=not snapshot.get("agentOffline"), media=collected.get("media"))
                             result = None if isinstance(action, dict) and action.get("kind") == "trackpad" else "Comando enviado"
                     except (OSError, ValueError, KeyError, TypeError) as exc:
                         result = "Falha: " + str(exc)

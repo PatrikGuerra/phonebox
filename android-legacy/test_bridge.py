@@ -9,6 +9,39 @@ import bridge
 
 
 class BridgeTest(unittest.TestCase):
+    def test_media_seek_rejects_stale_track_and_invalid_position(self):
+        media = {"app":"player", "title":"Faixa", "durMs":120000, "canSeek":True}
+        track = bridge.media_identity(media)
+        def command(value, identity): return 'action:' + json.dumps({"kind":"media", "op":"seek", "value":value, "track":identity}, ensure_ascii=False)
+        with patch("bridge.api", return_value={"ok":True}) as api:
+            bridge.execute(command(30000, track), [], {}, [], media=media)
+            api.assert_called_once_with("/api/media/seek?ms=30000", post=True)
+            with self.assertRaises(ValueError): bridge.execute(command(30000, 'old'), [], {}, [], media=media)
+            with self.assertRaises(ValueError): bridge.execute(command(120001, track), [], {}, [], media=media)
+            with self.assertRaises(ValueError): bridge.execute(command(10, track), [], {}, [], media=dict(media, canSeek=False))
+
+    def test_deck_media_seek_requires_matching_player_and_track(self):
+        player = {"id":"p", "title":"song", "duration":10000, "canSeek":True}; controls = {"media":[player]}
+        cmd = 'action:' + json.dumps({"kind":"deck-media", "id":"p", "op":"seek", "value":5000, "track":bridge.deck_media_identity(player)})
+        with patch("bridge.api", return_value={"ok":True}) as api:
+            bridge.execute(cmd, [], controls, [])
+            self.assertIn("/api/controls/command/media?id=p&op=seek&value=5000", api.call_args.args[0])
+            controls["media"] = [dict(player, title="other")]
+            with self.assertRaises(ValueError): bridge.execute(cmd, [], controls, [])
+
+    @unittest.skipIf(bridge.Image is None, "Pillow unavailable")
+    def test_artwork_is_bounded_and_stale_fetch_is_ignored(self):
+        img = bridge.Image.new("RGB", (500, 400), "red"); encoded = io.BytesIO(); img.save(encoded, format="PNG")
+        art = bridge.Artwork(); key = ('track', 1); art.key = key
+        with patch("bridge.urllib.request.urlopen", return_value=io.BytesIO(encoded.getvalue())):
+            art._fetch(key)
+        raw = bridge.base64.b64decode(art.value)
+        self.assertLessEqual(len(raw), 24576)
+        with bridge.Image.open(io.BytesIO(raw)) as resized: self.assertLessEqual(max(resized.size), 160)
+        art.key = ('new', 2); old_value = art.value
+        with patch("bridge.urllib.request.urlopen", return_value=io.BytesIO(encoded.getvalue())): art._fetch(key)
+        self.assertEqual(art.value, old_value)
+
     def test_environment_respects_location_and_loads_solar_and_air_data(self):
         env = bridge.Environment(); key = ("sun", -23.5, -46.6, "São Paulo")
         solar = {"daily":{"sunrise":["2026-01-01T05:30"], "sunset":["2026-01-01T19:00"], "daylight_duration":[48600], "uv_index_max":[8]}}
