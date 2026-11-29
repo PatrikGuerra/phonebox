@@ -173,6 +173,29 @@ final class LayoutPanel extends LinearLayout {
         return value == JSONObject.NULL ? null : value;
     }
 
+    private String compatibility(String type, JSONObject options) {
+        String allowed;
+        if (type.equals("clock")) allowed = ",weather,";
+        else if (type.equals("stat") || type.equals("gauge")) allowed = ",metric,";
+        else if (type.equals("chart")) allowed = ",metrics,";
+        else if (type.equals("shortcuts")) allowed = ",ids,columns,";
+        else if (type.equals("button")) allowed = ",id,";
+        else if (type.equals("note") || type.equals("label")) allowed = ",text,";
+        else if (type.equals("processes")) allowed = ",allowKill,";
+        else if (type.equals("checklist")) allowed = ",items,daily,title,";
+        else if (type.equals("pomodoro")) allowed = ",focus,";
+        else if (type.equals("radio") || type.equals("pagebuttons")) allowed = ",title,";
+        else if (type.equals("obs") || type.equals("obs-recording") || type.equals("obs-scenes")) allowed = ",control,title,";
+        else if (type.equals("audio-mixer") || type.equals("app-volume")) allowed = ",title,application,";
+        else if (type.equals("device-volume") || type.equals("microphone")) allowed = ",title,device,";
+        else if (type.equals("media") || type.equals("media-remote") || type.equals("meters") || type.equals("gpu") || type.equals("weather") || type.equals("forecast") || type.equals("calendar") || type.equals("agenda") || type.equals("nextup") || type.equals("topprocs") || type.equals("quotas") || type.equals("codexbar") || type.equals("quotaring") || type.equals("sessions") || type.equals("github") || type.equals("timer") || type.equals("volume") || type.equals("audio-inputs") || type.equals("audio-outputs")) allowed = ",";
+        else return "";
+        StringBuilder unsupported = new StringBuilder(); java.util.Iterator<String> keys = options.keys();
+        while (keys.hasNext()) { String key = keys.next(); if (!options.isNull(key) && !allowed.contains("," + key + ",")) { if (unsupported.length() > 0) unsupported.append(", "); unsupported.append(key); } }
+        if (unsupported.length() == 0) return "";
+        return "Opções ainda não adaptadas neste widget: " + unsupported.toString();
+    }
+
     private final class HistoryChart extends View {
         private final JSONArray metrics; private final Paint paint = new Paint(1);
         HistoryChart(JSONArray m) { super(activity); metrics = m; }
@@ -208,7 +231,9 @@ final class LayoutPanel extends LinearLayout {
             if (style.equals("seamless")) fill = android.graphics.Color.TRANSPARENT;
             android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable(); surface.setColor(fill); surface.setCornerRadius(activity.dp(radius)); if (border) surface.setStroke(activity.dp(1), 0xff2a4159);
             box = new LinearLayout(activity); box.setOrientation(VERTICAL); box.setPadding(activity.dp(padding), activity.dp(padding), activity.dp(padding), activity.dp(padding)); activity.background(box, surface);
-            caption = activity.text(options.optString("title", "").length() > 0 ? options.optString("title") : label(type), 11, accent, true); box.addView(caption);
+            final String warning = compatibility(type, options);
+            caption = activity.text((options.optString("title", "").length() > 0 ? options.optString("title") : label(type)) + (warning.length() > 0 ? "  ⚠" : ""), 11, accent, true); box.addView(caption);
+            if (warning.length() > 0) { caption.setContentDescription(warning); caption.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Compatibilidade").setMessage(warning).setPositiveButton("OK", null).show(); } }); }
             ScrollView scroller = new ScrollView(activity); scroller.setFillViewport(true); box.addView(scroller, new LayoutParams(-1, 0, 1));
             content = new LinearLayout(activity); content.setOrientation(VERTICAL); scroller.addView(content);
             body = activity.text("Aguardando dados...", 15, 0xffedf5ff, false); content.addView(body);
