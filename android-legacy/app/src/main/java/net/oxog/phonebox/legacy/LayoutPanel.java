@@ -183,6 +183,8 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("note") || type.equals("label")) allowed = ",text,";
         else if (type.equals("processes")) allowed = ",allowKill,";
         else if (type.equals("checklist")) allowed = ",items,daily,title,";
+        else if (type.equals("counter")) allowed = ",label,step,daily,";
+        else if (type.equals("stopwatch")) allowed = ",";
         else if (type.equals("pomodoro")) allowed = ",focus,";
         else if (type.equals("radio") || type.equals("pagebuttons")) allowed = ",title,";
         else if (type.equals("obs") || type.equals("obs-recording") || type.equals("obs-scenes")) allowed = ",control,title,";
@@ -192,6 +194,7 @@ final class LayoutPanel extends LinearLayout {
         else return "";
         StringBuilder unsupported = new StringBuilder(); java.util.Iterator<String> keys = options.keys();
         while (keys.hasNext()) { String key = keys.next(); if (!options.isNull(key) && !allowed.contains("," + key + ",")) { if (unsupported.length() > 0) unsupported.append(", "); unsupported.append(key); } }
+        if (type.equals("stopwatch")) { if (unsupported.length() > 0) unsupported.append(", "); unsupported.append("marcação de voltas"); }
         if (unsupported.length() == 0) return "";
         return "Opções ainda não adaptadas neste widget: " + unsupported.toString();
     }
@@ -219,6 +222,7 @@ final class LayoutPanel extends LinearLayout {
         HistoryChart chart;
         long timerUntil;
         int timerSeconds;
+        long stopwatchStart, stopwatchElapsed;
         boolean adjusting;
         Card(JSONObject w) {
             widget = w; type = w.optString("type"); pageId = selectedId; JSONObject o = w.optJSONObject("options"); options = o == null ? new JSONObject() : o;
@@ -232,7 +236,8 @@ final class LayoutPanel extends LinearLayout {
             android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable(); surface.setColor(fill); surface.setCornerRadius(activity.dp(radius)); if (border) surface.setStroke(activity.dp(1), 0xff2a4159);
             box = new LinearLayout(activity); box.setOrientation(VERTICAL); box.setPadding(activity.dp(padding), activity.dp(padding), activity.dp(padding), activity.dp(padding)); activity.background(box, surface);
             final String warning = compatibility(type, options);
-            caption = activity.text((options.optString("title", "").length() > 0 ? options.optString("title") : label(type)) + (warning.length() > 0 ? "  ⚠" : ""), 11, accent, true); box.addView(caption);
+            String captionText = options.optString("title", ""); if (captionText.length() == 0) captionText = options.optString("label", ""); if (captionText.length() == 0) captionText = label(type);
+            caption = activity.text(captionText + (warning.length() > 0 ? "  ⚠" : ""), 11, accent, true); box.addView(caption);
             if (warning.length() > 0) { caption.setContentDescription(warning); caption.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Compatibilidade").setMessage(warning).setPositiveButton("OK", null).show(); } }); }
             ScrollView scroller = new ScrollView(activity); scroller.setFillViewport(true); box.addView(scroller, new LayoutParams(-1, 0, 1));
             content = new LinearLayout(activity); content.setOrientation(VERTICAL); scroller.addView(content);
@@ -252,10 +257,25 @@ final class LayoutPanel extends LinearLayout {
                 reset.setOnClickListener(new OnClickListener() { public void onClick(View v) { timerUntil = 0; timerSeconds = Math.max(1, Math.min(180, options.optInt("focus", type.equals("pomodoro") ? 25 : 5))) * 60; saveTimer(); tick(); } });
                 tick();
             }
+            if (type.equals("stopwatch")) {
+                android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0);
+                stopwatchStart = prefs.getLong(timerKey() + ":start", 0); stopwatchElapsed = prefs.getLong(timerKey() + ":elapsed", 0);
+                if (stopwatchStart > android.os.SystemClock.elapsedRealtime()) stopwatchStart = 0;
+                LinearLayout row = new LinearLayout(activity); content.addView(row);
+                Button start = activity.actionButton("Iniciar / pausar"); row.addView(start, new LayoutParams(0, activity.dp(44), 1));
+                start.setOnClickListener(new OnClickListener() { public void onClick(View v) { if (stopwatchStart == 0) stopwatchStart = android.os.SystemClock.elapsedRealtime(); else { stopwatchElapsed += android.os.SystemClock.elapsedRealtime() - stopwatchStart; stopwatchStart = 0; } saveStopwatch(); tick(); } });
+                Button reset = activity.actionButton("Zerar"); row.addView(reset, new LayoutParams(0, activity.dp(44), 1));
+                reset.setOnClickListener(new OnClickListener() { public void onClick(View v) { stopwatchStart = 0; stopwatchElapsed = 0; saveStopwatch(); tick(); } }); tick();
+            }
         }
         String timerKey() { return "layout-timer:" + pageId + ":" + widget.optString("id"); }
         void saveTimer() { activity.getSharedPreferences("widgets", 0).edit().putLong(timerKey() + ":end", timerUntil).putInt(timerKey() + ":left", timerSeconds).commit(); }
+        void saveStopwatch() { activity.getSharedPreferences("widgets", 0).edit().putLong(timerKey() + ":start", stopwatchStart).putLong(timerKey() + ":elapsed", stopwatchElapsed).commit(); }
         void tick() {
+            if (type.equals("stopwatch")) {
+                long seconds = (stopwatchElapsed + (stopwatchStart == 0 ? 0 : android.os.SystemClock.elapsedRealtime() - stopwatchStart)) / 1000;
+                body.setText(String.format(java.util.Locale.US, "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)); return;
+            }
             if (!type.equals("timer") && !type.equals("pomodoro")) return;
             if (timerUntil > 0) { timerSeconds = (int)Math.max(0, (timerUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000); if (timerSeconds == 0) { timerUntil = 0; saveTimer(); Toast.makeText(activity, "Temporizador concluído", Toast.LENGTH_LONG).show(); } }
             body.setText(String.format(java.util.Locale.US, "%02d:%02d", timerSeconds / 60, timerSeconds % 60));
@@ -281,7 +301,8 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("processes") || type.equals("topprocs")) { renderProcesses(data); return; }
             else if (type.equals("label")) value = options.optString("text", "");
             else if (type.equals("note")) { value = options.optString("text", "Toque para editar"); box.setOnClickListener(new OnClickListener() { public void onClick(View v) { editNote(); } }); }
-            else if (type.equals("timer") || type.equals("pomodoro")) { tick(); return; }
+            else if (type.equals("timer") || type.equals("pomodoro") || type.equals("stopwatch")) { tick(); return; }
+            else if (type.equals("counter")) { renderCounter(data); return; }
             else if (type.equals("checklist")) { renderChecklist(data); return; }
             else if (type.equals("radio")) { renderRadio(data); return; }
             else if (type.equals("volume") || type.equals("audio-mixer") || type.equals("app-volume") || type.equals("device-volume") || type.equals("microphone") || type.equals("audio-inputs") || type.equals("audio-outputs")) { renderAudio(data); return; }
@@ -294,6 +315,16 @@ final class LayoutPanel extends LinearLayout {
             if ((type.equals("media") || type.equals("media-remote")) && content.getChildCount() == 1) {
                 LinearLayout row = new LinearLayout(activity); content.addView(row); addCommand(row, "‹", "media", "", "prev"); addCommand(row, "▶ / ❚❚", "media", "", "playpause"); addCommand(row, "›", "media", "", "next");
             }
+        }
+        void renderCounter(JSONObject data) {
+            String clock = data.optString("clock", ""); int at = clock.lastIndexOf(' '); String today = at >= 0 ? clock.substring(at + 1) : "";
+            final String key = "layout-counter:" + pageId + ":" + widget.optString("id") + ":" + (options.optBoolean("daily", true) ? today : "always");
+            if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            final android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0);
+            final TextView number = activity.text(String.valueOf(prefs.getInt(key, 0)), 24, 0xffedf5ff, true); content.addView(number);
+            LinearLayout row = new LinearLayout(activity); content.addView(row); final int step = options.optInt("step", 1) == 0 ? 1 : options.optInt("step", 1);
+            for (int i = 0; i < 3; i++) { final int direction = i == 0 ? -1 : i == 1 ? 1 : 0; Button b = activity.actionButton(i == 0 ? "−" : i == 1 ? "+" : "Zerar"); row.addView(b, new LayoutParams(0, activity.dp(44), 1));
+                b.setOnClickListener(new OnClickListener() { public void onClick(View v) { int value = direction == 0 ? 0 : prefs.getInt(key, 0) + direction * step; prefs.edit().putInt(key, value).commit(); number.setText(String.valueOf(value)); } }); }
         }
         void renderProcesses(JSONObject data) {
             JSONArray processes = data.optJSONArray("processes"); String key = processes == null ? "[]" : processes.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
