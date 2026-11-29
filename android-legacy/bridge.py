@@ -34,6 +34,12 @@ def api(path, post=False):
         return json.loads(body) if body else None
 
 
+def trackpad_api(body):
+    request = urllib.request.Request(AGENT + "/api/trackpad", data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=4) as response:
+        response.read()
+
+
 def optional(path, fallback):
     try:
         return api(path)
@@ -196,6 +202,13 @@ def execute(command, shortcuts, controls, processes, obs=None, layout=None, onli
             if not isinstance(value, (int, float)) or isinstance(value, bool) or not -1000000000 <= value <= 1000000000: raise ValueError("Valor MQTT inválido")
             query["value"] = str(value)
         path = "/api/mqtt/action/" + urllib.parse.quote(ident, safe="") + "?" + urllib.parse.urlencode(query)
+    elif kind == "trackpad" and op in {"move", "click", "rightclick", "scroll"}:
+        if not layout or not any((w.get("options") or {}).get("control") is True for w in visible_widgets(layout, None, "trackpad")):
+            raise ValueError("Trackpad indisponível")
+        values = {k: action.get(k, 0) for k in ("dx", "dy", "delta")}
+        if any(type(v) not in (int, float) or not -500 <= v <= 500 for v in values.values()): raise ValueError("Movimento inválido")
+        trackpad_api(dict(values, type=op))
+        return None
     if path is None:
         raise ValueError("Comando não permitido")
     result = api(path, post=True)
@@ -490,7 +503,7 @@ def main():
                             original.input(action)
                         else:
                             execute(command, shortcuts, controls, processes, obs, layout, online=not snapshot.get("agentOffline"))
-                            result = "Comando enviado"
+                            result = None if isinstance(action, dict) and action.get("kind") == "trackpad" else "Comando enviado"
                     except (OSError, ValueError, KeyError, TypeError) as exc:
                         result = "Falha: " + str(exc)
             except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
@@ -500,7 +513,8 @@ def main():
                 # ADB can discard the forwarding rule after a USB disconnect.
                 subprocess.run(["adb", "forward", "tcp:%d" % PORT, "tcp:%d" % PORT],
                                check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            time.sleep(.25 if viewing_original or protocol == 2 else 2)
+            trackpad_page = not viewing_original and protocol == 2 and has_widget(layout, {"trackpad"}, collector.page)
+            time.sleep(.05 if trackpad_page else .25 if viewing_original or protocol == 2 else 2)
     finally:
         collector.stop()
         session.close()

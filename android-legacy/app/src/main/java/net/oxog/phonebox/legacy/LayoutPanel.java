@@ -190,6 +190,7 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("power-plans") || type.equals("system-keys")) allowed = ",title,";
         else if (type.equals("ha")) allowed = ",title,items,entities,control,";
         else if (type.equals("mqtt")) allowed = ",title,keys,actions,control,";
+        else if (type.equals("trackpad")) allowed = ",title,control,sensitivity,naturalScroll,scrollSpeed,";
         else if (type.equals("processes")) allowed = ",allowKill,";
         else if (type.equals("checklist")) allowed = ",items,daily,title,";
         else if (type.equals("counter")) allowed = ",label,step,daily,";
@@ -204,7 +205,8 @@ final class LayoutPanel extends LinearLayout {
         StringBuilder unsupported = new StringBuilder(); java.util.Iterator<String> keys = options.keys();
         while (keys.hasNext()) { String key = keys.next(); if (!options.isNull(key) && !allowed.contains("," + key + ",")) { if (unsupported.length() > 0) unsupported.append(", "); unsupported.append(key); } }
         String limitation = "";
-        if (type.equals("mqtt")) limitation = "controles deslizantes usam entrada numérica";
+        if (type.equals("trackpad")) limitation = "arrastar arquivos, gestos avançados e rolagem inercial";
+        else if (type.equals("mqtt")) limitation = "controles deslizantes usam entrada numérica";
         else if (type.equals("ha")) limitation = "ícones e algumas opções visuais";
         else if (type.equals("push")) limitation = "estilos gráficos e valores grandes";
         else if (type.equals("inbox")) limitation = "histórico limitado à sessão da ponte e sem botão limpar";
@@ -271,6 +273,14 @@ final class LayoutPanel extends LinearLayout {
             float scale = scaleValue instanceof Number ? Math.max(50, Math.min(200, ((Number)scaleValue).intValue())) / 100f : 1f; caption.setTextSize(11 * scale); body.setTextSize(15 * scale);
             if (fontValue instanceof String) { String font = (String)fontValue; android.graphics.Typeface face = font.equals("mono") ? android.graphics.Typeface.MONOSPACE : font.equals("serif") ? android.graphics.Typeface.SERIF : font.equals("condensed") ? android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL) : android.graphics.Typeface.SANS_SERIF; body.setTypeface(face); caption.setTypeface(face, android.graphics.Typeface.BOLD); }
             if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); if (metrics == null || metrics.length() == 0) { metrics = new JSONArray(); metrics.put("cpu"); } chart = new HistoryChart(metrics); content.addView(chart, new LayoutParams(-1, activity.dp(60))); }
+            if (type.equals("trackpad")) { body.setText(options.optBoolean("control") ? "Arraste para mover\nToque para clicar\nDois dedos: rolar ou clique direito" : "Ative o controle no PC"); body.setGravity(Gravity.CENTER); body.setMinHeight(activity.dp(100)); if (options.optBoolean("control")) body.setOnTouchListener(new View.OnTouchListener() {
+                float x, y; boolean moved, two;
+                public boolean onTouch(View v, android.view.MotionEvent e) { int a = e.getAction() & android.view.MotionEvent.ACTION_MASK;
+                    if (a == android.view.MotionEvent.ACTION_DOWN) { x = e.getX(); y = e.getY(); moved = false; two = false; v.getParent().requestDisallowInterceptTouchEvent(true); return true; }
+                    if (a == android.view.MotionEvent.ACTION_POINTER_DOWN) { two = true; x = e.getX(); y = e.getY(); return true; }
+                    if (a == android.view.MotionEvent.ACTION_MOVE) { float nx = e.getX(), ny = e.getY(), dx = nx - x, dy = ny - y; x = nx; y = ny; if (Math.abs(dx) + Math.abs(dy) > 1) { moved = true; if (two) { double speed = Math.max(.2, Math.min(5, options.optDouble("scrollSpeed", 1))); int d = (int)(dy * speed * (options.optBoolean("naturalScroll") ? 1 : -1)); if (d != 0) activity.sendTrackpad("scroll", 0, 0, Math.max(-500, Math.min(500, d))); } else { double speed = Math.max(.2, Math.min(5, options.optDouble("sensitivity", 1))) * 2; activity.sendTrackpad("move", Math.max(-500, Math.min(500, (int)(dx * speed))), Math.max(-500, Math.min(500, (int)(dy * speed))), 0); } } return true; }
+                    if (a == android.view.MotionEvent.ACTION_UP) { if (!moved) activity.sendTrackpad(two ? "rightclick" : "click", 0, 0, 0); v.getParent().requestDisallowInterceptTouchEvent(false); return true; } return true;
+                } }); }
             if (type.equals("timer") || type.equals("pomodoro")) {
                 int initial = Math.max(1, Math.min(180, options.optInt("focus", type.equals("pomodoro") ? 25 : 5))) * 60;
                 android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); String key = timerKey();
@@ -346,6 +356,7 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("brightness") || type.equals("power-plans") || type.equals("system-keys")) { renderSystem(data); return; }
             else if (type.equals("ha")) { renderHa(data); return; }
             else if (type.equals("mqtt")) { renderMqtt(data); return; }
+            else if (type.equals("trackpad")) return;
             else if (type.equals("timer") || type.equals("pomodoro") || type.equals("stopwatch")) { tick(); return; }
             else if (type.equals("counter")) { renderCounter(data); return; }
             else if (type.equals("checklist")) { renderChecklist(data); return; }

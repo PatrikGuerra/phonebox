@@ -7,6 +7,15 @@ import bridge
 
 
 class BridgeTest(unittest.TestCase):
+    def test_trackpad_requires_opt_in_and_limits_movement(self):
+        layout = {"pages":[{"id":"home", "widgets":[{"type":"trackpad", "options":{"control":True}}]}]}
+        with patch("bridge.trackpad_api") as send:
+            bridge.execute('action:{"kind":"trackpad","op":"move","dx":10,"dy":-4}', [], {}, [], layout=layout)
+            send.assert_called_once_with({"type":"move", "dx":10, "dy":-4, "delta":0})
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"trackpad","op":"move","dx":501}', [], {}, [], layout=layout)
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"trackpad","op":"mousedown"}', [], {}, [], layout=layout)
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"trackpad","op":"click"}', [], {}, [], layout={"pages":[]})
+
     def test_mqtt_and_ha_actions_respect_widget_permissions(self):
         layout = {"pages":[{"id":"home", "widgets":[
             {"id":"m", "type":"mqtt", "options":{"control":True, "actions":"lamp"}},
