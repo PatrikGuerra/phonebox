@@ -95,6 +95,17 @@ class BridgeTest(unittest.TestCase):
             self.assertIn("/api/calendar", calls)
             self.assertNotIn("/api/controls/state", calls)
 
+    def test_collector_fetches_actions_for_deck_widgets(self):
+        config = {"pages":[{"id":"deck", "widgets":[{"type":"app-dock"}]}], "shortcuts":[]}
+        def fake(path, post=False):
+            if path == "/api/state": return {"pc":{}}
+            if path == "/api/config": return {"config":config, "version":"1"}
+            if path == "/api/controls/state": return {"audio":{}, "actions":[{"id":"a", "kind":"app", "name":"Editor", "available":True}]}
+            return {}
+        with patch("bridge.api", side_effect=fake):
+            snapshot = bridge.SnapshotCollector().collect("deck")
+        self.assertEqual(snapshot["controls"]["actions"][0]["id"], "a")
+
     def test_authentication_binds_role_nonce_and_message(self):
         key = bytes(range(16))
         signed = bridge.signature(key, "host", "abc", "payload")

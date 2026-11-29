@@ -195,7 +195,16 @@ final class LayoutPanel extends LinearLayout {
         else return "";
         StringBuilder unsupported = new StringBuilder(); java.util.Iterator<String> keys = options.keys();
         while (keys.hasNext()) { String key = keys.next(); if (!options.isNull(key) && !allowed.contains("," + key + ",")) { if (unsupported.length() > 0) unsupported.append(", "); unsupported.append(key); } }
-        if (type.equals("stopwatch")) { if (unsupported.length() > 0) unsupported.append(", "); unsupported.append("marcação de voltas"); }
+        String limitation = "";
+        if (type.equals("stopwatch")) limitation = "marcação de voltas";
+        else if (type.equals("gauge")) limitation = "medidor gráfico";
+        else if (type.equals("forecast")) limitation = "previsão horária e diária";
+        else if (type.equals("media") || type.equals("media-remote")) limitation = "capa e barra de progresso";
+        else if (type.equals("calendar") || type.equals("agenda")) limitation = "mais de três eventos";
+        else if (type.equals("processes") || type.equals("topprocs")) limitation = "mais de dez processos";
+        else if (type.equals("shortcuts") || type.equals("button")) limitation = "pressão longa e estados";
+        else if (type.equals("timer") || type.equals("pomodoro")) limitation = "alarme em outras páginas";
+        if (limitation.length() > 0) { if (unsupported.length() > 0) unsupported.append(", "); unsupported.append(limitation); }
         if (unsupported.length() == 0) return "";
         return "Opções ainda não adaptadas neste widget: " + unsupported.toString();
     }
