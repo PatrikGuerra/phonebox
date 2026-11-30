@@ -1,12 +1,190 @@
 # Plano de migração dos widgets para o Android 2.3
 
-Este plano lista os widgets do app original (`android/app/src/main/assets/www/widgets/*.js`) e diz como cada um vai chegar ao cliente nativo do Android 2.3 (`android-legacy`). Ele mostra o estado de 30/11/2026, branch `legacy-android-2-3`, commit `dca4dbb`.
+Este documento é um roteiro de trabalho completo. Ele foi escrito para que outra pessoa ou outra IA, sem contexto anterior, consiga continuar a migração dos widgets do PhoneBox para o tablet Android 2.3 sozinha.
 
-O cliente nativo desenha cada widget em Java, sem WebView e sem streaming. A ponte (`android-legacy/bridge.py`) busca os dados no agente do PC ou na internet e manda só o necessário pelo USB. A referência visual é sempre o live preview do editor (`http://127.0.0.1:8765`, modo **Both** para editar e ver juntos) e o CSS original (`style.css`).
+Estado de referência: 30/11/2026, branch `legacy-android-2-3` do fork `PatrikGuerra/phonebox`. Todos os commits citados estão nessa branch.
 
-## Estado atual
+## 1. O que é o projeto
 
-O original tem 81 widgets. No tablet eles estão em três grupos.
+O PhoneBox (`ersinkoc/phonebox`, fork em `PatrikGuerra/phonebox`) transforma um celular ou tablet em um painel do PC: relógio, mídia, métricas, atalhos e dezenas de widgets. O app original roda em um WebView moderno e exige Android 7 ou superior.
+
+Este fork adiciona o cliente `android-legacy`, que roda no Android 2.3 (API 10). Ele não usa WebView para o painel. Cada widget é desenhado em Java no próprio tablet. O PC só manda a configuração e os dados, nunca imagens da tela.
+
+```
+Editor (http://127.0.0.1:8765)  ->  agente Windows (PhoneBoxAgent.exe)  ->  bridge.py (PC)  ->  USB/adb  ->  app Java no tablet
+```
+
+| Parte | Onde | Papel |
+|---|---|---|
+| Editor e agente | `agent/PhoneBox.Agent/` (C#, `settings.html` embutido) | guarda páginas e widgets, expõe `/api/*` |
+| App original | `android/app/src/main/assets/www/` | referência de visual e comportamento |
+| Ponte | `android-legacy/bridge.py` | lê `/api/*`, filtra, manda pelo USB |
+| Cliente 2.3 | `android-legacy/app/src/main/java/net/oxog/phonebox/legacy/` | desenha as páginas |
+| Testes da ponte | `android-legacy/test_bridge.py`, `test_original_panel.py` | `unittest` |
+| Visualizador | `android-legacy/tools/tablet_viewer.py` | ver e tocar o tablet pelo navegador do PC |
+| Documentação | `android-legacy/README.md`, `android-legacy/docs/*.md` | em português |
+
+## 2. Ambiente de trabalho
+
+### 2.1 Máquina e pastas
+
+| Item | Valor |
+|---|---|
+| Repositório | `C:\projetos\phonebox` |
+| Pasta de execução | `C:\projetos\phonebox-runtime` (sem git: agente instalado, chave de assinatura, prints) |
+| Agente em uso | `C:\projetos\phonebox-runtime\agent\PhoneBoxAgent.exe` |
+| Lançador da ponte | `C:\projetos\phonebox-runtime\legacy-bridge-launch.py` (lê o código do tablet e chama `bridge.main()`) |
+| Tablet | Android 2.3.4, 1024 × 768, densidade 240 (1,5×), root, serial `0123456789ABCDEF` |
+| Toque do tablet | `/dev/input/event1` (`ft5x0x_ts`), 0–1024 × 0–768 |
+| SO do PC | Windows, PowerShell 5 |
+
+Não há Android SDK nem .NET SDK no PC. O APK e o agente são compilados só no GitHub Actions.
+
+### 2.2 Compilar, instalar e conferir
+
+Um ciclo completo para mudanças no app do tablet:
+
+1. Commit e push para `legacy-android-2-3`: `git push origin legacy-android-2-3`. Nunca para `main`.
+2. Esperar o workflow **Android Legacy** (`.github/workflows/legacy-android.yml`, cerca de 1,5 min). Ele roda `assembleDebug lintDebug` e os testes da ponte.
+
+   ```
+   $id = gh run list -R PatrikGuerra/phonebox -b legacy-android-2-3 -w "Android Legacy" -L 1 --json databaseId -q '.[0].databaseId'
+   gh run watch $id -R PatrikGuerra/phonebox --exit-status
+   gh run view $id -R PatrikGuerra/phonebox --log-failed | Select-String "error:"
+   ```
+
+3. Baixar e instalar:
+
+   ```
+   gh run download $id -R PatrikGuerra/phonebox -n phonebox-android-2.3 -D <pasta>
+   adb install -r <pasta>\app-debug.apk
+   adb shell am start -n net.oxog.phonebox.legacy/.MainActivity
+   ```
+
+4. Se `bridge.py` mudou, reiniciar a ponte. Pare só processos `python*` com `legacy-bridge-launch` na linha de comando. Não filtre todos os processos pelo texto, senão o próprio PowerShell é morto.
+
+   ```
+   Get-CimInstance Win32_Process -Filter "Name like 'python%'" | ? { $_.CommandLine -match 'legacy-bridge-launch' } | % { Stop-Process -Id $_.ProcessId }
+   Start-Process "C:\Users\localuser\AppData\Local\Programs\Python\Python312\pythonw.exe" -ArgumentList 'C:\projetos\phonebox-runtime\legacy-bridge-launch.py' -WorkingDirectory C:\projetos\phonebox-runtime
+   ```
+
+5. Ver o tablet: `python android-legacy/tools/tablet_viewer.py` e abrir [http://127.0.0.1:8790](http://127.0.0.1:8790). `GET /frame.png` devolve a tela. `POST /touch` com `{"points":[[x,y]]}` toca. `POST /key` com `{"key":"back|home|menu"}` aperta teclas. Na barra de baixo, `‹` fica em x≈292 e `›` em x≈666, y≈731.
+6. Comparar com o live preview: abrir o editor, aba Pages, modo **Both**, e escolher a mesma página.
+
+Mudanças em `agent/PhoneBox.Agent/settings.html` ou em `android/app/src/main/assets/www/` disparam o workflow **Legacy Windows agent**. O artefato `phonebox-legacy-agent-win-x64` traz `PhoneBoxAgent.exe`. Para instalar: copiar o `.exe` atual para `PhoneBoxAgent-before-<motivo>.exe`, parar `PhoneBoxAgent`, copiar o novo `.exe` e o `.pdb` e iniciar de novo.
+
+### 2.3 Testes locais
+
+```
+cd android-legacy
+python -m unittest test_bridge.py test_original_panel.py
+cd tools
+python -m unittest test_tablet_viewer.py
+```
+
+Hoje passam 49 testes da ponte e 4 do visualizador.
+
+### 2.4 Regras do projeto
+
+- Código, nomes, rotas e comentários em inglês. Documentação e textos do tablet em português do Brasil.
+- Um commit por widget ou por correção, com mensagem `feat(legacy): ...` ou `fix(legacy): ...`. Commit e push a cada passo.
+- Nunca force-push, nunca push para `main`, nunca criar `main`.
+- Editar arquivos com uma ferramenta de edição. Comandos longos de PowerShell com muitas trocas de texto são bloqueados pela segurança do Kiro.
+- Arquivos com acentos: ler e gravar como UTF-8. Em PowerShell, `Set-Content` muda o arquivo; usar Python ou `[IO.File]::WriteAllText` com `UTF8Encoding($false)`.
+- A ponte só pode escutar e falar em `127.0.0.1`. O app só aceita conexões locais e autenticadas.
+
+## 3. Como o cliente nativo funciona
+
+### 3.1 Arquivos
+
+| Arquivo | Papel |
+|---|---|
+| `LayoutPanel.java` (≈1.300 linhas) | grade, barra de páginas, `Card` de cada widget, histórico de métricas |
+| `MainActivity.java` | conexão USB, fila de ações, fábrica de botões (`actionButton`, `styleButton`, `flatButton`, `roundButton`), ícones (`icon`, `configuredIcon`, `muteIcon`), fonte fina (`light()`) |
+| `PanelIcon.java` | ícones desenhados em código (setas, play, nuvem, sol, lua, raio, neblina, alerta...) |
+| `LucideIcons.java` | fonte Lucide em `assets/lucide/`, nomes em `codepoints.json` |
+| `MoonDisc.java` | lua na fase do dia |
+| `ButtonRow.java` | espaço de 6 dp entre botões, em linha ou coluna |
+| `CenteredIconSpan.java` | ícone dentro do texto, centralizado |
+| `PageColors.java` | cores por página (`palette`) |
+| `PageBackground.java` | fundo com brilho, como o original |
+| `RemotePanel.java`, `LegacyHtmlWidget.java` | painel remoto e widget HTML |
+
+### 3.2 Ciclo de vida de um widget
+
+1. `LayoutPanel.rebuild()` cria um `Card` para cada widget da página e o coloca na `Grid` (12 colunas; os espaços ficam só entre as células).
+2. O construtor `Card(JSONObject w)` monta a moldura: fundo (`surface`, ou nada para widgets "bare"), título (`caption`), aviso ⚠ (`compatibility()`), `ScrollView` com `content` e um `body` de texto.
+3. Logo depois, o construtor chama o `init` do tipo: `initClock`, `initMedia`, `initSky`, ou monta o gráfico e os medidores.
+4. A cada dado novo, `LayoutPanel.update(data)` grava o histórico e chama `Card.refresh(data)`. O `refresh` despacha por tipo: `renderStat`, `renderSky`, `renderChart`, `renderMeters`, `renderMedia`...
+5. Uma vez por segundo, `tick()` chama `Card.tick()`, para relógios e timers.
+
+Um widget ainda não adaptado cai no `else` final do `refresh` e mostra "Widget ainda não adaptado".
+
+### 3.3 Peças prontas para reusar
+
+| Peça | Uso |
+|---|---|
+| `skyHeader(title, color)` | linha de título como `.w-title`: rótulo à esquerda e texto apagado à direita; devolve o `TextView` da direita |
+| `pageText(text, size, color, bold)` | texto com as cores da página; 0xffedf5ff vira texto e 0xff91a8be vira texto apagado |
+| `activity.light()` | Roboto Light para números grandes |
+| `activity.shape(fill, stroke)` | retângulo arredondado |
+| `pageButton`, `flatButton`, `roundButton`, `ButtonRow` | botões |
+| `activity.icon`, `configuredIcon("lucide:nome")` | ícones |
+| `Spark` | gráfico pequeno no fundo do card |
+| `HistoryChart` | gráfico grande igual ao `chart()` do original |
+| `Bar` | barra de 6 dp, como `.track` |
+| `MonthGrid`, `SunArc`, `MoonDisc` | calendário, arco do sol, lua |
+| `metricParts(metric, data)` | valor, unidade e detalhe de uma métrica, como `metricText()` e `METRICS[...].sub()` |
+| `metricColor(metric)`, `chartColor(i, metric)` | cores do original e da paleta |
+| `history(metric)`, `metricMax(metric)`, `HIST = 90` | histórico; um ponto por `pc.seq` |
+| `gpuMem(g)`, `rate(bps)`, `weatherIcon`, `weatherName` | ajudantes de dados |
+| `nowMillis()`, `hostZone()`, `zoneFromHost(zone)` | hora e fuso do PC |
+| `activity.send(kind, id, op, value, muted)`, `activity.queue(text)` | ações para o PC |
+
+### 3.4 Cuidados do Android 2.3
+
+- API 10. Não usar `View.setBackground`; usar `activity.background(view, drawable)`. Não usar `View.setAlpha`, lambdas, `Objects`, `String.join` ou nada acima da API 10. O `lintDebug` falha o CI com `NewApi`.
+- Um `LayerDrawable` como fundo zera o padding. Chame `setPadding` de novo depois.
+- As fontes do sistema não têm ⚠ nem muitos símbolos. Use `PanelIcon` ou Lucide dentro de `CenteredIconSpan`.
+- `Paint.setTextSize` em `px`. Use `activity.dp()` para tamanhos.
+- Nada de animação contínua. Um `postInvalidateDelayed` de 1 s está ok.
+- Um comentário `//` no meio de uma linha longa engole o resto dela. Já quebrou o CI uma vez (`4340c53`).
+
+## 4. Como a ponte entrega dados
+
+`bridge.py` monta um payload por ciclo. Cada bloco só é buscado quando um widget visível precisa dele (`wants({...})`).
+
+| Chave do payload | Origem no agente | Quando | Usado por |
+|---|---|---|---|
+| `pc`, `ping`, `host`, `update`, `epochMs`, `timezoneOffsets` | `/api/state` | sempre | stat, chart, meters, gpu, clock |
+| `media`, `mediaArt`, `audio` | `/api/media`, `/api/state` | `media` | media |
+| `controls` | `/api/controls/*` | widgets de áudio, brilho, energia | volume, mixer |
+| `processes` | `/api/procs?top=10` | `processes`, `topprocs` | processes |
+| `calendar.events` | `/api/calendar` | `calendar`, `agenda`, `nextup` | **só 3 eventos** (`calendar_events`) |
+| `quotas` | `/api/quotas` | `quotas`, `codexbar`, `quotaring`, `html` | quotas |
+| `work` | `/api/work` | `sessions`, `github`, `html` | sessions, github |
+| `weather` | Open-Meteo pela ponte (`Weather`, `parse_weather`) | `clock`, `weather`, `forecast`, `html` | atual, 24 h, 7 dias |
+| `sun`, `air` | Open-Meteo pela ponte (`Environment`) | `sun`, `air` | sky |
+| `pushed`, `htmlPush` | `/api/push` | `push`, `html` | push |
+| `notifications` | `POST /api/notify` guardados pela ponte | sempre | inbox |
+| `docker`, `ha`, `mqtt`, `obs` | `/api/docker`, `/api/ha`, `/api/mqtt/status`, `/api/controls/obs` | o widget | controle |
+| `batteries` | `/api/batteries` | `batteries` | baterias |
+| `privacy`, `meetingObs` | `/api/state` | `meeting-status`, `onair` | reunião |
+| `layout` | `/api/config` filtrado | sempre | páginas, `display.*` |
+
+Ainda **não** chega ao tablet: `/api/llamaswap`, `/api/procs` completo (150), espectro de áudio, Discord, Steam, apps, console, fotos, feeds, cotações.
+
+Para adicionar um dado:
+
+1. Buscar com `optional("/api/...", {})` ou com uma classe de cache como `Environment`, nunca dentro do loop USB se for internet.
+2. Proteger com `wants({...})`.
+3. Cortar tamanho: listas limitadas, textos com `[:160]`.
+4. Escrever um teste em `test_bridge.py` para a função que transforma os dados.
+5. Lembrar de reiniciar a ponte para testar no tablet.
+
+## 5. Estado atual
+
+O original tem 81 widgets (`grep "^W\." widgets/*.js`; `codexbar` é `W.quotas`).
 
 | Grupo | Quantos | Significado |
 |---|---|---|
@@ -14,7 +192,7 @@ O original tem 81 widgets. No tablet eles estão em três grupos.
 | Só texto | 32 | o tablet mostra os dados, mas como texto simples |
 | Não existe | 31 | o tablet mostra "Widget ainda não adaptado" |
 
-### Igual ao original
+### 5.1 Igual ao original
 
 | Widget | Commit | Falta |
 |---|---|---|
@@ -24,71 +202,167 @@ O original tem 81 widgets. No tablet eles estão em três grupos.
 | `stat` | `7ef08ca` | toque em CPU/RAM abrir processos |
 | `weather`, `forecast`, `sun`, `air`, `moon` | `2e7e747`…`cf47c63` | — |
 | `calendar` | `1737445` | — |
-| `chart` | `71ae704` | toque em CPU/RAM abrir processos; métricas `cputemp`, `hotspot`, `gpupower`, `gpuclock`, `cpupower` |
+| `chart` | `71ae704` | toque em CPU/RAM; métricas `cputemp`, `hotspot`, `gpupower`, `gpuclock`, `cpupower` |
 | `meters` | `71ae704` | toque abrir processos |
-| `shortcuts`, `html`, `processes`, `trackpad`, `stack`, `pagebuttons` | antes desta revisão | revisar o desenho na onda 4 |
+| `shortcuts`, `html`, `processes`, `trackpad`, `stack`, `pagebuttons` | antes desta revisão | revisar o desenho (onda 4) |
 
-### Só texto (adaptar o desenho)
+## 6. Roteiro por widget
 
-| Família | Widgets |
-|---|---|
-| PC | `gpu`, `gauge`, `topprocs`, `battery`, `batteries` |
-| IA e trabalho | `quotas`, `codexbar`, `quotaring`, `sessions`, `github` |
-| Tempo | `worldclock`, `countdown`, `progress`, `timer`, `pomodoro`, `stopwatch` |
-| Agenda e avisos | `agenda`, `nextup`, `inbox`, `push`, `onair`, `meeting-status` |
-| Notas | `note`, `label`, `checklist`, `counter` |
-| Controle | `button`, `volume`, `docker`, `ha`, `mqtt`, `obs` |
+Cada item abaixo é uma tarefa. Para todas vale a lista de aceite da seção 7.
 
-### Não existe
+Colunas: **Fonte** é o arquivo e a linha do `W.<nome>` em `android/app/src/main/assets/www/widgets/`. **Dados** diz de onde vem a informação. **Ponte** diz se o payload já traz isso.
 
-| Família | Widgets | Dados |
+### Onda 1: tempo e agenda (dados já chegam)
+
+| Widget | Fonte | Dados | Ponte | O que fazer |
+|---|---|---|---|---|
+| `worldclock` | `basic.js:1157` | `tick`, opção `zones` | `timezoneOffsets` sim | Faixa de colunas como no print do usuário: cidade em maiúsculas pequena, hora grande em fonte fina, "Hoje, +5h" embaixo, divisórias verticais. Hoje mostra "Configure fusos no PC". |
+| `agenda` | `pc.js:1718` | `calendar`, opções `days` (1–14), `calendars` | só 3 eventos | Ponte: subir o limite de `calendar_events` para cerca de 40 e mandar `end`, `allDay`, `calendar`. Tablet: lista agrupada por dia ("Hoje", "Amanhã", "seg 3 dez"), hora, título e "em 12 min". Filtrar por `calendars`. Tirar o aviso "mais de três eventos". |
+| `nextup` | `pc.js:2052` | `calendar` | igual à agenda | Próximo evento grande, contagem até ele, o seguinte embaixo. |
+| `countdown` | `basic.js:1553` | `tick`, opções `label`, `target` | local | Número grande dos dias, horas e minutos até o alvo, rótulo e data. |
+| `progress` | `time.js:50` | `tick` | local | Quatro linhas: Dia, Semana, Mês, Ano, cada uma com rótulo, % e `Bar`. A semana usa `display.weekStart`. |
+
+### Onda 2: PC (dados já chegam)
+
+| Widget | Fonte | Dados | Ponte | O que fazer |
+|---|---|---|---|---|
+| `gpu` | `pc.js:2094` | `state.pc.gpus` | sim | Detalhe de uma GPU: nome, carga, memória, temperaturas, energia, clock, fan, cada um como `Bar` com rótulo e valor (veja o comentário em `pc.js:2089`). |
+| `gauge` | `basic.js:338` | `state` | sim | Anel com arco colorido (`metricColor`), valor no centro, rótulo e detalhe embaixo. Reusar `metricParts`. |
+| `topprocs` | `pc.js:1873` | `procs` | top 10 | Lista compacta: nome, CPU %, memória, com barra fina. |
+| `battery` | `pc.js:1823` | `tick` + bateria do aparelho | não | Bateria do **tablet**: ler `Intent.ACTION_BATTERY_CHANGED` no app. Mostrar % grande e "carregando". |
+| `batteries` | `pc.js:189` | `/api/batteries` | sim | Lista de dispositivos com ícone, nome, % e `Bar`; opção `low` destaca em vermelho. |
+| toque em `stat`, `chart`, `meters` | `bindProcessLink` em `basic.js` | `procs` | top 10 | Tocar abre uma lista de processos (diálogo ou página). `MainActivity` já tem uma lista de processos no Painel completo. |
+| métricas extras do `chart` | `main.js:599` (`METRICS`) | `state.pc` | sim | Somar `cputemp`, `hotspot`, `gpupower`, `gpuclock`, `cpupower` a `CHART_METRICS`, `history()`, `metricMax()`, `metricParts()`, `metricColor()` e ao `update()`. |
+
+### Onda 3: IA e trabalho (dados já chegam)
+
+| Widget | Fonte | Dados | Ponte | O que fazer |
+|---|---|---|---|---|
+| `quotas` / `codexbar` | `basic.js:458` | `quotas`, config `codexBar` (`rotate`, `pageSize`, `rotateInterval`) | sim | Um cartão por provedor: nome, cada limite com `Bar`, %, tempo até zerar e marca de ritmo. Rodar páginas a cada `rotateInterval` segundos. |
+| `quotaring` | `pc.js:1917` | `quotas` | sim | Um limite como anel, igual ao `gauge`, com a marca de ritmo (`ringSvg` em `main.js:562`). |
+| `sessions` | `basic.js:678` | `work.sessions` | sim | Lista de sessões de IA: ferramenta, projeto, estado com cor ("waiting" em vermelho claro), tempo. |
+| `github` | `basic.js:1009` | `work.github` | sim | Contadores grandes de notificações, revisões e PRs, com ícones Lucide. |
+
+Antes desta onda, dividir o `LayoutPanel.java` (veja a seção 8).
+
+### Onda 4: ferramentas locais
+
+| Widget | Fonte | Dados | O que fazer |
+|---|---|---|---|
+| `timer` | `time.js:100` | `tick` | Número grande, botões redondos de iniciar, pausar e zerar, anel de progresso. |
+| `pomodoro` | `basic.js:1319` | `tick`, opção `focus` | Anel de fases (foco, pausa), sequência de texto como "25 focus, 5 break". |
+| `stopwatch` | `time.js:80` | `fast` | Tempo com centésimos e lista de voltas (hoje falta "voltas"). |
+| `counter` | `time.js:150` | `tick`, `label`, `step`, `daily` | Número grande e botões − e +. |
+| `checklist` | `time.js:330` | `items`, `daily` | Caixas de marcar desenhadas, riscado quando feito, zera por dia. |
+| `note`, `label` | `basic.js:1588`, `1723` | local | Note: fundo amarelado do original, editar ao tocar. Label: texto grande alinhado. |
+| revisar `shortcuts`, `processes`, `stack`, `pagebuttons` | — | — | Comparar com o preview e ajustar espaços, cores e fontes. |
+
+### Onda 5: avisos e controles simples
+
+| Widget | Fonte | Dados | Ponte | O que fazer |
+|---|---|---|---|---|
+| `inbox` | `basic.js:1981` | `notes` | `notifications` | Lista de notificações com app, título, hora e botão limpar (hoje falta). |
+| `push` | `basic.js:1762` | `push` | sim | Estilos do original: valor grande, unidade, `sub`, barra, lista `items`. |
+| `onair` | `pc.js:1793` | `state`, `push` | sim | Placa "NO AR" vermelha quando câmera ou microfone em uso. |
+| `meeting-status` | `controls.js:710` | `state.privacy` | sim | Ícones de câmera e microfone com estado. |
+| `button` | `basic.js:1148` | `state` | sim | Um atalho grande "bare" com ícone e rótulo. |
+| `volume` | `pc.js:1941` | `state.audio` | sim | Barra grande de volume com ícone de mudo e porcentagem. |
+
+### Onda 6: controles com permissão
+
+| Widget | Fonte | Dados | Ponte | O que fazer |
+|---|---|---|---|---|
+| `docker` | `pc.js:1570` | `/api/docker` | sim | Lista de containers com ponto de estado e botões iniciar, parar e reiniciar. Só com `control` ligado. |
+| `ha` | `pc.js:1498` | `/api/ha` | sim | Cartões de entidades com ícones Lucide; tocar alterna (`/api/ha/toggle/`). |
+| `mqtt` | `basic.js:1846` | `push`, `/api/mqtt/status` | sim | Valores e botões; trocar a entrada numérica por `SeekBar`. |
+| `obs` | `pc.js:225` | `/api/controls/obs` | sim | Botões gravar e transmitir com estado, cenas em grade. |
+
+### Onda 7: novos sem internet
+
+| Widget | Fonte | O que fazer |
 |---|---|---|
-| Sem dados externos | `wordclock`, `breathe`, `quote`, `water-intake`, `meeting-timer`, `focushistory` | locais ou já no agente |
-| Internet | `crypto`, `stocks`, `exchange`, `hackernews`, `feeds` | ponte busca, com cache |
-| Ações no PC | `apps`, `command`, `app-console`, `pcswitch`, `rules`, `chargecare` | agente do PC |
-| Mídia e jogos | `lyrics`, `spectrum`, `discord`, `discord-bar`, `steam`, `steam-activity`, `steam-library`, `llama-swap`, `guba`, `hadash` | agente do PC |
-| Imagem | `image`, `photos` | ponte manda miniaturas |
-| Hardware do tablet | `camera`, `dictate` | Android 2.3 não tem as APIs do original |
+| `wordclock` | `time.js:389` | Grade de letras com as palavras da hora acesas. Bare. |
+| `breathe` | `time.js:253` | Círculo que cresce e encolhe; usar `postInvalidateDelayed`, parar fora da tela. |
+| `quote` | `time.js:308` | Citação do dia de uma lista local, com aspas grandes. |
+| `water-intake` | `time.js:171` | Total, meta, barra e botões rápidos; salvar em `SharedPreferences`. |
+| `meeting-timer` | `controls.js:823` | Tempo de reunião e custo estimado. |
+| `focushistory` | `basic.js:1457` | Barras dos últimos 7 dias de foco do pomodoro; precisa guardar o histórico no tablet. |
 
-## Como migrar cada widget
+### Onda 8: novos com internet
 
-Cada widget segue os mesmos passos. Um commit por widget, com CI verde e conferência no tablet.
+A ponte busca com cache (`Environment` serve de modelo), no máximo a cada 5–30 min, e manda só os números.
 
-1. Ler o `create()` e o CSS do widget no original.
-2. Ver se a ponte já manda os dados. Se não, adicionar o campo em `bridge.py`, só quando o widget está visível (`wants({...})`), com um teste em `test_bridge.py`.
-3. Criar `init<Nome>()` e `render<Nome>()` em `LayoutPanel.Card`, como `initSky()`/`renderSky()` e `renderChart()`/`renderMeters()`.
-4. Reusar as peças que já existem:
-   - texto e títulos: `skyHeader()` (título e subtítulo), `pageText()`, `activity.light()` (fonte fina);
-   - botões e ícones: `ButtonRow`, `PanelIcon`, `LucideIcons`;
-   - desenhos: `Spark`, `HistoryChart`, `Bar`, `MoonDisc`, `MonthGrid`, `SunArc`;
-   - dados: `metricParts()`, `metricColor()`, `history()`, `gpuMem()`, `rate()`.
-5. Tirar o widget de `compatibility()` quando todas as opções forem suportadas, para o ⚠ sumir.
-6. Comparar com o live preview em um card pequeno e em um card grande. A tela do tablet pode ser vista e tocada pelo PC com `android-legacy/tools/tablet_viewer.py`.
-7. Atualizar `docs/visual-original.md` e este plano.
-
-## Ordem
-
-As ondas vão do mais usado e mais barato para o mais caro.
-
-| Onda | Widgets | Por quê |
+| Widget | Fonte | O que fazer |
 |---|---|---|
-| 1 | `worldclock`, `agenda`, `nextup`, `countdown`, `progress` | dados já chegam; muito visíveis |
-| 2 | `gpu`, `gauge`, `topprocs`, `battery`, `batteries`; toque em CPU/RAM abrir processos | dados já chegam; completam as telas do PC |
-| 3 | `quotas`, `codexbar`, `quotaring`, `sessions`, `github` | dados já chegam; anéis e barras |
-| 4 | `timer`, `pomodoro`, `stopwatch`, `counter`, `checklist`, `note`, `label`; revisar `shortcuts`, `processes`, `stack` | locais, só desenho |
-| 5 | `inbox`, `push`, `onair`, `meeting-status`, `button`, `volume` | dados já chegam |
-| 6 | `docker`, `ha`, `mqtt`, `obs` | controles com permissão |
-| 7 | `wordclock`, `breathe`, `quote`, `water-intake`, `meeting-timer`, `focushistory` | novos, sem internet |
-| 8 | `crypto`, `stocks`, `exchange`, `hackernews`, `feeds` | novos, a ponte busca na internet |
-| 9 | `apps`, `command`, `app-console`, `pcswitch`, `rules`, `chargecare` | novos, ações no PC |
-| 10 | `lyrics`, `spectrum`, `discord`, `discord-bar`, `steam*`, `llama-swap`, `guba`, `hadash` | novos, integrações |
-| 11 | `image`, `photos` | miniaturas pelo USB |
-| Fora | `camera`, `dictate` | sem câmera nem voz no Android 2.3 |
+| `crypto` | `web.js:148` | Lista de moedas: preço, variação colorida, sparkline (`Spark`). |
+| `stocks` | `web.js:174` | Igual ao crypto, para ações. |
+| `exchange` | `web.js:115` | Pares de moedas com taxa. |
+| `hackernews` | `web.js:6` | Títulos e pontos; tocar abre no PC (`/api/feeds/open`). |
+| `feeds` | `web.js:45` | Itens de RSS; tocar abre no PC. |
 
-## Limites
+### Onda 9: ações no PC
 
-- `spectrum` precisa de dados de áudio contínuos. A ponte manda poucos valores por segundo, sem streaming.
-- `image` e `photos` mandam imagens pequenas e só quando mudam, para não pesar no USB.
-- `camera` e `dictate` ficam fora: o Android 2.3 não tem as APIs que o original usa.
-- O `LayoutPanel.java` já tem cerca de 1.300 linhas. Antes da onda 3, mover cada família para um arquivo próprio (`SkyWidgets.java`, `PcWidgets.java`, ...).
-- A escolha de linhas ou colunas no `forecast` usa a forma da célula do preview (68 × 56 px). Se o preview mudar de tamanho, a regra pode errar perto do limite.
+| Widget | Fonte | API do agente | O que fazer |
+|---|---|---|---|
+| `apps` | `pc.js:1635` | `/api/apps/open`, `/api/apps/icon` | Grade de apps com ícone (miniatura pela ponte) que abre no PC. |
+| `command` | `basic.js:1731` | ação existente | Botão que roda um comando e mostra a saída curta. |
+| `app-console` | `console.js:23` | `/api/console` | Últimas linhas de saída de um app, fonte mono. |
+| `pcswitch` | `pc.js:1843` | `state` | Lista de PCs; tocar troca o PC ativo. |
+| `rules` | `pc.js:1990` | `state` | Lista de regras com interruptor. |
+| `chargecare` | `pc.js:2019` | `tick` + bateria | Faixa de carga ideal do notebook ou do tablet. |
+
+### Onda 10: integrações
+
+| Widget | Fonte | O que fazer |
+|---|---|---|
+| `lyrics` | `lyrics.js:54` | Linha atual em destaque, anterior e próxima apagadas; depende de `media.posMs`. |
+| `spectrum` | `spectrum.js:78` | Barras de áudio; a ponte manda no máximo cerca de 5 quadros por segundo, com poucos valores. |
+| `discord`, `discord-bar` | `pc.js:808`, `692` | Canal de voz e botões de mudo e surdo; avatares como miniaturas. |
+| `steam`, `steam-activity`, `steam-library` | `pc.js:1379`, `1425`, `steam-library.js:110` | Amigos online, jogo atual, biblioteca com capas pequenas e "abrir" (`/api/steam/launch`). |
+| `llama-swap` | `basic.js:897` | Modelos carregados e pedidos em andamento; a ponte precisa buscar `/api/llamaswap`. |
+| `guba` | `web.js:450` | Ler a fonte antes de planejar. |
+| `hadash` | `pc.js:141` | Painel do Home Assistant em grade. |
+
+### Onda 11: imagens
+
+| Widget | Fonte | O que fazer |
+|---|---|---|
+| `image` | `web.js:490` | A ponte baixa, reduz para o tamanho da célula e manda em base64 só quando muda (como `mediaArt`). |
+| `photos` | `photos.js:8` | Igual, com troca a cada N segundos e cache no tablet. |
+
+### Fora
+
+`camera` (`camera.js:16`) e `dictate` (`dictate.js:24`) ficam fora: o Android 2.3 não tem as APIs de câmera e voz que o original usa. Mostrar uma mensagem clara no card.
+
+## 7. Lista de aceite de cada widget
+
+Um widget só está pronto quando:
+
+1. O desenho segue o CSS do original: tamanhos, cores (`style.css :root`), fontes, alinhamento e espaços.
+2. Fica certo em um card pequeno e em um card grande, sem cortar texto e sem barra de rolagem visível.
+3. Respeita as cores da página (`palette`), o tema (`display.theme`), o estilo de superfície (`appearance.style`) e a escala de fonte.
+4. Mostra um estado vazio legível ("Carregando...", "Indisponível") quando não há dados.
+5. As opções do editor funcionam; as que não funcionam ficam em `compatibility()` com o ⚠.
+6. Não pesa: nada de laço de desenho contínuo, e os dados só chegam quando o widget está visível.
+7. CI verde, testes da ponte passando e um teste novo para cada função nova da ponte.
+8. Print do tablet (`tablet_viewer.py`) comparado lado a lado com o preview **Both**.
+9. `docs/visual-original.md` e este plano atualizados, com o commit na tabela 5.1.
+
+## 8. Dividir o `LayoutPanel.java`
+
+Antes da onda 3, separar as famílias em arquivos sem mudar comportamento:
+
+1. Criar uma interface pequena dentro do pacote, por exemplo `WidgetView` com `void init(Card c, float scale)` e `void render(Card c, JSONObject data)`.
+2. Mover os blocos já prontos: clima e céu (`initSky`, `renderSky`, `renderForecast`, `renderSun`, `renderAir`, `renderCalendar`, `SunArc`, `MonthGrid`) para `SkyWidgets.java`; gráficos e métricas (`renderStat`, `renderChart`, `renderMeters`, `HistoryChart`, `Spark`, `Bar`, `metricParts`) para `PcWidgets.java`.
+3. Manter o `Card` como dono da moldura e dos campos compartilhados.
+4. Compilar no CI e conferir Home, System, Weather & sky e World no tablet antes e depois.
+
+## 9. Riscos e decisões já tomadas
+
+- A previsão usa linhas quando o widget é mais alto que 0,9 da largura, medido na célula do preview (68 × 56 px). Se o preview mudar, revisar `renderForecast`.
+- O histórico guarda 90 pontos e só aceita um ponto por `pc.seq`. Valores vazios viram 0, como no original.
+- O relógio, o relógio analógico e a mídia seguem o original sem a barra de título; o ⚠ do relógio vai para a linha de status.
+- A barra superior foi trocada por uma linha de páginas embaixo (‹, bolinhas, ›, grade). O texto "USB conectado" só aparece quando há problema.
+- O tablet mostra "Semana N" cortado em cards de 3 colunas; aceito.
+- O visualizador mostra uma imagem a cada ~0,8 s; não é vídeo. O `scrcpy` exige Android 5.
+- A chave de assinatura do APK (`C:\projetos\phonebox-runtime\legacy-signing.jks`) e os segredos `PHONEBOX_LEGACY_KEYSTORE` e `PHONEBOX_LEGACY_PASSWORD` do GitHub não podem ser perdidos; sem eles o tablet não aceita atualizações do app.
