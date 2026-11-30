@@ -61,7 +61,7 @@ final class LayoutPanel extends LinearLayout {
         next.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(pageIndex + 1); } });
         dashboard.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.showDashboard(); } });
         grid = new Grid(a); LayoutParams gridSpace = new LayoutParams(-1, 0, 1); gridSpace.topMargin = a.dp(6); addView(grid, gridSpace);
-        indicator = a.text("", 12, accent, true); indicator.setGravity(Gravity.CENTER); indicator.setFocusable(true); indicator.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Conexão").setMessage("A reconexão é automática. Verifique o cabo USB, a ponte e o agente PhoneBox no PC.").setPositiveButton("OK", null).show(); } }); addView(indicator, new LayoutParams(-1, a.dp(48)));
+        indicator = a.text("", 12, accent, true); indicator.setGravity(Gravity.CENTER); indicator.setFocusable(true); indicator.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Conexão").setMessage("A reconexão é automática. Verifique o cabo USB, a ponte e o agente PhoneBox no PC.").setPositiveButton("OK", null).show(); } }); addView(indicator, new LayoutParams(-1, a.dp(30)));
     }
 
     boolean ready() { return !pages.isEmpty(); }
@@ -203,12 +203,15 @@ final class LayoutPanel extends LinearLayout {
         Grid(MainActivity a) { super(a); }
         void configure(int c, int r, int g) { cols = c; rows = r; gap = g; places.clear(); }
         void add(View v, int[] at) { places.add(at); addView(v); }
+        // Gaps only between cells: the outer cells reach the grid edges, aligned with the top bar.
+        private int start(int size, int at, int count) { return (size + activity.dp(gap)) * at / count; }
+        private int span(int size, int at, int length, int count) { return Math.max(0, start(size, at + length, count) - start(size, at, count) - activity.dp(gap)); }
         @Override protected void onMeasure(int ws, int hs) {
             int w = MeasureSpec.getSize(ws), h = MeasureSpec.getSize(hs); setMeasuredDimension(w, h);
-            for (int i = 0; i < getChildCount(); i++) { int[] p = places.get(i); getChildAt(i).measure(MeasureSpec.makeMeasureSpec(Math.max(0, w * p[2] / cols - activity.dp(gap)), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(Math.max(0, h * p[3] / rows - activity.dp(gap)), MeasureSpec.EXACTLY)); }
+            for (int i = 0; i < getChildCount(); i++) { int[] p = places.get(i); getChildAt(i).measure(MeasureSpec.makeMeasureSpec(span(w, p[0], p[2], cols), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(span(h, p[1], p[3], rows), MeasureSpec.EXACTLY)); }
         }
         @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
-            int w = r - l, h = b - t; for (int i = 0; i < getChildCount(); i++) { int[] p = places.get(i); View v = getChildAt(i); int x = w * p[0] / cols, y = h * p[1] / rows; v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
+            int w = r - l, h = b - t; for (int i = 0; i < getChildCount(); i++) { int[] p = places.get(i); View v = getChildAt(i); int x = start(w, p[0], cols), y = start(h, p[1], rows); v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
         }
     }
 
