@@ -291,7 +291,7 @@ final class LayoutPanel extends LinearLayout {
             java.util.Calendar c = java.util.Calendar.getInstance(zone); c.setTimeInMillis(now); int today = c.get(java.util.Calendar.DAY_OF_MONTH), days = c.getActualMaximum(java.util.Calendar.DAY_OF_MONTH);
             c.set(java.util.Calendar.DAY_OF_MONTH, 1); int lead = (c.get(java.util.Calendar.DAY_OF_WEEK) - firstDay + 7) % 7; c.add(java.util.Calendar.DAY_OF_MONTH, -1); int prevDays = c.get(java.util.Calendar.DAY_OF_MONTH);
             int weeks = (lead + days + 6) / 7; float colW = getWidth() / 7f, headH = Math.min(18 * d, getHeight() * .14f), rowH = (getHeight() - headH) / weeks;
-            float size = Math.max(10 * d, Math.min(rowH * .42f, colW * .42f)); java.text.SimpleDateFormat weekday = new java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault());
+            float size = Math.max(10 * d, Math.min(17 * d, Math.min(rowH * .42f, colW * .42f))); // the original caps day numbers at 15 px java.text.SimpleDateFormat weekday = new java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault());
             text.setFakeBoldText(true); text.setTextSize(Math.max(9 * d, size * .72f)); java.util.Calendar h = java.util.Calendar.getInstance();
             for (int i = 0; i < 7; i++) { int day = (firstDay - 1 + i) % 7 + 1; h.set(java.util.Calendar.DAY_OF_WEEK, day); boolean weekend = day == java.util.Calendar.SATURDAY || day == java.util.Calendar.SUNDAY;
                 text.setColor(weekend ? 0xfffca5a5 : mutedColor); canvas.drawText(weekday.format(h.getTime()).substring(0, 1).toUpperCase(java.util.Locale.getDefault()), colW * (i + .5f), headH * .8f, text); }
@@ -603,7 +603,7 @@ final class LayoutPanel extends LinearLayout {
         TextView skyHeader(String title, int color) {
             LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL);
             if (caption.getContentDescription() == null) { caption.setVisibility(GONE); row.addView(pageText(title.toUpperCase(java.util.Locale.getDefault()), 11, colors.get("title", color), true), new LayoutParams(-2, -2)); }
-            TextView sub = pageText("", 11, 0xff5b6472, false); sub.setGravity(Gravity.RIGHT); sub.setSingleLine(true); sub.setEllipsize(android.text.TextUtils.TruncateAt.END); row.addView(sub, new LayoutParams(0, -2, 1));
+            TextView sub = pageText("", 11, 0xff5b6472, false); sub.setGravity(Gravity.RIGHT); sub.setPadding(activity.dp(8), 0, 0, 0); sub.setSingleLine(true); sub.setEllipsize(android.text.TextUtils.TruncateAt.END); row.addView(sub, new LayoutParams(0, -2, 1));
             content.addView(row, new LayoutParams(-1, -2)); return sub;
         }
         void initSky(float scale) {
