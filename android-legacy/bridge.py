@@ -319,10 +319,15 @@ class Weather:
 
     def _fetch(self, location):
         try:
-            query = urllib.parse.urlencode({"latitude": location[0], "longitude": location[1], "current": "temperature_2m,weather_code", "timezone": "auto"})
+            query = urllib.parse.urlencode({"latitude": location[0], "longitude": location[1], "current": "temperature_2m,apparent_temperature,weather_code", "daily": "temperature_2m_max,temperature_2m_min", "forecast_days": 1, "timezone": "auto"})
             with urllib.request.urlopen("https://api.open-meteo.com/v1/forecast?" + query, timeout=8) as response:
                 data = json.load(response)
-            self.value = {"city": location[2], "temperature": data["current"]["temperature_2m"], "code": data["current"]["weather_code"]}
+            current = data["current"]
+            daily = data.get("daily") or {}
+            self.value = {"city": location[2], "temperature": current["temperature_2m"], "code": current["weather_code"],
+                          "feelsLike": current.get("apparent_temperature"),
+                          "high": (daily.get("temperature_2m_max") or [None])[0],
+                          "low": (daily.get("temperature_2m_min") or [None])[0]}
             self.next_update = time.monotonic() + 840
         except (OSError, ValueError, KeyError):
             self.value = None

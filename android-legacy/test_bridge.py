@@ -455,6 +455,17 @@ class BridgeTest(unittest.TestCase):
             bridge.execute('action:{"kind":"media-volume","op":"mute"}', [], {}, [], layout=layout)
             self.assertEqual(api.call_args.args[0], '/api/volume?op=mute')
 
+    def test_weather_captures_optional_daily_and_feels_like(self):
+        weather = bridge.Weather()
+        data = {"current": {"temperature_2m": 21, "weather_code": 2, "apparent_temperature": 19},
+                "daily": {"temperature_2m_max": [27], "temperature_2m_min": [17]}}
+        with patch("bridge.urllib.request.urlopen", return_value=io.BytesIO(json.dumps(data).encode())):
+            weather._fetch((1, 2, "Cidade"))
+        self.assertEqual((weather.value["temperature"], weather.value["feelsLike"], weather.value["high"], weather.value["low"]), (21, 19, 27, 17))
+        with patch("bridge.urllib.request.urlopen", return_value=io.BytesIO(b'{"current":{"temperature_2m":10,"weather_code":0}}')):
+            weather._fetch((1, 2, "Cidade"))
+        self.assertIsNone(weather.value["high"])
+
     def test_weather_rejects_invalid_coordinates(self):
         weather = bridge.Weather()
         with patch("bridge.threading.Thread") as thread:
