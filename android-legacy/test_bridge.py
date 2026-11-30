@@ -485,6 +485,18 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0]["date"], bridge.datetime.datetime.fromtimestamp(1700000000).strftime("%d/%m %H:%M"))
 
+    def test_process_icons_sent_once_after_delivery(self):
+        icons = bridge.ProcessIcons()
+        icons.cache = {"msedge": "AAA", "nada": ""}
+        groups = [{"name": "msedge", "hasIcon": True}, {"name": "nada", "hasIcon": True}, {"name": "../x", "hasIcon": True}, {"name": "semicone", "hasIcon": False}]
+        self.assertEqual(icons.update(groups), {"msedge": "AAA"})
+        self.assertEqual(icons.update(groups), {"msedge": "AAA"})  # not delivered yet: offered again
+        icons.delivered({"msedge": "AAA"})
+        self.assertEqual(icons.update(groups), {})
+        icons.resend()
+        self.assertEqual(icons.update(groups), {"msedge": "AAA"})
+        self.assertEqual(icons.loading, set())  # no fetch for unsafe names or apps without an icon
+
     def test_calendar_keeps_agenda_fields_and_rejects_bad_colors(self):
         raw = {"events": [{"title": "Dia todo", "start": 1700000000000, "end": 1700086400000, "allDay": True, "location": "Casa", "calendar": "Pessoal", "color": "#22c55e"},
                           {"title": "Fim antes", "start": 1700000000000, "end": 5, "color": "red; x"}] + [{"title": str(i), "start": 1700000000000 + i} for i in range(60)]}

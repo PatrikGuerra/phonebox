@@ -109,7 +109,22 @@ final class LayoutPanel extends LinearLayout {
     private java.util.TimeZone hostZone() { return hostEpoch > 0 ? new java.util.SimpleTimeZone(hostOffset, "PhoneBox-PC") : java.util.TimeZone.getDefault(); }
     private java.util.TimeZone zoneFromHost(String zone) { JSONObject offsets = payload == null ? null : payload.optJSONObject("timezoneOffsets"); return offsets == null || offsets.isNull(zone) ? null : new java.util.SimpleTimeZone(offsets.optInt(zone), zone); }
 
+    /** Process icons received from the bridge: memory first, then the app's cache folder, so each one crosses USB once. */
+    private final java.util.HashMap<String, android.graphics.Bitmap> procIcons = new java.util.HashMap<String, android.graphics.Bitmap>();
+    private java.io.File iconFile(String name) { return new java.io.File(new java.io.File(activity.getCacheDir(), "proc-icons"), name.replaceAll("[^A-Za-z0-9._-]", "_") + ".png"); }
+    void storeIcons(JSONObject icons) {
+        if (icons == null) return; java.util.Iterator<String> names = icons.keys();
+        while (names.hasNext()) { String name = names.next(); try { byte[] png = android.util.Base64.decode(icons.optString(name), android.util.Base64.DEFAULT); android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeByteArray(png, 0, png.length); if (bitmap == null) continue; procIcons.put(name, bitmap);
+            java.io.File file = iconFile(name); file.getParentFile().mkdirs(); java.io.FileOutputStream out = new java.io.FileOutputStream(file); try { out.write(png); } finally { out.close(); } } catch (IllegalArgumentException e) { } catch (java.io.IOException e) { } }
+    }
+    android.graphics.Bitmap procIcon(String name) {
+        if (procIcons.containsKey(name)) return procIcons.get(name);
+        java.io.File file = iconFile(name); android.graphics.Bitmap bitmap = file.isFile() ? android.graphics.BitmapFactory.decodeFile(file.getPath()) : null;
+        if (bitmap != null) procIcons.put(name, bitmap); // a missing icon is looked up again, it may still arrive
+        return bitmap;
+    }
     void update(JSONObject data) {
+        storeIcons(data.optJSONObject("procIcons"));
         payload = data;
         long epoch = data.optLong("epochMs", 0); if (epoch > 0 && epoch != hostEpoch) { hostEpoch = epoch; hostElapsed = android.os.SystemClock.elapsedRealtime(); hostOffset = data.optInt("utcOffsetMs", 0); if (!data.optBoolean("agentOffline") && !data.isNull("pc")) lastTelemetry = hostElapsed; }
         JSONObject pc = data.optJSONObject("pc"), graphics = pc == null ? null : pc.optJSONObject("gpu");
@@ -1158,12 +1173,14 @@ final class LayoutPanel extends LinearLayout {
             if (list != null) for (int i = 0; i < list.length(); i++) if (list.optJSONObject(i) != null) rows.add(list.optJSONObject(i));
             final String field = procByCpu ? "cpu" : "memMb";
             Collections.sort(rows, new Comparator<JSONObject>() { public int compare(JSONObject a, JSONObject b) { return Double.compare(b.optDouble(field, 0), a.optDouble(field, 0)); } });
-            String key = rows.toString(); if (key.equals(procRows.getTag())) return; procRows.setTag(key); procRows.removeAllViews();
+            String key = rows.toString() + procIcons.size(); if (key.equals(procRows.getTag())) return; procRows.setTag(key); procRows.removeAllViews(); // redraw when an icon arrives
             if (rows.isEmpty()) { procRows.addView(pageText("Carregando...", 14, 0xff91a8be, false)); return; }
             double top = Math.max(procByCpu ? 1 : 64, rows.get(0).optDouble(field, 0)); int color = metricColor(procByCpu ? "cpu" : "ram");
             for (JSONObject p : rows) {
                 LinearLayout item = new LinearLayout(activity); item.setOrientation(VERTICAL); LayoutParams space = new LayoutParams(-1, -2); space.topMargin = activity.dp(8);
                 LinearLayout line = new LinearLayout(activity); line.setGravity(Gravity.CENTER_VERTICAL); item.addView(line, new LayoutParams(-1, -2));
+                android.graphics.Bitmap bitmap = procIcon(p.optString("name")); android.widget.ImageView icon = new android.widget.ImageView(activity); LayoutParams iconSize = new LayoutParams(activity.dp(20), activity.dp(20)); iconSize.rightMargin = activity.dp(10);
+                if (bitmap != null) icon.setImageBitmap(bitmap); line.addView(icon, iconSize); // keeps the column even before the icon arrives
                 TextView name = pageText(p.optString("title", p.optString("name")), 14, 0xffedf5ff, false); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END); line.addView(name, new LayoutParams(0, -2, 1));
                 String cpuText = p.optString("cpu", "--") + "%", memText = p.optString("memMb", "--") + " MB";
                 TextView other = pageText(procByCpu ? memText : cpuText, 12, 0xff91a8be, false); other.setPadding(activity.dp(10), 0, activity.dp(10), 0); line.addView(other);

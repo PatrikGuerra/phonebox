@@ -409,6 +409,46 @@ def same_track(received, expected):
     except (TypeError, ValueError): return False
 
 
+class ProcessIcons:
+    """Process icons for the tablet: each app's 32 px PNG is fetched once, off the USB loop, and sent once.
+
+    The tablet keeps what it received on disk, so after the first time a name costs nothing on the link."""
+    MAX_BYTES = 8192
+
+    def __init__(self):
+        self.cache, self.sent, self.loading = {}, set(), set()
+
+    def update(self, groups):
+        """New icons to send now (name -> base64 PNG) for the given process groups."""
+        fresh = {}
+        for group in groups[:20]:
+            name = group.get("name")
+            if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9._ -]{1,64}", name) or not group.get("hasIcon"):
+                continue
+            if name in self.cache:
+                if name not in self.sent and self.cache[name]:
+                    fresh[name] = self.cache[name]  # marked sent only once the tablet has received it (delivered)
+            elif name not in self.loading:
+                self.loading.add(name); threading.Thread(target=self._fetch, args=(name,), daemon=True).start()
+        return fresh
+
+    def delivered(self, icons):
+        self.sent.update(icons or {})
+
+    def resend(self):
+        self.sent.clear()  # a new tablet session may have lost its cache
+
+    def _fetch(self, name):
+        try:
+            with urllib.request.urlopen(AGENT + "/api/procs/icon?" + urllib.parse.urlencode({"name": name}), timeout=4) as response:
+                raw = response.read(self.MAX_BYTES + 1)
+            self.cache[name] = base64.b64encode(raw).decode("ascii") if 0 < len(raw) <= self.MAX_BYTES and raw[:8] == b"\x89PNG\r\n\x1a\n" else ""
+        except (OSError, ValueError):
+            self.cache[name] = ""  # no icon: the row keeps its text only
+        finally:
+            self.loading.discard(name)
+
+
 class Artwork:
     def __init__(self):
         self.key, self.value, self.loading, self.retry_at = None, None, False, 0
@@ -447,6 +487,7 @@ class SnapshotCollector:
         self.event_seq = None
         self.notifications = []
         self.procs_until = 0  # a tap on a CPU/RAM widget asks for the process list for a while (monotonic deadline)
+        self.icons = ProcessIcons()
         self.stopped = False
         self.thread = threading.Thread(target=self._run, daemon=True)
 
@@ -553,7 +594,7 @@ class SnapshotCollector:
         sun = self.environment.update(config, "sun") if wants({"sun"}) else None
         air = self.environment.update(config, "air") if wants({"air"}) else None
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "host": state.get("host"), "update": state.get("update"), "media": media, "mediaArt": art, "shortcuts": shortcuts,
-                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media"}) else None, "processes": processes, "calendar": calendar, "obs": obs, "weather": self.weather.value,
+                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media"}) else None, "processes": processes, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "obs": obs, "weather": self.weather.value,
                    "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:], "batteries": batteries, "sun": sun, "air": air,
                    "htmlPush": html_push, "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,
                    "meetingObs": state.get("obs") if wants({"meeting-status", "onair"}) else None,
@@ -681,6 +722,7 @@ def main():
                     payload.pop("layout", None)
                 payload["result"] = result
                 response = session.exchange(payload)
+                collector.icons.delivered(payload.get("procIcons"))
                 collector.set_page(response.get("page"), response.get("stacks"))
                 if not viewing_original and (generation != delivered_generation or needs_layout):
                     delivered_snapshot = snapshot
@@ -691,7 +733,7 @@ def main():
                 protocol = response.get("protocol", 1)
                 instance = response.get("instanceId")
                 if instance and instance != tablet_instance:
-                    tablet_instance = instance; delivered_snapshot = None; delivered_generation = -1
+                    tablet_instance = instance; delivered_snapshot = None; delivered_generation = -1; collector.icons.resend()
                 result = None
                 wants_original = response.get("viewer") == "original"
                 if wants_original != viewing_original:
