@@ -52,8 +52,10 @@ Para compilar e testar, execute os testes do agente, `node tools/test-page-palet
 
 ## Implantação nesta máquina
 
-Em 30/11/2026, o APK assinado com suporte a cinco linhas foi instalado no tablet conectado. O agente Windows validado está em `C:\projetos\phonebox-runtime\agent-palette-five-2c26813\PhoneBoxAgent.exe`; o executável anterior permanece em `C:\projetos\phonebox-runtime\agent\PhoneBoxAgent.exe`. A ponte usa `C:\projetos\phonebox-runtime\legacy-bridge-launch.py`.
+Em 30/11/2026, o APK assinado com suporte a cinco linhas foi instalado no tablet conectado. O agente Windows validado foi instalado no caminho habitual `C:\projetos\phonebox-runtime\agent\PhoneBoxAgent.exe`. O executável anterior foi preservado em `C:\projetos\phonebox-runtime\agent\PhoneBoxAgent-before-palettes.exe`; a cópia do artefato validado está em `C:\projetos\phonebox-runtime\agent-palette-five-2c26813\PhoneBoxAgent.exe`. A ponte usa `C:\projetos\phonebox-runtime\legacy-bridge-launch.py`.
 
 O backup privado criado imediatamente antes da troca está em `%APPDATA%\PhoneBox\config-before-palettes-20261130-061547.json`. Após a troca, o `config.json` permaneceu byte a byte igual ao backup e as nove páginas reais foram sincronizadas. Uma comparação das APIs identificou campos públicos adicionais e revisões de ícones atualizadas, sem campos públicos removidos. A comparação não registrou valores da configuração.
+
+Para reverter o agente, encerre o agente e a ponte, faça outro backup privado do `config.json` atual e copie `PhoneBoxAgent-before-palettes.exe` sobre `PhoneBoxAgent.exe`. Reinicie o agente e depois a ponte. O backup mais recente é importante: o arquivo de 30/11 representa apenas o estado anterior à implantação. Ao voltar para o agente novo, restaure o executável validado e, se necessário, a configuração com as paletas. A versão antiga pode descartá-las ao salvar.
 
 Foram verificados no dispositivo duas paletas diferentes, retorno ao tema herdado, cache offline, cinco legendas e cinco cores no gráfico. Também foram testados o salvamento em um agente isolado, a prévia e o aviso de contraste no navegador, além dos testes automatizados e dos dois workflows. Os dados usados nas páginas de teste eram simulados; depois, o layout real foi restaurado.
