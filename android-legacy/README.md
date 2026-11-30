@@ -40,3 +40,9 @@ phonebox.on('state', function (s) {
 ```
 
 Para compilar: `android/gradlew -p android-legacy assembleDebug lintDebug`. O workflow usa os segredos `PHONEBOX_LEGACY_KEYSTORE` e `PHONEBOX_LEGACY_PASSWORD` para assinar atualizações com a mesma chave. Uma compilação local sem esses segredos usa assinatura de debug e não atualiza o APK do workflow. Este app não substitui o aplicativo oficial.
+
+## Relógio e reprodução
+
+O relógio usa a hora e o fuso informados pelo PC. Segundos e formato de 12 horas seguem as configurações globais; data, alinhamento e clima seguem o widget. O clima é consultado pela ponte, com cidade, condição, temperatura, sensação térmica e mínima/máxima quando disponíveis. Sem dados, o cartão mostra a indisponibilidade. Algumas opções, incluindo a linha de status, continuam indicadas pelo aviso de compatibilidade.
+
+O widget de reprodução mostra capa ou marcador, título, artista, posição e botões anterior/reproduzir/próxima. Quando o sistema informar suporte ao controle, oferece volume e mudo do PC. O volume é validado pela ponte entre 0 e 100; a busca de posição continua protegida contra troca de faixa. Em cartões menores o conteúdo pode ser rolado. A arte é uma miniatura enviada quando muda, não uma transmissão de tela. O controle e os dados dependem do suporte do agente e da aplicação de mídia no PC.
