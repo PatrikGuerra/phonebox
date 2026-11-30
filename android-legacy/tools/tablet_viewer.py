@@ -86,6 +86,8 @@ def parse_touch(text):
 def pick_frame(raw, size):
     """The last non-blank buffer: with page flipping the newest drawing sits after the older one."""
     frames = [raw[i:i + size] for i in range(0, len(raw) - size + 1, size)]
+    if not frames:
+        raise ValueError("short screen read: %d bytes" % len(raw))
     shown = [f for f in frames if any(f[::997])]
     return shown[-1] if shown else frames[0]
 
@@ -108,7 +110,15 @@ def touch_events(points, info):
     return lines
 
 
+GRAB_LOCK = threading.Lock()  # page polls and other clients share one file on the tablet and one on the PC
+
+
 def grab_png(shell, info):
+    with GRAB_LOCK:
+        return _grab_png(shell, info)
+
+
+def _grab_png(shell, info):
     frame = info["width"] * info["height"] * info["bpp"] // 8
     shell.run("dd if=/dev/graphics/fb0 bs=%d count=%d 2>/dev/null | gzip -1 > %s" % (frame, min(2, info["frames"]), FRAME_PATH))
     path = os.path.join(tempfile.gettempdir(), "phonebox-viewer.gz")
