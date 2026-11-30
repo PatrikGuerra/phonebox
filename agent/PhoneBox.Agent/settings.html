@@ -4359,12 +4359,18 @@ function pagePaletteEditor(page) {
   };
   const render = () => {
     const palette = page.palette || {}, surface = color(palette.surface, themeSurface), accent = color(cfg.display?.accent, '#54dfbd');
+    const value = (key, fallback) => color(palette[key], fallbackFor(key, fallback));
     const pairs = [
-      [color(palette.title, accent), surface], [color(palette.text, '#edf5ff'), surface],
-      [color(palette.mutedText, '#91a8be'), surface], [color(palette.icon, accent), surface],
-      [color(palette.buttonText, '#eaf4ff'), color(palette.buttonBackground, '#1a2c40')],
-      [color(palette.buttonText, '#eaf4ff'), color(palette.buttonPressed, '#256451')],
+      ['title', 'surface', 'Titles', 'Títulos', '#54dfbd', '#111e30', 4.5],
+      ['text', 'surface', 'Main text', 'Texto principal', '#edf5ff', '#111e30', 4.5],
+      ['mutedText', 'surface', 'Secondary text', 'Texto secundário', '#91a8be', '#111e30', 4.5],
+      ['icon', 'surface', 'Icons', 'Ícones', '#54dfbd', '#111e30', 3],
+      ['buttonText', 'buttonBackground', 'Button text', 'Texto dos botões', '#eaf4ff', '#1a2c40', 4.5],
+      ['buttonText', 'buttonPressed', 'Pressed button', 'Botão pressionado', '#eaf4ff', '#256451', 4.5],
+      ...[1,2,3,4,5].map((n, i) => ['chart' + n, 'surface', 'Chart line ' + n, 'Linha ' + n + ' do gráfico', ['#54dfbd','#80b9ff','#ffbe68','#c084fc','#fb7185'][i], '#111e30', 3]),
     ];
+    const warnings = pairs.filter(([a,b,,,fa,fb,min]) => contrast(value(a,fa), value(b,fb)) < min)
+      .map(([, , en, br, , , min]) => tr(en, br) + ' (' + min + ':1)');
     const rows = fields.map(([key, en, br, fallback]) => {
       const input = h('input', { type: 'color', value: color(palette[key], fallbackFor(key, fallback)), 'aria-label': tr(en, br) });
       input.oninput = () => { page.palette = { ...(page.palette || {}), [key]: input.value }; changed(); renderCanvas(); };
@@ -4376,7 +4382,7 @@ function pagePaletteEditor(page) {
     });
     root.replaceChildren(h('summary', {}, tr('Page colors', 'Cores da página')),
       h('p', { class: 'hint' }, tr('Unset colors inherit the current theme. The Android 2.3 panel and preview use this palette.', 'Cores não definidas seguem o tema atual. O painel Android 2.3 e a prévia usam esta paleta.')),
-      ...(pairs.some(([a,b]) => contrast(a,b) < 4.5) ? [h('p', { class: 'hint', style: { color: 'var(--warn)' } }, tr('Low text contrast: text may be hard to read.', 'Baixo contraste: o texto pode ser difícil de ler.'))] : []),
+      ...(warnings.length ? [h('p', { class: 'hint', role: 'status', style: { color: 'var(--warn)' } }, tr('Low text contrast or visual contrast: ', 'Baixo contraste de texto ou visual: ') + warnings.join(', ') + '.')] : []),
       ...rows, h('button', { type: 'button', class: 'btn sm', onclick: () => { page.palette = null; changed(); renderCanvas(); render(); } }, tr('Inherit all', 'Herdar tudo')));
   };
   render(); return root;
