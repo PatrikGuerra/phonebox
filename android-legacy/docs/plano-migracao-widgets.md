@@ -2,7 +2,7 @@
 
 Este documento é um roteiro de trabalho completo. Ele foi escrito para que outra pessoa ou outra IA, sem contexto anterior, consiga continuar a migração dos widgets do PhoneBox para o tablet Android 2.3 sozinha.
 
-Estado de referência: 30/11/2026, branch `legacy-android-2-3` do fork `PatrikGuerra/phonebox`, commit `7774764`. Todos os commits citados estão nessa branch.
+Estado de referência: 30/11/2026, branch `legacy-android-2-3` do fork `PatrikGuerra/phonebox`, commit `98fee73`. Todos os commits citados estão nessa branch. Widgets que já estão na tabela 5.1 aparecem também nas ondas da seção 6 só como referência: não refaça.
 
 ## 1. O que é o projeto
 
@@ -197,8 +197,8 @@ O original tem 81 widgets (`grep "^W\." widgets/*.js`; `codexbar` é `W.quotas`)
 
 | Grupo | Quantos | Significado |
 |---|---|---|
-| Igual ao original | 24 | desenho nativo conferido com o preview |
-| Só texto | 26 | o tablet mostra os dados, mas como texto simples |
+| Igual ao original | 33 | desenho nativo conferido com o preview |
+| Só texto | 17 | o tablet mostra os dados, mas como texto simples |
 | Não existe | 31 | o tablet mostra "Widget ainda não adaptado" |
 
 ### 5.1 Igual ao original
@@ -217,24 +217,27 @@ O original tem 81 widgets (`grep "^W\." widgets/*.js`; `codexbar` é `W.quotas`)
 | `processes` | `c7b5fbc`, `24694ba`, ícones em `61b6d0c` | — (2 colunas, CPU/RAM, detalhes e encerrar no próprio app) |
 | `volume` | `0795e1f` | — (deitado ou de pé, como o original) |
 | `gpu` | `7774764` | — (todos os tamanhos: só VRAM abaixo de 120 dp, etiquetas acima de 190 dp) |
+| `worldclock` | `da5a6e1`, `92ec43f`, `146f3c5`, `c69d609` | — (colunas ou linhas; fuso padrão do original quando `zones` está vazio) |
+| `gauge` | `da5a6e1` | — (anel com a cor da métrica; amarelo e vermelho perto do limite) |
+| `topprocs` | `da5a6e1` | — (linhas com ícone, CPU ou memória; toque abre os detalhes) |
+| `countdown` | `da5a6e1`, `c69d609` | — (mesmo formato do original: `24d 3h`, `11h 34m`, `4:05`) |
+| `progress` | `da5a6e1` | — (Dia, Semana, Mês e Ano; a semana segue `display.weekStart`) |
+| `batteries` | `da5a6e1`, `92ec43f` | conferir com dispositivos sem fio reais (o PC de teste não tem) |
+| `battery` | `da5a6e1`, `c69d609` | — (bateria do tablet em anel) |
+| `quotas`, `codexbar` | `da5a6e1` | cartão `showOverview` e grade compacta para 4 ou mais limites; conferir com limites reais (o PC de teste não manda nenhum) |
+| `quotaring` | `da5a6e1` | conferir com limites reais |
 | `shortcuts`, `html`, `trackpad`, `stack`, `pagebuttons` | antes desta revisão | revisar o desenho (onda 4) |
 
 ## 6. Roteiro por widget
 
 ### Próximos 10 itens recomendados
 
+Os 10 itens anteriores (`worldclock`, `gauge`, `topprocs`, `countdown`, `progress`, `batteries`, `battery`, a primeira parte da divisão do `LayoutPanel.java`, `quotas`/`codexbar` e `quotaring`) foram feitos em `da5a6e1`…`98fee73`. Escolha os próximos nas ondas abaixo, começando pela onda 3.
+
 | # | Item | Por quê |
 |---|---|---|
-| 1 | `worldclock` | está na página World e hoje só diz "Configure fusos no PC" |
-| 2 | `gauge` | anel de métrica; reusa `metricParts` e as cores do `chart` |
-| 3 | `topprocs` | versão compacta dos processos; reusa `processRow` e os ícones |
-| 4 | `countdown` | só usa a hora; número grande e rótulo |
-| 5 | `progress` | dia, semana, mês e ano com `Bar` |
-| 6 | `batteries` | lista com % e barra; a ponte já manda |
-| 7 | `battery` | bateria do próprio tablet (`ACTION_BATTERY_CHANGED`) |
-| 8 | dividir `LayoutPanel.java` | seção 8; antes da onda 3 |
-| 9 | `quotas` / `codexbar` | cotas de IA com barras e rotação |
-| 10 | `quotaring` | uma cota como anel; reusa o anel do `gauge` |
+| — | `quotas`: cartão `showOverview` e grade compacta | únicas partes do original que faltam nas cotas |
+| — | dividir o `LayoutPanel.java`, segunda parte | seção 8 |
 
 Cada item abaixo é uma tarefa. Para todas vale a lista de aceite da seção 7.
 
@@ -372,10 +375,12 @@ Um widget só está pronto quando:
 
 ## 8. Dividir o `LayoutPanel.java`
 
-Antes da onda 3, separar as famílias em arquivos sem mudar comportamento:
+Primeira parte feita em `98fee73`: as views sem estado do painel saíram para arquivos próprios, um por classe, como o `MoonDisc.java`: `Ring.java`, `Bar.java`, `Spark.java`, `FlowRow.java`, `MonthGrid.java` e `SunArc.java`. O `LayoutPanel.java` caiu de 1.858 para 1.756 linhas. Home, System 2 e Weather & sky foram conferidos no tablet sem diferença.
 
-1. Criar uma interface pequena dentro do pacote, por exemplo `WidgetView` com `void init(Card c, float scale)` e `void render(Card c, JSONObject data)`.
-2. Mover os blocos já prontos: clima e céu (`initSky`, `renderSky`, `renderForecast`, `renderSun`, `renderAir`, `renderCalendar`, `SunArc`, `MonthGrid`) para `SkyWidgets.java`; gráficos e métricas (`renderStat`, `renderChart`, `renderMeters`, `HistoryChart`, `Spark`, `Bar`, `metricParts`) para `PcWidgets.java`.
+Segunda parte, ainda por fazer. Os métodos `render*` continuam dentro do `Card`, porque usam os campos dele e do painel. Para tirá-los de lá sem mudar comportamento:
+
+1. Tornar o `Card` uma classe do pacote (`Card.java`) que recebe o `LayoutPanel`, ou passar o `Card` como parâmetro.
+2. Mover as famílias: clima e céu (`initSky`, `renderSky`, `renderForecast`, `renderSun`, `renderAir`, `renderCalendar`) para `SkyWidgets.java`; métricas (`renderStat`, `renderChart`, `renderMeters`, `renderGauge`, `metricParts`) para `PcWidgets.java`; cotas (`renderQuotas`, `renderQuotaRing`, `pace`) para `QuotaWidgets.java`.
 3. Manter o `Card` como dono da moldura e dos campos compartilhados.
 4. Compilar no CI e conferir Home, System, Weather & sky e World no tablet antes e depois.
 
