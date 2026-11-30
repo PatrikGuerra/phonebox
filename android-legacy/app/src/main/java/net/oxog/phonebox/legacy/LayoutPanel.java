@@ -41,11 +41,11 @@ final class LayoutPanel extends LinearLayout {
     private String theme = "default";
     private PageColors colors = new PageColors(null);
     private boolean disconnected = true;
-    private long hostEpoch = 0, hostElapsed = 0;
+    private long hostEpoch = 0, hostElapsed = 0, lastTelemetry = 0;
     private int hostOffset = 0;
     private final ArrayList<Float> cpu = new ArrayList<Float>(), gpu = new ArrayList<Float>(), ram = new ArrayList<Float>(), down = new ArrayList<Float>(), up = new ArrayList<Float>();
     private final Handler handler = new Handler();
-    private final Runnable tick = new Runnable() { public void run() { for (Card card : cards) card.tick(); handler.postDelayed(this, 1000); } };
+    private final Runnable tick = new Runnable() { public void run() { for (Card card : cards) card.tick(); updateIndicator(); handler.postDelayed(this, 1000); } };
 
     LayoutPanel(MainActivity a) {
         super(a); activity = a; setOrientation(VERTICAL); setPadding(a.dp(12), a.dp(10), a.dp(12), a.dp(8)); setBackgroundColor(0xff0a1422);
@@ -61,7 +61,7 @@ final class LayoutPanel extends LinearLayout {
         next.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(pageIndex + 1); } });
         dashboard.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.showDashboard(); } });
         grid = new Grid(a); LayoutParams gridSpace = new LayoutParams(-1, 0, 1); gridSpace.topMargin = a.dp(6); addView(grid, gridSpace);
-        indicator = a.text("", 11, accent, true); indicator.setGravity(Gravity.CENTER); addView(indicator, new LayoutParams(-1, a.dp(22)));
+        indicator = a.text("", 12, accent, true); indicator.setGravity(Gravity.CENTER); indicator.setFocusable(true); indicator.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Conexão").setMessage("A reconexão é automática. Verifique o cabo USB, a ponte e o agente PhoneBox no PC.").setPositiveButton("OK", null).show(); } }); addView(indicator, new LayoutParams(-1, a.dp(48)));
     }
 
     boolean ready() { return !pages.isEmpty(); }
@@ -75,7 +75,15 @@ final class LayoutPanel extends LinearLayout {
         try { JSONObject data = new JSONObject(); data.put("layout", new JSONObject(stored)); update(data); offline(); }
         catch (org.json.JSONException ignored) { }
     }
-    void offline() { disconnected = true; indicator.setText("USB desconectado • dados anteriores"); indicator.setTextColor(0xffffbe68); }
+    void offline() { disconnected = true; updateIndicator(); }
+    private void updateIndicator() {
+        if (pages.isEmpty()) return;
+        boolean unavailable = payload != null && payload.optBoolean("agentOffline");
+        long age = lastTelemetry == 0 ? -1 : Math.max(0, (android.os.SystemClock.elapsedRealtime() - lastTelemetry) / 1000);
+        String last = age < 0 ? "última atualização desconhecida" : "última atualização há " + age + " s";
+        String message = disconnected ? "Reconectando USB • " + last : unavailable ? "PC indisponível • " + last : age >= 3 ? "USB conectado • " + last : (pageIndex + 1) + " / " + pages.size() + " • USB conectado";
+        indicator.setText(message); indicator.setTextColor(disconnected || unavailable || age >= 3 ? 0xffffbe68 : accent); indicator.setContentDescription(message + ". Toque para ajuda de conexão");
+    }
     @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); handler.post(tick); }
     @Override protected void onDetachedFromWindow() { handler.removeCallbacks(tick); super.onDetachedFromWindow(); }
     private void sample(ArrayList<Float> history, double value) { if (history.size() == 60) history.remove(0); history.add(Double.isNaN(value) ? Float.NaN : (float)value); }
@@ -85,7 +93,7 @@ final class LayoutPanel extends LinearLayout {
 
     void update(JSONObject data) {
         payload = data;
-        long epoch = data.optLong("epochMs", 0); if (epoch > 0 && epoch != hostEpoch) { hostEpoch = epoch; hostElapsed = android.os.SystemClock.elapsedRealtime(); hostOffset = data.optInt("utcOffsetMs", 0); }
+        long epoch = data.optLong("epochMs", 0); if (epoch > 0 && epoch != hostEpoch) { hostEpoch = epoch; hostElapsed = android.os.SystemClock.elapsedRealtime(); hostOffset = data.optInt("utcOffsetMs", 0); if (!data.optBoolean("agentOffline") && !data.isNull("pc")) lastTelemetry = hostElapsed; }
         JSONObject pc = data.optJSONObject("pc"), graphics = pc == null ? null : pc.optJSONObject("gpu");
         if (pc != null) { sample(cpu, pc.optDouble("cpu", Double.NaN)); sample(gpu, graphics == null ? Double.NaN : graphics.optDouble("util", Double.NaN));
             double total = pc.optDouble("ramTotalGb", Double.NaN); sample(ram, total > 0 ? pc.optDouble("ramUsedGb", Double.NaN) * 100 / total : Double.NaN);
@@ -118,7 +126,7 @@ final class LayoutPanel extends LinearLayout {
             rebuild();
         }
         disconnected = false;
-        if (!pages.isEmpty()) { boolean unavailable = data.optBoolean("agentOffline"); indicator.setText(unavailable ? "PC indisponível • dados anteriores" : (pageIndex + 1) + " / " + pages.size() + "    •    USB conectado"); indicator.setTextColor(unavailable ? 0xffffbe68 : accent); }
+        updateIndicator();
         for (Card card : cards) card.refresh(data);
         String result = data.optString("result", ""); if ("null".equals(result)) result = "";
         if (result.length() > 0 && !result.equals(previousResult)) Toast.makeText(activity, result, Toast.LENGTH_LONG).show(); previousResult = result;
@@ -155,7 +163,7 @@ final class LayoutPanel extends LinearLayout {
         title.setTextColor(colors.get("title", 0xfff1f7ff));
         activity.styleButton(previousButton, colors); activity.styleButton(nextButton, colors); activity.styleButton(dashboardButton, colors);
         activity.icon(previousButton, "back", "Página anterior", colors.get("icon", 0xffeaf4ff)); activity.icon(nextButton, "forward", "Próxima página", colors.get("icon", 0xffeaf4ff));
-        title.setText(page.optString("title", selectedId)); title.setContentDescription("Página " + page.optString("title", selectedId) + ". Toque para escolher outra página"); if (disconnected) offline(); else { boolean unavailable = payload.optBoolean("agentOffline"); indicator.setText(unavailable ? "PC indisponível • dados anteriores" : (pageIndex + 1) + " / " + pages.size() + "    •    USB conectado"); indicator.setTextColor(unavailable ? 0xffffbe68 : accent); }
+        title.setText(page.optString("title", selectedId)); title.setContentDescription("Página " + page.optString("title", selectedId) + ". Toque para escolher outra página"); updateIndicator();
         JSONObject display = payload.optJSONObject("layout").optJSONObject("display");
         boolean portrait = getResources().getDisplayMetrics().heightPixels > getResources().getDisplayMetrics().widthPixels * 1.05;
         boolean tabletRows = display != null && display.optBoolean("tabletRows");

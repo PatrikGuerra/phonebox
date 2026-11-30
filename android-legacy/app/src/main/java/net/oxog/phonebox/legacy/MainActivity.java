@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
     private final Handler handler = new Handler();
     private final Runnable checkConnection = new Runnable() {
         public void run() {
-            if (lastUpdate != 0 && System.currentTimeMillis() - lastUpdate > 10000) {
+            if (lastUpdate != 0 && android.os.SystemClock.elapsedRealtime() - lastUpdate > 10000) {
                 lastUpdate = 0;
                 synchronized (MainActivity.this) { pending.clear(); }
                 status.setText("●  AGUARDANDO USB");
@@ -110,11 +110,11 @@ public class MainActivity extends Activity {
         return s.toString();
     }
     private synchronized String takeCommand() {
-        if (lastUpdate != 0 && System.currentTimeMillis() - lastUpdate > 3000) pending.clear();
+        if (lastUpdate != 0 && android.os.SystemClock.elapsedRealtime() - lastUpdate > 3000) pending.clear();
         return pending.isEmpty() ? "" : pending.remove(0);
     }
     synchronized void queue(String value) {
-        if (!originalVisible && (!agentOnline || lastUpdate == 0 || System.currentTimeMillis() - lastUpdate > 3000)) { Toast.makeText(this, "PC desconectado", Toast.LENGTH_SHORT).show(); return; }
+        if (!originalVisible && (!agentOnline || lastUpdate == 0 || android.os.SystemClock.elapsedRealtime() - lastUpdate > 3000)) { Toast.makeText(this, "PC desconectado", Toast.LENGTH_SHORT).show(); return; }
         if (pending.size() >= 16) { Toast.makeText(this, "Aguarde os comandos anteriores", Toast.LENGTH_SHORT).show(); return; }
         pending.add(value);
     }
@@ -368,7 +368,7 @@ public class MainActivity extends Activity {
             .put("protocol", 2).put("layoutRevision", layoutPanel.revision())
             .put("page", showingLayouts && layoutVisible ? layoutPanel.currentPage() : "__dashboard__").put("stacks", new JSONObject(layoutPanel.currentStacks())).put("instanceId", instanceId).toString();
         out.println(new JSONObject().put("data", response).put("mac", mac("tablet:" + challenge + ":" + response)).toString());
-        lastUpdate = System.currentTimeMillis();
+        lastUpdate = android.os.SystemClock.elapsedRealtime();
         runOnUiThread(new Runnable() { public void run() { render(payload); } });
         }
     }
