@@ -126,6 +126,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .wb-del { position: absolute; top: 4px; right: 4px; z-index: 3; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: rgba(239, 68, 68, .85); color: #fff; font: 600 15px/22px system-ui; cursor: pointer; opacity: 0; transition: opacity .12s; }
 .wb:hover .wb-del, .wb.sel .wb-del, .wb-del:focus-visible { opacity: 1; }
 .wb-del:hover { background: #ef4444; }
+.wb-dup { right: 30px; background: color-mix(in srgb, var(--accent) 85%, transparent); color: var(--accent-ink, #04130f); font-size: 13px; }
+.wb-dup:hover { background: var(--accent); }
 .ed-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .palette { display: grid; grid-template-columns: 1fr; gap: 2px; max-height: 620px; overflow-y: auto; }
 .pal-cat { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin: 10px 0 2px 8px; }
@@ -1909,6 +1911,15 @@ function fitPreview() {
   fitPreviewFrame($('previewBox'), previewFrame, previewViewport(editorScreen()));
 }
 
+/** A copy of a widget in the first free spot, selected; shared by the inspector and the grid's copy button. */
+function duplicateWidget(p, w, d) {
+  const spot = newWidgetSpot(p, w.w, w.h, d.minW, d.minH);
+  if (!spot) { toast(t('s.js.noFreeSpaceCopy'), true); return; }
+  const copy = { ...JSON.parse(JSON.stringify(w)), id: '', ...spot };
+  if (!spot.upright) delete copy.upright;
+  p.widgets.push(copy); selWidget = p.widgets.length - 1; renderCanvas(); renderInspector(); changed();
+}
+
 /**
  * Draws the page on the screen being edited. Upright, a page without a layout of its own shows the automatic one,
  * exactly as the panel packs it (its columns, and as many rows as it takes). plan: while a drag on that automatic
@@ -1943,7 +1954,10 @@ function renderCanvas(plan = null) {
       h('span', { class: 'rz', title: 'Resize' }),
       h('button', { type: 'button', class: 'wb-del', title: t('s.js.remove'), 'aria-label': t('s.js.remove') + ': ' + d.name,
         onpointerdown: (e) => e.stopPropagation(), // a press on the delete button must not start a drag
-        onclick: (e) => { e.stopPropagation(); p.widgets.splice(i, 1); tidyUpright(p); selWidget = -1; renderCanvas(); renderInspector(); changed(); } }, '×'));
+        onclick: (e) => { e.stopPropagation(); p.widgets.splice(i, 1); tidyUpright(p); selWidget = -1; renderCanvas(); renderInspector(); changed(); } }, '×'),
+      h('button', { type: 'button', class: 'wb-del wb-dup', title: t('s.js.dup'), 'aria-label': t('s.js.dup') + ': ' + d.name,
+        onpointerdown: (e) => e.stopPropagation(),
+        onclick: (e) => { e.stopPropagation(); duplicateWidget(p, w, d); } }, '⧉'));
     el.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${hh} / span ${ww}`;
     el.addEventListener('pointerdown', (e) => startDrag(e, w, i, e.target.classList.contains('rz') ? 'resize' : 'move'));
 
@@ -2126,13 +2140,7 @@ function renderInspector() {
           tidyUpright(p); // the last widget off: the page is arranged automatically again
           renderCanvas(); renderInspector(); changed();
         } }, t('s.js.leaveOffUpright'))] : []),
-        h('button', { class: 'btn sm', onclick: () => {
-          const spot = newWidgetSpot(p, w.w, w.h, d.minW, d.minH);
-          if (!spot) { toast(t('s.js.noFreeSpaceCopy'), true); return; }
-          const copy = { ...JSON.parse(JSON.stringify(w)), id: '', ...spot };
-          if (!spot.upright) delete copy.upright;
-          p.widgets.push(copy); selWidget = p.widgets.length - 1; renderCanvas(); renderInspector(); changed();
-        } }, t('s.js.dup')),
+        h('button', { class: 'btn sm', onclick: () => duplicateWidget(p, w, d) }, t('s.js.dup')),
         h('button', { class: 'btn sm danger', onclick: () => { p.widgets.splice(selWidget, 1); tidyUpright(p); selWidget = -1; renderCanvas(); renderInspector(); changed(); } }, t('s.js.remove')))),
     h('p', { class: 'hint', style: { margin: '0 0 12px' } }, d.desc),
     ...d.options.filter((o) => optionShown(w, d, o)).flatMap((o) => [...(o.section ? [h('h4', { class: 'opt-section' }, o.section)] : []), optionField(w, o)]),

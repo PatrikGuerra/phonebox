@@ -421,7 +421,7 @@ class ProcessIcons:
     def update(self, groups):
         """New icons to send now (name -> base64 PNG) for the given process groups."""
         fresh = {}
-        for group in groups[:20]:
+        for group in groups[:30]:
             name = group.get("name")
             if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9._ -]{1,64}", name) or not group.get("hasIcon"):
                 continue
@@ -557,7 +557,9 @@ class SnapshotCollector:
                         "micsToUnmute": raw.get("micsToUnmute", 0), "media": [{k: item.get(k) for k in ("id", "name", "title", "playing", "position", "duration", "canSeek")} for item in raw.get("media", [])[:20]],
                         "monitors": [{k: item.get(k) for k in ("id", "name", "brightness")} for item in raw.get("monitors", [])[:20]],
                         "powerPlans": [{k: item.get(k) for k in ("id", "name", "state", "available")} for item in raw.get("powerPlans", [])[:20]]}
-        processes = optional("/api/procs?top=10", {}).get("groups", []) if wants({"processes", "topprocs"}) or time.monotonic() < self.procs_until else []  # stat/chart/meters ask for it on a tap
+        raw_procs = optional("/api/procs?top=30", {}) if wants({"processes", "topprocs"}) or time.monotonic() < self.procs_until else {}  # stat/chart/meters ask for it on a tap
+        processes = raw_procs.get("groups", [])[:30]
+        procs_summary = {"total": raw_procs.get("total"), "apps": raw_procs.get("groupCount")} if raw_procs else None
         if wants({"docker"}):
             raw = optional("/api/docker", {}); snap = raw.get("snapshot") or {}
             controls["docker"] = {"control": bool(raw.get("control")), "snapshot": {
@@ -594,7 +596,7 @@ class SnapshotCollector:
         sun = self.environment.update(config, "sun") if wants({"sun"}) else None
         air = self.environment.update(config, "air") if wants({"air"}) else None
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "host": state.get("host"), "update": state.get("update"), "media": media, "mediaArt": art, "shortcuts": shortcuts,
-                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media"}) else None, "processes": processes, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "obs": obs, "weather": self.weather.value,
+                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media"}) else None, "processes": processes, "procsSummary": procs_summary, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "obs": obs, "weather": self.weather.value,
                    "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:], "batteries": batteries, "sun": sun, "air": air,
                    "htmlPush": html_push, "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,
                    "meetingObs": state.get("obs") if wants({"meeting-status", "onair"}) else None,

@@ -359,10 +359,10 @@ class BridgeTest(unittest.TestCase):
         collector = bridge.SnapshotCollector()
         with patch("bridge.api", side_effect=fake):
             collector.collect("home")
-            self.assertNotIn("/api/procs?top=10", calls)
+            self.assertNotIn("/api/procs?top=30", calls)
             self.assertNotIn("/api/calendar", calls)
             calls.clear(); collector.collect("work")
-            self.assertIn("/api/procs?top=10", calls)
+            self.assertIn("/api/procs?top=30", calls)
             self.assertIn("/api/calendar", calls)
             self.assertNotIn("/api/controls/state", calls)
 

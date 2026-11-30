@@ -276,6 +276,12 @@ public class MainActivity extends Activity {
         if (!lightTried) { lightTried = true; try { lightFace = Typeface.createFromAsset(getAssets(), "fonts/Roboto-Light.ttf"); } catch (RuntimeException e) { lightFace = null; } }
         return lightFace == null ? Typeface.DEFAULT : lightFace;
     }
+    /** A Lucide glyph as a drawable (for spans and image views), or null when the font or the name is missing. */
+    android.graphics.drawable.Drawable lucide(String name, int size, int color) {
+        if (lucideUnavailable) return null;
+        if (lucideIcons == null) try { lucideIcons = new LucideIcons(this); } catch (Exception e) { lucideUnavailable = true; return null; }
+        return lucideIcons.icon(name, size, color);
+    }
     void configuredIcon(Button button, String configured) {
         configuredIcon(button, configured, 0xffeaf4ff);
     }

@@ -452,7 +452,6 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("sessions")) limitation = "aprovações e detalhes interativos";
         else if (type.equals("github")) limitation = "detalhes e ações do GitHub";
         else if (type.equals("obs") || type.equals("obs-recording") || type.equals("obs-scenes")) limitation = "controles avançados do OBS";
-        else if (type.equals("processes") || type.equals("topprocs")) limitation = "mais de dez processos";
         else if (type.equals("shortcuts") || type.equals("button")) limitation = "pressão longa e estados";
         else if (type.equals("timer") || type.equals("pomodoro")) limitation = "alarme em outras páginas";
         if (limitation.length() > 0) { if (unsupported.length() > 0) unsupported.append(", "); unsupported.append(limitation); }
@@ -1155,42 +1154,18 @@ final class LayoutPanel extends LinearLayout {
         void askProcesses() { procAsked = android.os.SystemClock.elapsedRealtime(); activity.queue("action:{\"kind\":\"procs\"}"); }
         void showProcesses(boolean byCpu) {
             procByCpu = byCpu; askProcesses();
-            android.widget.FrameLayout dim = new android.widget.FrameLayout(activity); dim.setBackgroundColor(0xb3000000);
-            LinearLayout sheet = new LinearLayout(activity); sheet.setOrientation(VERTICAL); int pad = activity.dp(16); sheet.setPadding(pad, activity.dp(12), pad, pad);
-            android.graphics.drawable.GradientDrawable card = new android.graphics.drawable.GradientDrawable(); card.setColor(colors.get("surface", 0xff111316)); card.setCornerRadius(activity.dp(18)); card.setStroke(activity.dp(1), colors.get("border", 0xff26292e)); activity.background(sheet, card);
-            sheet.setClickable(true); // taps on the card must not reach the backdrop
-            LinearLayout head = new LinearLayout(activity); head.setGravity(Gravity.CENTER_VERTICAL); sheet.addView(head, new LayoutParams(-1, -2));
-            head.addView(pageText("PROCESSOS", 12, colors.get("title", metricColor(byCpu ? "cpu" : "ram")), true));
-            TextView sub = pageText(byCpu ? "por CPU" : "por memória", 12, 0xff91a8be, false); sub.setPadding(activity.dp(8), 0, 0, 0); head.addView(sub, new LayoutParams(0, -2, 1));
-            Button close = activity.actionButton(""); activity.flatButton(close); activity.configuredIcon(close, "lucide:x", colors.get("mutedText", 0xff8a94a3)); if (close.getText().length() == 0) close.setText("×"); close.setContentDescription("Fechar"); head.addView(close, new LayoutParams(activity.dp(40), activity.dp(40)));
-            procRows = new LinearLayout(activity); procRows.setOrientation(VERTICAL); LayoutParams rowsSpace = new LayoutParams(-1, -2); rowsSpace.topMargin = activity.dp(6); sheet.addView(procRows, rowsSpace);
-            int width = Math.min(activity.dp(560), (int)(LayoutPanel.this.getWidth() * .9f));
-            android.widget.FrameLayout.LayoutParams at = new android.widget.FrameLayout.LayoutParams(width, -2, Gravity.CENTER); dim.addView(sheet, at);
-            final android.widget.PopupWindow popup = new android.widget.PopupWindow(dim, -1, -1, true); procDialog = popup;
-            popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0)); // needed for Back to close it on Android 2.3
-            OnClickListener dismiss = new OnClickListener() { public void onClick(View v) { popup.dismiss(); } }; dim.setOnClickListener(dismiss); close.setOnClickListener(dismiss);
-            fillProcesses(); popup.showAtLocation(LayoutPanel.this, Gravity.CENTER, 0, 0);
+            android.widget.PopupWindow[] holder = new android.widget.PopupWindow[1];
+            LinearLayout sheet = sheet(holder, "PROCESSOS", byCpu ? "por CPU" : "por memória", colors.get("title", metricColor(byCpu ? "cpu" : "ram")), activity.dp(560));
+            procRows = (LinearLayout)sheet.getChildAt(1); procDialog = holder[0];
+            fillProcesses(); procDialog.showAtLocation(LayoutPanel.this, Gravity.CENTER, 0, 0);
         }
         void fillProcesses() {
             JSONArray list = payload == null ? null : payload.optJSONArray("processes"); ArrayList<JSONObject> rows = new ArrayList<JSONObject>();
             if (list != null) for (int i = 0; i < list.length(); i++) if (list.optJSONObject(i) != null) rows.add(list.optJSONObject(i));
-            final String field = procByCpu ? "cpu" : "memMb";
-            Collections.sort(rows, new Comparator<JSONObject>() { public int compare(JSONObject a, JSONObject b) { return Double.compare(b.optDouble(field, 0), a.optDouble(field, 0)); } });
             if (rows.isEmpty()) { if (procRows.getChildCount() == 0) procRows.addView(pageText("Carregando...", 14, 0xff91a8be, false)); return; } // keep the last list while a new one is on its way
             String key = rows.toString() + procIcons.size(); if (key.equals(procRows.getTag())) return; procRows.setTag(key); procRows.removeAllViews(); // redraw when an icon arrives
-            double top = Math.max(procByCpu ? 1 : 64, rows.get(0).optDouble(field, 0)); int color = metricColor(procByCpu ? "cpu" : "ram");
-            for (JSONObject p : rows) {
-                LinearLayout item = new LinearLayout(activity); item.setOrientation(VERTICAL); LayoutParams space = new LayoutParams(-1, -2); space.topMargin = activity.dp(8);
-                LinearLayout line = new LinearLayout(activity); line.setGravity(Gravity.CENTER_VERTICAL); item.addView(line, new LayoutParams(-1, -2));
-                android.graphics.Bitmap bitmap = procIcon(p.optString("name")); android.widget.ImageView icon = new android.widget.ImageView(activity); LayoutParams iconSize = new LayoutParams(activity.dp(20), activity.dp(20)); iconSize.rightMargin = activity.dp(10);
-                if (bitmap != null) icon.setImageBitmap(bitmap); line.addView(icon, iconSize); // keeps the column even before the icon arrives
-                TextView name = pageText(p.optString("title", p.optString("name")), 14, 0xffedf5ff, false); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END); line.addView(name, new LayoutParams(0, -2, 1));
-                String cpuText = p.optString("cpu", "--") + "%", memText = p.optString("memMb", "--") + " MB";
-                TextView other = pageText(procByCpu ? memText : cpuText, 12, 0xff91a8be, false); other.setPadding(activity.dp(10), 0, activity.dp(10), 0); line.addView(other);
-                TextView main = activity.text(procByCpu ? cpuText : memText, 14, color, true); main.setGravity(Gravity.RIGHT); line.addView(main, new LayoutParams(activity.dp(76), -2));
-                LayoutParams track = new LayoutParams(-1, activity.dp(4)); track.topMargin = activity.dp(4); item.addView(new Bar(activity, (float)Math.min(1, p.optDouble(field, 0) / top), color), track);
-                procRows.addView(item, space);
-            }
+            sortProcesses(rows, procByCpu); double top = Math.max(.1, rows.get(0).optDouble(procByCpu ? "cpu" : "memMb", 0)); int color = colors.get("title", metricColor(procByCpu ? "cpu" : "ram"));
+            for (int i = 0; i < Math.min(10, rows.size()); i++) { LayoutParams space = new LayoutParams(-1, activity.dp(42)); space.topMargin = activity.dp(6); procRows.addView(processRow(rows.get(i), procByCpu, top, color, true), space); }
         }
         void refresh(JSONObject data) {
             if (procDialog != null) { if (procDialog.isShowing()) { fillProcesses(); if (android.os.SystemClock.elapsedRealtime() - procAsked > 20000) askProcesses(); } else procDialog = null; }
@@ -1345,12 +1320,84 @@ final class LayoutPanel extends LinearLayout {
                 b.setOnClickListener(new OnClickListener() { public void onClick(View v) { int value = direction == 0 ? 0 : prefs.getInt(key, 0) + direction * step; prefs.edit().putInt(key, value).commit(); number.setText(String.valueOf(value)); } }); }
         }
         void renderProcesses(JSONObject data) {
-            JSONArray processes = data.optJSONArray("processes"); String key = processes == null ? "[]" : processes.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
-            if (processes != null) for (int i = 0; i < Math.min(10, processes.length()); i++) { JSONObject p = processes.optJSONObject(i); if (p == null) continue; final String id = p.optString("name");
-                TextView line = pageText(p.optString("title", id) + "  •  " + p.optString("cpu", "--") + "%  •  " + p.optString("memMb", "--") + " MB", 12, 0xffedf5ff, false); line.setPadding(0, activity.dp(4), 0, activity.dp(4)); content.addView(line);
-                if (!p.optBoolean("locked") && type.equals("processes") && options.optBoolean("allowKill", true)) line.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Encerrar processo?").setMessage("Encerrar " + id + "? Dados não salvos podem ser perdidos.").setPositiveButton("Encerrar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) { activity.send("kill", id, "", null, null); } }).setNegativeButton("Cancelar", null).show(); } });
+            // After the original's W.processes: pink title, totals, CPU/RAM switch, then cards in one or two columns.
+            final android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); final boolean byCpu = !"mem".equals(prefs.getString("procSort", "cpu"));
+            JSONArray groups = data.optJSONArray("processes"); JSONObject pc = data.optJSONObject("pc"), summary = data.optJSONObject("procsSummary");
+            float d = activity.getResources().getDisplayMetrics().density; int w = (int)((box.getWidth() - box.getPaddingLeft() - box.getPaddingRight()) / d), h = (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d);
+            int cols = w > 460 ? 2 : 1, rows = Math.max(1, (h - 46) / 42);
+            String key = (groups == null ? "" : groups.toString()) + byCpu + cols + rows + procIcons.size() + (pc == null ? "" : pc.optString("cpu") + pc.optString("ramUsedGb")); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            LinearLayout head = new LinearLayout(activity); head.setGravity(Gravity.CENTER_VERTICAL); content.addView(head, new LayoutParams(-1, -2));
+            if (caption.getContentDescription() == null) caption.setVisibility(GONE);
+            head.addView(pageText("PROCESSOS", 11, colors.get("title", 0xfff472b6), true));
+            String load = pc == null ? "" : byCpu ? (pc.isNull("cpu") ? "" : "CPU total " + Math.round(pc.optDouble("cpu")) + "% · ") : pc.optDouble("ramTotalGb", 0) > 0 ? "RAM total " + Math.round(pc.optDouble("ramUsedGb") * 100 / pc.optDouble("ramTotalGb")) + "% · " : "";
+            String count = summary == null || summary.isNull("total") ? "" : summary.optInt("total") + " processos" + (w > 380 && !summary.isNull("apps") ? " · " + summary.optInt("apps") + " apps · toque em um para detalhes" : "");
+            TextView sum = pageText(load + count, 12, 0xff91a8be, false); sum.setSingleLine(true); sum.setEllipsize(android.text.TextUtils.TruncateAt.END); sum.setPadding(activity.dp(10), 0, activity.dp(8), 0); head.addView(sum, new LayoutParams(0, -2, 1));
+            LinearLayout seg = new LinearLayout(activity); seg.setPadding(activity.dp(3), activity.dp(3), activity.dp(3), activity.dp(3)); activity.background(seg, activity.shape(0x0fffffff, 0x14ffffff)); head.addView(seg);
+            for (final String option : new String[] { "cpu", "mem" }) { boolean on = option.equals(byCpu ? "cpu" : "mem"); TextView b = pageText(option.equals("cpu") ? "CPU" : "RAM", 12, on ? 0xffedf5ff : 0xff91a8be, true); b.setPadding(activity.dp(14), activity.dp(5), activity.dp(14), activity.dp(5)); if (on) activity.background(b, activity.shape(0x1fffffff, 0)); b.setClickable(true);
+                b.setOnClickListener(new OnClickListener() { public void onClick(View v) { prefs.edit().putString("procSort", option).commit(); contentKey = ""; refresh(payload); } }); seg.addView(b); }
+            ArrayList<JSONObject> list = new ArrayList<JSONObject>(); if (groups != null) for (int i = 0; i < groups.length(); i++) if (groups.optJSONObject(i) != null) list.add(groups.optJSONObject(i));
+            if (list.isEmpty()) { TextView empty = pageText("Aguardando processos...", 13, 0xff91a8be, false); LayoutParams s = new LayoutParams(-1, -2); s.topMargin = activity.dp(10); content.addView(empty, s); return; }
+            sortProcesses(list, byCpu); int shown = Math.min(list.size(), cols * rows); double max = Math.max(.1, list.get(0).optDouble(byCpu ? "cpu" : "memMb", 0));
+            LinearLayout grid = new LinearLayout(activity); LayoutParams gs = new LayoutParams(-1, 0, 1); gs.topMargin = activity.dp(8); content.addView(grid, gs);
+            for (int c = 0; c < cols; c++) { LinearLayout col = new LinearLayout(activity); col.setOrientation(VERTICAL); LayoutParams cs = new LayoutParams(0, -1, 1); if (c > 0) cs.leftMargin = activity.dp(8); grid.addView(col, cs);
+                for (int r = 0; r < rows; r++) { int i = c * rows + r; if (i >= shown) break; final JSONObject p = list.get(i); View row = processRow(p, byCpu, max, colors.get("title", 0xfff472b6), true); LayoutParams rs = new LayoutParams(-1, 0, 1); if (r > 0) rs.topMargin = activity.dp(6); col.addView(row, rs);
+                    row.setClickable(true); row.setOnClickListener(new OnClickListener() { public void onClick(View v) { showProcessDetail(p); } }); }
+                for (int r = Math.max(0, shown - c * rows); r < rows; r++) { View filler = new View(activity); LayoutParams rs = new LayoutParams(-1, 0, 1); if (r > 0) rs.topMargin = activity.dp(6); col.addView(filler, rs); } } // keeps row height even when a column is short
+        }
+        void sortProcesses(ArrayList<JSONObject> list, final boolean byCpu) {
+            Collections.sort(list, new Comparator<JSONObject>() { public int compare(JSONObject a, JSONObject b) { int first = Double.compare(b.optDouble(byCpu ? "cpu" : "memMb", 0), a.optDouble(byCpu ? "cpu" : "memMb", 0)); return first != 0 || !byCpu ? first : Double.compare(b.optDouble("memMb", 0), a.optDouble("memMb", 0)); } });
+        }
+        String memText(double mb) { return mb >= 1024 ? String.format(java.util.Locale.US, "%.1f GB", mb / 1024) : Math.round(mb) + " MB"; }
+        /** One process like the original's .proc: icon, name with ×count and lock, a bar, the sorted value and the other one. */
+        View processRow(JSONObject p, boolean byCpu, double max, int color, boolean card) {
+            LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL);
+            if (card) { row.setPadding(activity.dp(10), activity.dp(4), activity.dp(10), activity.dp(4)); activity.background(row, activity.shape(0x0affffff, 0x14ffffff)); }
+            android.graphics.Bitmap bitmap = procIcon(p.optString("name")); android.widget.ImageView icon = new android.widget.ImageView(activity); int size = activity.dp(card ? 26 : 22); LayoutParams is = new LayoutParams(size, size); is.rightMargin = activity.dp(10); if (bitmap != null) icon.setImageBitmap(bitmap); row.addView(icon, is);
+            LinearLayout info = new LinearLayout(activity); info.setOrientation(VERTICAL); row.addView(info, new LayoutParams(0, -2, 1));
+            android.text.SpannableStringBuilder title = new android.text.SpannableStringBuilder(p.optString("title", p.optString("name"))); title.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, title.length(), 0);
+            int count = p.optInt("count", 1); if (count > 1) { int at = title.length(); title.append("  ×").append(String.valueOf(count)); title.setSpan(new android.text.style.ForegroundColorSpan(colors.get("mutedText", 0xff8a94a3)), at, title.length(), 0); title.setSpan(new android.text.style.RelativeSizeSpan(.86f), at, title.length(), 0); }
+            if (p.optBoolean("locked")) { android.graphics.drawable.Drawable lock = activity.lucide("lucide:lock", activity.dp(12), colors.get("mutedText", 0xff8a94a3)); if (lock != null) { title.append("  "); int at = title.length(); title.append("\ufffc"); title.setSpan(new CenteredIconSpan(lock), at, at + 1, 0); } }
+            TextView name = pageText("", 14, 0xffedf5ff, false); name.setText(title); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END); info.addView(name);
+            double value = p.optDouble(byCpu ? "cpu" : "memMb", 0); LayoutParams track = new LayoutParams(-1, activity.dp(3)); track.topMargin = activity.dp(4); info.addView(new Bar(activity, (float)Math.min(1, value / max), color), track);
+            LinearLayout nums = new LinearLayout(activity); nums.setOrientation(VERTICAL); nums.setGravity(Gravity.RIGHT); nums.setPadding(activity.dp(12), 0, 0, 0); row.addView(nums);
+            String cpu = String.format(java.util.Locale.US, "%.1f%%", p.optDouble("cpu", 0)), mem = memText(p.optDouble("memMb", 0));
+            TextView main = pageText(byCpu ? cpu : mem, 14, 0xffedf5ff, true); main.setGravity(Gravity.RIGHT); nums.addView(main);
+            TextView other = pageText(byCpu ? mem : cpu, 11, 0xff91a8be, false); other.setGravity(Gravity.RIGHT); nums.addView(other);
+            return row;
+        }
+        /** Details of one process in the panel's own sheet; ending it needs a second tap, like a confirmation. */
+        void showProcessDetail(final JSONObject p) {
+            final boolean canKill = type.equals("processes") && options.optBoolean("allowKill", true) && !p.optBoolean("locked");
+            final android.widget.PopupWindow[] holder = new android.widget.PopupWindow[1];
+            LinearLayout sheet = sheet(holder, p.optString("title", p.optString("name")).toUpperCase(java.util.Locale.getDefault()), p.optString("name"), colors.get("title", 0xfff472b6), activity.dp(420));
+            LinearLayout body = (LinearLayout)sheet.getChildAt(1);
+            body.addView(processRow(p, true, Math.max(.1, p.optDouble("cpu", 0)), colors.get("title", 0xfff472b6), false));
+            String facts = (p.optInt("count", 1) > 1 ? p.optInt("count") + " processos · " : "") + (p.optBoolean("locked") ? "protegido pelo PhoneBox" : canKill ? "pode ser encerrado" : "encerrar está desativado neste widget");
+            TextView info = pageText(facts, 12, 0xff91a8be, false); LayoutParams is = new LayoutParams(-1, -2); is.topMargin = activity.dp(10); body.addView(info, is);
+            if (canKill) {
+                final Button kill = activity.actionButton("Encerrar"); kill.setTextColor(0xfffca5a5); activity.background(kill, activity.shape(0x29ef4444, 0x66ef4444)); LayoutParams ks = new LayoutParams(-1, activity.dp(44)); ks.topMargin = activity.dp(12); body.addView(kill, ks);
+                kill.setOnClickListener(new OnClickListener() { boolean armed; public void onClick(View v) {
+                    if (!armed) { armed = true; kill.setText("Toque de novo para encerrar · dados não salvos se perdem"); return; }
+                    activity.send("kill", p.optString("name"), "", null, null); holder[0].dismiss(); } });
             }
-            if (content.getChildCount() == 0) content.addView(pageText("Sem processos", 12, 0xff91a8be, false));
+            holder[0].showAtLocation(LayoutPanel.this, Gravity.CENTER, 0, 0);
+        }
+        /** A dim backdrop with a dark card: header (title, subtitle, close) and an empty body at index 1. Tap outside, × or Back closes it. */
+        LinearLayout sheet(final android.widget.PopupWindow[] holder, String title, String subtitle, int color, int maxWidth) {
+            android.widget.FrameLayout dim = new android.widget.FrameLayout(activity); dim.setBackgroundColor(0xb3000000);
+            LinearLayout sheet = new LinearLayout(activity); sheet.setOrientation(VERTICAL); int pad = activity.dp(16); sheet.setPadding(pad, activity.dp(12), pad, pad);
+            android.graphics.drawable.GradientDrawable card = new android.graphics.drawable.GradientDrawable(); card.setColor(colors.get("surface", 0xff111316)); card.setCornerRadius(activity.dp(18)); card.setStroke(activity.dp(1), colors.get("border", 0xff26292e)); activity.background(sheet, card);
+            sheet.setClickable(true); // taps on the card must not reach the backdrop
+            LinearLayout head = new LinearLayout(activity); head.setGravity(Gravity.CENTER_VERTICAL); sheet.addView(head, new LayoutParams(-1, -2));
+            TextView t = pageText(title, 12, color, true); t.setSingleLine(true); t.setEllipsize(android.text.TextUtils.TruncateAt.END); head.addView(t, new LayoutParams(-2, -2));
+            TextView sub = pageText(subtitle, 12, 0xff91a8be, false); sub.setSingleLine(true); sub.setEllipsize(android.text.TextUtils.TruncateAt.END); sub.setPadding(activity.dp(8), 0, 0, 0); head.addView(sub, new LayoutParams(0, -2, 1));
+            Button close = activity.actionButton(""); activity.flatButton(close); activity.configuredIcon(close, "lucide:x", colors.get("mutedText", 0xff8a94a3)); if (close.getText().length() == 0) close.setText("×"); close.setContentDescription("Fechar"); head.addView(close, new LayoutParams(activity.dp(40), activity.dp(40)));
+            LinearLayout body = new LinearLayout(activity); body.setOrientation(VERTICAL); LayoutParams bs = new LayoutParams(-1, -2); bs.topMargin = activity.dp(6); sheet.addView(body, bs);
+            int width = Math.min(maxWidth, (int)(LayoutPanel.this.getWidth() * .9f)); dim.addView(sheet, new android.widget.FrameLayout.LayoutParams(width, -2, Gravity.CENTER));
+            final android.widget.PopupWindow popup = new android.widget.PopupWindow(dim, -1, -1, true); holder[0] = popup;
+            popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0)); // needed for Back to close it on Android 2.3
+            OnClickListener dismiss = new OnClickListener() { public void onClick(View v) { popup.dismiss(); } }; dim.setOnClickListener(dismiss); close.setOnClickListener(dismiss);
+            return sheet;
         }
         void renderAudio(JSONObject data) {
             if (adjusting) return; JSONObject controls = data.optJSONObject("controls"), audio = controls == null ? null : controls.optJSONObject("audio"); String key = audio == null ? "{}" : audio.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
