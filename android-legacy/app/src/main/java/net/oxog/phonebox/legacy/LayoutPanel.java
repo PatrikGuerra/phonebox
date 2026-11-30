@@ -1129,8 +1129,9 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("meters")) sort = "mem";
             if (sort == null) return;
             final boolean byCpu = sort.equals("cpu");
+            OnClickListener open = new OnClickListener() { public void onClick(View v) { showProcesses(byCpu); } };
             box.setClickable(true); box.setContentDescription((byCpu ? "Processador" : "Memória") + ". Toque para ver os processos");
-            box.setOnClickListener(new OnClickListener() { public void onClick(View v) { showProcesses(byCpu); } });
+            box.setOnClickListener(open); content.setOnClickListener(open); // the ScrollView takes touches on the content, so it needs its own listener
         }
         AlertDialog procDialog; boolean procByCpu;
         void showProcesses(boolean byCpu) {
