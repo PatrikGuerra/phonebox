@@ -103,6 +103,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .seg button { border: 0; background: var(--panel); padding: 6px 13px; cursor: pointer; font: inherit; font-size: 13px; color: var(--text); }
 .seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 #pageEditor.live .layout-hint { display: none; }
+#pageEditor.both .preview { margin-top: 12px; }
 .preview { position: relative; aspect-ratio: 780 / 360; overflow: hidden; border-radius: 10px; background: #000; }
 .preview iframe { position: absolute; left: 0; top: 0; width: 780px; height: 360px; border: 0; transform-origin: 0 0; }
 .phone { width: 100%; max-width: 860px; padding: 14px 18px; border-radius: 28px; background: #06080b; border: 1px solid #22262e; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
@@ -526,7 +527,7 @@ nav a.on::before { color: var(--accent); }
           <div id="peHead"></div>
           <div id="stage">
             <div class="stage-bar">
-              <div class="seg" id="stageSeg"><button data-v="layout" class="on" data-i18n="s.pages.layout">Layout</button><button data-v="live" data-i18n="s.pages.livePreview">Live preview</button></div>
+              <div class="seg" id="stageSeg"><button data-v="layout" class="on" data-i18n="s.pages.layout">Layout</button><button data-v="live" data-i18n="s.pages.livePreview">Live preview</button><button data-v="both" data-i18n="s.pages.both">Both</button></div>
               <div class="seg" id="screenSeg" role="group" aria-label="Screen">
                 <button type="button" data-screen="phone" class="on" data-i18n="s.pages.screen.phone">Phone</button>
                 <button type="button" data-screen="tablet" data-i18n="s.pages.screen.tablet">Tablet</button>
@@ -1483,7 +1484,7 @@ function previewViewport(fallback) {
 
 function syncPreviewDeviceSelectors() {
   for (const select of document.querySelectorAll('.preview-device')) {
-    select.hidden = !previewPhones.length || (select.closest('#stage') && stageMode !== 'live');
+    select.hidden = !previewPhones.length || (select.closest('#stage') && stageMode === 'layout');
     select.setAttribute('aria-label', t('s.phones.title'));
     select.replaceChildren(h('option', { value: '' }, tl('Automatic')),
       ...previewPhones.map(p => h('option', { value: p.id }, p.name || p.model || p.id)));
@@ -1792,20 +1793,22 @@ function renderPageEditor() {
 // The real panel (served by the agent at /panel/) in an iframe, fed the unsaved settings, so you see live data in the
 // layout you are editing. The iframe is created once and only hidden, so it does not reload while you edit.
 let stageMode = 'layout', previewFrame = null, previewReady = false, previewTimer = 0;
-try { stageMode = localStorage.getItem('pb-stage') === 'live' ? 'live' : 'layout'; } catch (_) {}
+try { const saved = localStorage.getItem('pb-stage'); stageMode = saved === 'live' || saved === 'both' ? saved : 'layout'; } catch (_) {}
 
+// 'both' keeps the layout grid editable and shows the live preview under it, updated on every change.
 function setStage(mode) {
   stageMode = mode;
   try { localStorage.setItem('pb-stage', mode); } catch (_) {}
   for (const b of $('stageSeg').children) b.classList.toggle('on', b.dataset.v === mode);
-  const live = mode === 'live';
+  const live = mode === 'live', preview = mode !== 'layout';
   $('canvas').hidden = live;
-  $('previewBox').hidden = !live;
+  $('previewBox').hidden = !preview;
   $('pageEditor').classList.toggle('live', live);
+  $('pageEditor').classList.toggle('both', mode === 'both');
   const device = $('stage').querySelector('.preview-device');
-  device.hidden = !live || !previewPhones.length;
+  device.hidden = !preview || !previewPhones.length;
   updateStageText();
-  if (live && !previewFrame) {
+  if (preview && !previewFrame) {
     previewFrame = h('iframe', { src: '../panel/?preview=1' });
     updateStageText();
     $('previewBox').appendChild(previewFrame);
@@ -1813,14 +1816,14 @@ function setStage(mode) {
     new ResizeObserver(fitPreview).observe($('previewBox'));
     fitPreview();
   }
-  if (live) queuePreview();
+  if (preview) queuePreview();
 }
 
 function updateStageText() {
   const translate = window.PhoneBoxI18n.tc;
   $('stageHint').textContent = stageMode === 'live'
     ? translate('The real panel with your unsaved changes and live data: tap and swipe it like the phone. Switch back to Layout to move widgets.')
-    : '';
+    : stageMode === 'both' ? translate('Move and resize widgets above; the live preview below follows every change.') : '';
   if (previewFrame) previewFrame.title = translate('Live preview of the panel');
 }
 
@@ -1830,7 +1833,7 @@ function sendPreview() {
   // the settings file has no wallpaper revision (the agent adds it for the phone): the preview gets the picture shown
   // here, so the darkening and blur being edited can be seen on it
   config.wallpaperRev = wallpaperShown;
-  if (previewFrame && previewReady && stageMode === 'live')
+  if (previewFrame && previewReady && stageMode !== 'layout')
     previewFrame.contentWindow.postMessage({ type: 'phonebox-preview', config, page: selPage }, location.origin);
   if (appearancePreviewFrame && appearancePreviewReady)
     appearancePreviewFrame.contentWindow.postMessage({ type: 'phonebox-preview', config, page: Number($('appearancePreviewPage')?.value || 0) }, location.origin);
@@ -2824,7 +2827,7 @@ async function loadPhones(renderList = true) {
 }
 
 setInterval(() => {
-  if (stageMode === 'live' || appearancePreviewFrame?.parentElement?.hidden === false) loadPhones(false);
+  if (stageMode !== 'layout' || appearancePreviewFrame?.parentElement?.hidden === false) loadPhones(false);
 }, 5000);
 function renderPhones() {
   cfg.phones ??= [];
