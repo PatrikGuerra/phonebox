@@ -195,7 +195,8 @@ final class LayoutPanel extends LinearLayout {
         if (icon != null) { if (icon.getBounds().isEmpty()) icon.setBounds(0, 0, activity.dp(18), activity.dp(18)); badge.setCompoundDrawables(icon, null, null, null); badge.setCompoundDrawablePadding(activity.dp(8)); }
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(); bg.setColor(0xf2181b20); bg.setCornerRadius(activity.dp(20)); bg.setStroke(activity.dp(1), 0x24ffffff); activity.background(badge, bg);
         pageBadge = new android.widget.PopupWindow(badge, -2, -2, false); pageBadge.setTouchable(false);
-        pageBadge.showAtLocation(this, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, activity.dp(16));
+        int[] at = new int[2]; getLocationOnScreen(at); // below the status bar, over the panel's top edge
+        pageBadge.showAtLocation(this, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, at[1] + activity.dp(12));
         android.view.animation.AnimationSet in = new android.view.animation.AnimationSet(true);
         in.addAnimation(new android.view.animation.TranslateAnimation(0, 0, -activity.dp(30), 0)); in.addAnimation(new android.view.animation.AlphaAnimation(0, 1)); in.setDuration(220); badge.startAnimation(in);
         handler.postDelayed(fadeBadge, 1300);
