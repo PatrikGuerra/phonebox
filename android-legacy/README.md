@@ -15,7 +15,7 @@ Widgets e opções ainda não adaptados são indicados na tela. O último layout
 
 O Smart Stack usa os componentes e a ordem configurados no editor. Notas dentro de um Stack são exibidas, mas não podem ser editadas porque o agente ainda não suporta esse caminho. Baterias e dados ambientais são buscados pelo PC apenas quando aparecem no painel; clima e qualidade do ar exigem coordenadas válidas e acesso ao Open-Meteo. O widget de mídia recebe apenas uma miniatura limitada quando a capa muda; não há streaming de tela.
 
-O painel nativo usa ícones desenhados no dispositivo, botões com estados de toque e indicadores de conexão com texto e cor. Os temas, a cor de destaque e a aparência continuam definidos no editor do PC. O gráfico exibe até cinco métricas com legenda; CPU, GPU e RAM usam percentual, enquanto cada linha de rede tem escala própria em KiB/s. O acabamento não usa animações.
+O painel nativo usa ícones desenhados no dispositivo, botões com estados de toque e indicadores de conexão com texto e cor. Os temas, a cor de destaque e a aparência continuam definidos no editor do PC. O gráfico exibe até cinco métricas com legenda; CPU, GPU e RAM usam percentual, enquanto download e upload compartilham uma escala em KiB/s. Em cartões pequenos, role o conteúdo para ver todas as legendas. O acabamento não usa animações.
 
 Cada página pode substituir cores do tema global no editor do PC. Uso, campos, limites e recuperação de versões anteriores estão em [Cores por página](docs/cores-por-pagina.md).
 

@@ -297,8 +297,9 @@ final class LayoutPanel extends LinearLayout {
         private ArrayList<Float> values(String metric) { return metric.equals("gpu") ? gpu : metric.equals("ram") ? ram : metric.equals("down") ? down : metric.equals("up") ? up : cpu; }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas); paint.setColor(0xff34495d); paint.setStrokeWidth(activity.dp(1)); canvas.drawLine(0, getHeight() / 2, getWidth(), getHeight() / 2, paint);
-            for (int k = 0; k < Math.min(5, metrics.length()); k++) { String metric = metrics.optString(k, "cpu"); ArrayList<Float> history = values(metric); float scale = metric.equals("down") || metric.equals("up") ? 1 : 100;
-                if (metric.equals("down") || metric.equals("up")) for (float v : history) if (!Float.isNaN(v)) scale = Math.max(scale, v);
+            float networkScale = 1;
+            for (int k = 0; k < Math.min(5, metrics.length()); k++) { String metric = metrics.optString(k, "cpu"); if (metric.equals("down") || metric.equals("up")) for (float v : values(metric)) if (!Float.isNaN(v)) networkScale = Math.max(networkScale, v); }
+            for (int k = 0; k < Math.min(5, metrics.length()); k++) { String metric = metrics.optString(k, "cpu"); ArrayList<Float> history = values(metric); float scale = metric.equals("down") || metric.equals("up") ? networkScale : 100;
                 paint.setColor(chartColor(k)); paint.setStrokeWidth(activity.dp(2));
                 for (int i = 1; i < history.size(); i++) { float a = history.get(i - 1), b = history.get(i); if (!Float.isNaN(a) && !Float.isNaN(b)) canvas.drawLine((i - 1) * getWidth() / 59f, getHeight() * (1 - Math.min(1, a / scale)), i * getWidth() / 59f, getHeight() * (1 - Math.min(1, b / scale)), paint); }
             }
@@ -365,7 +366,7 @@ final class LayoutPanel extends LinearLayout {
                     String label = metric.equals("down") ? "DOWNLOAD" : metric.equals("up") ? "UPLOAD" : metric.toUpperCase(java.util.Locale.US);
                     TextView item = activity.text("● " + label + (isNetwork ? " KiB/s" : " %"), 10, chartColor(i), true); legend.addView(item, new LayoutParams(-1, -2));
                 }
-                if (network) content.addView(pageText("Rede: escala por linha", 9, 0xffb6c7d7, false));
+                if (network) content.addView(pageText("Rede: escala compartilhada", 9, 0xffb6c7d7, false));
             }
             if (type.equals("analog")) { content.removeView(body); content.addView(new AnalogClock(options), new LayoutParams(-1, activity.dp(130))); }
             if (type.equals("stack")) initStack();

@@ -42,7 +42,7 @@ A propriedade opcional `palette` pertence à página e aceita cores opacas no fo
 }
 ```
 
-Campos omitidos conservam as cores do tema. A paleta é separada de `appearance`, portanto mudar ou restaurar um estilo de cartão não apaga as cores. As linhas do gráfico seguem a ordem das métricas escolhidas; o cliente legado mostra no máximo cinco, cada uma com legenda e unidade. As métricas disponíveis no legado são CPU, GPU, RAM, download e upload. A configuração da página, inclusive a paleta, faz parte da revisão do layout e do último layout salvo no tablet. Ao trocar de página, a paleta anterior é descartada; sem conexão, o último layout disponível continua visível com aviso de desconexão.
+Campos omitidos conservam as cores do tema. A paleta é separada de `appearance`, portanto mudar ou restaurar um estilo de cartão não apaga as cores. As linhas do gráfico seguem a ordem das métricas escolhidas; o cliente legado mostra no máximo cinco, cada uma com legenda e unidade. As métricas disponíveis no legado são CPU, GPU, RAM, download e upload. As linhas de rede compartilham uma escala, diferente da escala percentual. Em cartões pequenos, role o conteúdo para acessar todas as legendas. A configuração da página, inclusive a paleta, faz parte da revisão do layout e do último layout salvo no tablet. Ao trocar de página, a paleta anterior é descartada; sem conexão, o último layout disponível continua visível com aviso de desconexão.
 
 ## Compatibilidade e recuperação
 
