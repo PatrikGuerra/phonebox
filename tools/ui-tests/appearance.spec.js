@@ -48,7 +48,9 @@ test('page color editor saves, previews, and restores inheritance',async({page})
   await editor.locator('summary').click();
   await editor.getByLabel('Background', {exact:true}).fill('#123456');
   await editor.getByLabel('Main text', {exact:true}).fill('#111e30');
-  await expect(editor.getByText('Low text contrast', {exact:false})).toBeVisible();
+  await expect(editor.getByText('Low text contrast', {exact:false})).toContainText('Main text');
+  await editor.getByLabel('Chart line 2', {exact:true}).fill('#111e30');
+  await expect(editor.getByText('Low text contrast', {exact:false})).toContainText('Chart line 2');
   await editor.getByLabel('Main text', {exact:true}).locator('..').getByRole('button',{name:'Inherit',exact:true}).click();
   await page.locator('#stageSeg button[data-v="live"]').click();
   const preview = page.frameLocator('#previewBox iframe');
