@@ -938,7 +938,7 @@ final class LayoutPanel extends LinearLayout {
                 if (i > 0) { View line = new View(activity); line.setBackgroundColor(colors.get("border", 0x14ffffff)); row.addView(line, vertical ? new LayoutParams(-1, 1) : new LayoutParams(1, -1)); }
                 row.addView(col, vertical ? new LayoutParams(-1, 0, 1) : new LayoutParams(0, -1, 1));
                 TextView name = pageText(z[0].toUpperCase(java.util.Locale.getDefault()), 11, 0xff91a8be, true); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END); name.setGravity(Gravity.CENTER); col.addView(name);
-                TextView time = pageText(zone == null ? "??" : "", Math.max(18, Math.min(40, (vertical ? cell : Math.min(cell, (int)(box.getHeight() / d))) / 3)), 0xffedf5ff, false); time.setTypeface(activity.light()); time.setIncludeFontPadding(false); time.setGravity(Gravity.CENTER); time.setSingleLine(true); col.addView(time);
+                TextView time = pageText(zone == null ? "??" : "", Math.max(14, Math.min(40, (int)(Math.min(vertical ? box.getHeight() / Math.max(1, zones.size()) : box.getHeight(), vertical ? box.getWidth() : box.getWidth() / Math.max(1, zones.size())) / d * .3f))), 0xffedf5ff, false); time.setTypeface(activity.light()); time.setIncludeFontPadding(false); time.setGravity(Gravity.CENTER); time.setSingleLine(true); col.addView(time);
                 TextView sub = pageText(zone == null ? "fuso desconhecido" : "", Math.max(8, Math.min(11, (vertical ? 99 : cell) / 7)), 0xff91a8be, false); sub.setGravity(Gravity.CENTER); sub.setSingleLine(true); col.addView(sub); // fit "Amanhã, +5h" in narrow columns
                 if (zone == null) continue;
                 java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()); f.setTimeZone(zone); time.setText(f.format(new java.util.Date(now)));
@@ -972,7 +972,7 @@ final class LayoutPanel extends LinearLayout {
             boolean plugged = b != null && b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0; float temp = b == null ? 0 : b.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) / 10f;
             if (gaugeRing == null) { content.removeAllViews(); if (caption.getContentDescription() == null) caption.setVisibility(GONE);
                 gaugeRing = ringIn(content, 0xff84cc16); gaugeLabel = pageText("TABLET", 11, 0xff8a94a3, true); gaugeLabel.setGravity(Gravity.CENTER); content.addView(gaugeLabel, new LayoutParams(-1, -2));
-                gaugeSub = pageText("", 11, 0xff91a8be, false); gaugeSub.setGravity(Gravity.CENTER); content.addView(gaugeSub, new LayoutParams(-1, -2)); }
+                gaugeSub = pageText("", 11, 0xff91a8be, false); gaugeSub.setGravity(Gravity.CENTER); gaugeSub.setSingleLine(true); gaugeSub.setEllipsize(android.text.TextUtils.TruncateAt.END); content.addView(gaugeSub, new LayoutParams(-1, -2)); }
             int color = plugged ? 0xff22c55e : level <= 20 ? 0xffef4444 : level <= 40 ? 0xfff59e0b : 0xff84cc16;
             gaugeRing.set(Math.max(0, level), color, level < 0 ? "—" : String.valueOf(level), level < 0 ? "" : "%", -1); gaugeLabel.setTextColor(color);
             gaugeSub.setText((plugged ? "Carregando" : "Na bateria") + (temp > 0 ? " · " + Math.round(temp) + "°C" : "")); // Android 2.3 fonts have no ⚡ glyph
@@ -1079,7 +1079,8 @@ final class LayoutPanel extends LinearLayout {
             long d = target - nowMillis(); boolean past = d < 0; d = Math.abs(d); long days = d / 86400000, hrs = d % 86400000 / 3600000, mins = d % 3600000 / 60000, secs = d % 60000 / 1000;
             cdValue.setText((past ? "+" : "") + (days > 0 ? days + "d " + hrs + "h" : hrs > 0 ? String.format(java.util.Locale.US, "%dh %02dm", hrs, mins) : String.format(java.util.Locale.US, "%d:%02d", mins, secs)));
             cdValue.setTextColor(past ? colors.get("mutedText", 0xff8a94a3) : colors.get("text", 0xffeef2f6));
-            float hgt = box.getHeight() / activity.getResources().getDisplayMetrics().density; cdValue.setTextSize(Math.max(20, Math.min(56, hgt * .32f)));
+            float dens = activity.getResources().getDisplayMetrics().density, hgt = box.getHeight() / dens, wid = (box.getWidth() - box.getPaddingLeft() - box.getPaddingRight()) / dens;
+            cdValue.setTextSize(Math.max(16, Math.min(Math.min(56, hgt * .32f), wid / (cdValue.getText().length() * .5f + .5f)))); // fit the width too, like the original's cqw sizing
         }
         TextView cdValue, cdSub;
         void renderProgress() {
