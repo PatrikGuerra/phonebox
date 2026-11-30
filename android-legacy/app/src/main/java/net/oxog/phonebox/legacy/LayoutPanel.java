@@ -463,9 +463,9 @@ final class LayoutPanel extends LinearLayout {
             content.setGravity(centered ? Gravity.CENTER : Gravity.LEFT);
             clockTime = pageText("--:--", 48, colors.get("text", 0xffedf5ff), false);
             clockTime.setTextSize(48 * scale); clockTime.setSingleLine(true); content.addView(clockTime);
-            clockDate = pageText("", 15, 0xffb6c7d7, false); content.addView(clockDate);
+            clockDate = pageText("", 15, 0xffb6c7d7, false); clockDate.setTextSize(15 * scale); content.addView(clockDate);
             clockDate.setVisibility(options.optBoolean("date", true) ? VISIBLE : GONE);
-            clockWeather = pageText("", 14, 0xffedf5ff, false); content.addView(clockWeather);
+            clockWeather = pageText("", 14, 0xffedf5ff, false); clockWeather.setTextSize(14 * scale); content.addView(clockWeather);
             clockWeather.setVisibility(options.optBoolean("weather", true) ? VISIBLE : GONE);
             updateClock();
         }
@@ -489,7 +489,7 @@ final class LayoutPanel extends LinearLayout {
                 java.text.SimpleDateFormat date = new java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()); date.setTimeZone(hostZone()); clockDate.setText(date.format(now));
             }
             JSONObject wx = payload == null ? null : payload.optJSONObject("weather");
-            if (wx == null || wx.isNull("temperature")) clockWeather.setText("Clima indisponível");
+            if (wx == null || wx.isNull("temperature")) { clockWeather.setText("Clima indisponível"); clockWeather.setCompoundDrawables(null, null, null, null); clockWeather.setTag(null); }
             else { int code = wx.optInt("code", -1); String condition = code == 0 ? "Céu limpo" : code <= 3 && code >= 0 ? "Parcialmente nublado" : code == 45 || code == 48 ? "Neblina" : code >= 95 ? "Tempestade" : (code >= 71 && code <= 77 || code == 85 || code == 86) ? "Neve" : code >= 51 && code <= 67 || code >= 80 && code <= 82 ? "Chuva" : "Clima";
                 String icon = code == 0 || code == 1 ? "weather-sun" : condition.equals("Neve") ? "weather-snow" : condition.equals("Chuva") || condition.equals("Tempestade") ? "weather-rain" : "weather-cloud";
                 if (!icon.equals(clockWeather.getTag())) { clockWeather.setTag(icon); clockWeather.setCompoundDrawablePadding(activity.dp(6)); clockWeather.setCompoundDrawables(new PanelIcon(icon, colors.get("icon", accent), activity.dp(20)), null, null, null); }
