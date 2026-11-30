@@ -280,6 +280,31 @@ final class LayoutPanel extends LinearLayout {
     private static final String[] MOON_NAMES = { "Lua nova", "Crescente", "Quarto crescente", "Gibosa crescente", "Lua cheia", "Gibosa minguante", "Quarto minguante", "Minguante" };
     /** European AQI bands from the original's AQI_BANDS (sky.js): upper limit, name, color. */
     private static final Object[][] AQI_BANDS = { { 20, "Boa", 0xff22c55e }, { 40, "Razoável", 0xff84cc16 }, { 60, "Moderada", 0xffeab308 }, { 80, "Ruim", 0xfff97316 }, { 100, "Muito ruim", 0xffef4444 }, { Integer.MAX_VALUE, "Extremamente ruim", 0xffa855f7 } };
+    /** Month grid from the original's W.calendar: narrow weekday row, weekends tinted, other months dimmed, today filled. */
+    private static final class MonthGrid extends View {
+        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG); private final float d;
+        private int textColor, mutedColor, todayColor; private int firstDay = java.util.Calendar.SUNDAY; private long now;
+        MonthGrid(android.content.Context c, int textColor, int mutedColor, int todayColor) { super(c); d = c.getResources().getDisplayMetrics().density; this.textColor = textColor; this.mutedColor = mutedColor; this.todayColor = todayColor; text.setTextAlign(Paint.Align.CENTER); fill.setColor(todayColor); }
+        void show(long millis, int weekStart, java.util.TimeZone zone) { now = millis; firstDay = weekStart; this.zone = zone; invalidate(); }
+        private java.util.TimeZone zone = java.util.TimeZone.getDefault();
+        @Override protected void onDraw(Canvas canvas) {
+            java.util.Calendar c = java.util.Calendar.getInstance(zone); c.setTimeInMillis(now); int today = c.get(java.util.Calendar.DAY_OF_MONTH), days = c.getActualMaximum(java.util.Calendar.DAY_OF_MONTH);
+            c.set(java.util.Calendar.DAY_OF_MONTH, 1); int lead = (c.get(java.util.Calendar.DAY_OF_WEEK) - firstDay + 7) % 7; c.add(java.util.Calendar.DAY_OF_MONTH, -1); int prevDays = c.get(java.util.Calendar.DAY_OF_MONTH);
+            int weeks = (lead + days + 6) / 7; float colW = getWidth() / 7f, headH = Math.min(18 * d, getHeight() * .14f), rowH = (getHeight() - headH) / weeks;
+            float size = Math.max(10 * d, Math.min(rowH * .42f, colW * .42f)); java.text.SimpleDateFormat weekday = new java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault());
+            text.setFakeBoldText(true); text.setTextSize(Math.max(9 * d, size * .72f)); java.util.Calendar h = java.util.Calendar.getInstance();
+            for (int i = 0; i < 7; i++) { int day = (firstDay - 1 + i) % 7 + 1; h.set(java.util.Calendar.DAY_OF_WEEK, day); boolean weekend = day == java.util.Calendar.SATURDAY || day == java.util.Calendar.SUNDAY;
+                text.setColor(weekend ? 0xfffca5a5 : mutedColor); canvas.drawText(weekday.format(h.getTime()).substring(0, 1).toUpperCase(java.util.Locale.getDefault()), colW * (i + .5f), headH * .8f, text); }
+            text.setTextSize(size); text.setFakeBoldText(true); android.graphics.RectF cell = new android.graphics.RectF();
+            for (int i = 0; i < weeks * 7; i++) {
+                int n = i - lead + 1; boolean out = n < 1 || n > days; int shown = n < 1 ? prevDays + n : n > days ? n - days : n; int day = (firstDay - 1 + i) % 7 + 1; boolean weekend = day == java.util.Calendar.SATURDAY || day == java.util.Calendar.SUNDAY;
+                float cx = colW * (i % 7 + .5f), cy = headH + rowH * (i / 7 + .5f);
+                if (!out && n == today) { float w = Math.min(colW - 2 * d, size * 2.4f), hh = Math.min(rowH - 2 * d, size * 2.2f); cell.set(cx - w / 2, cy - hh / 2, cx + w / 2, cy + hh / 2); canvas.drawRoundRect(cell, 8 * d, 8 * d, fill); }
+                text.setColor(out ? mutedColor & 0x00ffffff | 0x55000000 : !out && n == today ? 0xff06080b : weekend ? 0xfffca5a5 : textColor);
+                canvas.drawText(String.valueOf(shown), cx, cy + size * .36f, text);
+            }
+        }
+    }
     /** WMO weather code to a short Portuguese name. */
     static String weatherName(int code) {
         return code == 0 ? "Céu limpo" : code == 1 ? "Predomínio de sol" : code == 2 ? "Parcialmente nublado" : code == 3 ? "Nublado" : code == 45 || code == 48 ? "Neblina"
@@ -356,7 +381,7 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("countdown")) allowed = ",label,target,";
         else if (type.equals("battery")) allowed = ",";
         else if (type.equals("batteries")) allowed = ",title,phone,low,";
-        else if (type.equals("sun") || type.equals("air") || type.equals("moon") || type.equals("weather")) allowed = ",";
+        else if (type.equals("sun") || type.equals("air") || type.equals("moon") || type.equals("weather") || type.equals("calendar")) allowed = ",";
         else if (type.equals("forecast")) allowed = ",mode,";
         else if (type.equals("stack")) allowed = ",widgets,interval,showDots,";
         else if (type.equals("onair")) allowed = ",source,key,text,title,";
@@ -390,7 +415,7 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("sessions")) limitation = "aprovações e detalhes interativos";
         else if (type.equals("github")) limitation = "detalhes e ações do GitHub";
         else if (type.equals("obs") || type.equals("obs-recording") || type.equals("obs-scenes")) limitation = "controles avançados do OBS";
-        else if (type.equals("calendar") || type.equals("agenda")) limitation = "mais de três eventos";
+        else if (type.equals("agenda")) limitation = "mais de três eventos";
         else if (type.equals("processes") || type.equals("topprocs")) limitation = "mais de dez processos";
         else if (type.equals("shortcuts") || type.equals("button")) limitation = "pressão longa e estados";
         else if (type.equals("timer") || type.equals("pomodoro")) limitation = "alarme em outras páginas";
@@ -524,7 +549,7 @@ final class LayoutPanel extends LinearLayout {
             if (type.equals("analog")) { content.removeView(body); content.addView(new AnalogClock(options), new LayoutParams(-1, activity.dp(130))); }
             if (type.equals("stack")) initStack();
             if (type.equals("media") || type.equals("media-remote") || type.equals("media-seek")) initMedia();
-            if (type.equals("weather") || type.equals("forecast") || type.equals("sun") || type.equals("air") || type.equals("moon")) initSky(scale);
+            if (type.equals("weather") || type.equals("forecast") || type.equals("sun") || type.equals("air") || type.equals("moon") || type.equals("calendar")) initSky(scale);
             if (type.equals("trackpad")) { body.setText(options.optBoolean("control") ? "Arraste para mover\nToque para clicar\nDois dedos ou borda: rolar" : "Ative o controle no PC"); body.setGravity(Gravity.CENTER); body.setMinHeight(activity.dp(100)); if (options.optBoolean("control")) body.setOnTouchListener(new View.OnTouchListener() {
                 float x, y; boolean moved, two, edge;
                 public boolean onTouch(View v, android.view.MotionEvent e) { int a = e.getAction() & android.view.MotionEvent.ACTION_MASK;
@@ -607,6 +632,9 @@ final class LayoutPanel extends LinearLayout {
                 skyValue = pageText("—", 52, 0xffedf5ff, false); skyValue.setTextSize(52 * scale); skyValue.setTypeface(activity.light()); skyValue.setIncludeFontPadding(false); main.addView(skyValue);
                 skyNote = pageText("", 14, 0xff91a8be, false); skyNote.setPadding(activity.dp(12), 0, 0, 0); main.addView(skyNote, new LayoutParams(0, -2, 1));
                 skyRow = new LinearLayout(activity); content.addView(skyRow, new LayoutParams(-1, -2));
+            } else if (type.equals("calendar")) {
+                skySub = skyHeader(" ", 0xff8a94a3); skyHeaderTitle = (TextView)((LinearLayout)skySub.getParent()).getChildAt(0);
+                skyCalendar = new MonthGrid(activity, colors.get("text", 0xffeef2f6), colors.get("mutedText", 0xff8a94a3), colors.get("icon", accent)); LayoutParams gridSpace = new LayoutParams(-1, 0, 1); gridSpace.topMargin = activity.dp(4); content.addView(skyCalendar, gridSpace);
             } else if (type.equals("moon")) {
                 skyHeader("Lua", 0xff8a94a3);
                 LinearLayout main = new LinearLayout(activity); main.setGravity(Gravity.CENTER_VERTICAL); content.addView(main, new LayoutParams(-1, 0, 1));
@@ -615,11 +643,23 @@ final class LayoutPanel extends LinearLayout {
                 skyMeta = pageText("", 15, 0xffedf5ff, true); skyMeta.setTextSize(15 * scale); text.addView(skyMeta); skyNote = pageText("", 13, 0xff91a8be, false); text.addView(skyNote); skyMoonText = pageText("", 13, 0xff8a94a3, false); text.addView(skyMoonText);
             }
         }
-        TextView skyHeaderTitle; View skyMoonView;
+        TextView skyHeaderTitle; View skyMoonView; MonthGrid skyCalendar;
+        void renderCalendar(long now) {
+            JSONObject layout = payload == null ? null : payload.optJSONObject("layout"), display = layout == null ? null : layout.optJSONObject("display");
+            String start = display == null ? "" : display.optString("weekStart", ""); // same setting as the original: sunday, monday or auto (locale)
+            int first = start.equals("sunday") ? java.util.Calendar.SUNDAY : start.equals("auto") ? java.util.Calendar.getInstance(java.util.Locale.getDefault()).getFirstDayOfWeek() : java.util.Calendar.MONDAY;
+            java.util.Calendar c = java.util.Calendar.getInstance(hostZone()); c.setTimeInMillis(now);
+            int week; if (first == java.util.Calendar.MONDAY) { c.setFirstDayOfWeek(java.util.Calendar.MONDAY); c.setMinimalDaysInFirstWeek(4); week = c.get(java.util.Calendar.WEEK_OF_YEAR); } // ISO week, like isoWeek()
+            else { java.util.Calendar jan = (java.util.Calendar)c.clone(); jan.set(java.util.Calendar.DAY_OF_YEAR, 1); int leading = (jan.get(java.util.Calendar.DAY_OF_WEEK) - first + 7) % 7; week = 1 + (c.get(java.util.Calendar.DAY_OF_YEAR) - 1 + leading) / 7; }
+            java.text.SimpleDateFormat month = new java.text.SimpleDateFormat("MMMM yyyy", java.util.Locale.getDefault()); month.setTimeZone(hostZone());
+            if (skyHeaderTitle != null) skyHeaderTitle.setText(month.format(new java.util.Date(now)).toUpperCase(java.util.Locale.getDefault()));
+            skySub.setText("Semana " + week); skyCalendar.show(now, first, hostZone());
+        }
         void renderSky(JSONObject data) {
             JSONObject wx = data.optJSONObject("weather"); long now = nowMillis();
             if (type.equals("weather")) { fillWeather(wx, skyTemp, skyMeta, activity.dp(44), true); CharSequence t = skyMeta.getText(); int cut = t.toString().indexOf('\n'); skyNote.setText(cut < 0 ? "" : t.subSequence(cut + 1, t.length())); if (cut >= 0) skyMeta.setText(t.subSequence(0, cut)); return; }
             if (type.equals("forecast")) { renderForecast(wx); return; }
+            if (type.equals("calendar")) { renderCalendar(now); return; }
             if (type.equals("moon")) { int dp = Math.max(activity.dp(60), Math.min(box.getHeight() - box.getPaddingTop() - box.getPaddingBottom() - activity.dp(30), (int)((box.getWidth() - box.getPaddingLeft() - box.getPaddingRight()) * .42f))); if (dp > 0 && skyMoonView.getLayoutParams().width != dp) { skyMoonView.getLayoutParams().width = dp; skyMoonView.getLayoutParams().height = dp; skyMoonView.requestLayout(); }
                 double age = MoonDisc.age(now); skyMoon.setAge(age); skyMeta.setText(MOON_NAMES[MoonDisc.phase(age)]); skyNote.setText(Math.round(MoonDisc.illumination(age) * 100) + "% iluminada");
                 boolean waxing = age < MoonDisc.SYNODIC / 2; double days = ((waxing ? MoonDisc.SYNODIC / 2 : MoonDisc.SYNODIC) - age + MoonDisc.SYNODIC) % MoonDisc.SYNODIC; String which = waxing ? "Lua cheia" : "Lua nova";
@@ -862,7 +902,7 @@ final class LayoutPanel extends LinearLayout {
             String value = null;
             if (type.equals("clock")) { updateClock(); return; }
             else if (type.equals("stat")) { renderStat(data); return; }
-            else if (type.equals("weather") || type.equals("forecast") || type.equals("sun") || type.equals("air") || type.equals("moon")) { renderSky(data); return; }
+            else if (type.equals("weather") || type.equals("forecast") || type.equals("sun") || type.equals("air") || type.equals("moon") || type.equals("calendar")) { renderSky(data); return; }
             else if (type.equals("stat") || type.equals("gauge") || type.equals("chart")) {
                 String metric = options.optString("metric", "cpu"); if (type.equals("chart")) metric = chartMetrics.optString(0, "");
                 if (!type.equals("chart")) caption.setText(metric.toUpperCase(java.util.Locale.US)); value = metric.length() == 0 ? "Métricas indisponíveis" : metric(pc, gpu, data, metric);
