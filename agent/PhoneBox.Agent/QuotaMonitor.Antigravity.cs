@@ -55,24 +55,18 @@ public sealed partial class QuotaMonitor
             || IPAddress.TryParse(host, out var ip) && IPAddress.IsLoopback(ip);
     }
 
+    internal Func<IEnumerable<AntigravityEndpoint>>? AntigravityEndpoints { get; init; }
+
     /// <summary>
     /// Refreshes Antigravity quota and plan data by discovering the local language server process and querying its RPC endpoints.
     /// </summary>
     /// <param name="ct">Cancellation token for async operations.</param>
     /// <returns><c>true</c> if quotas were successfully refreshed; otherwise, <c>false</c>.</returns>
-    private async Task<bool> RefreshAntigravity(CancellationToken ct)
+    internal async Task<bool> RefreshAntigravity(CancellationToken ct)
     {
-        var endpoints = FindAntigravityEndpoints().Distinct().Take(8).ToArray();
+        var endpoints = (AntigravityEndpoints?.Invoke() ?? FindAntigravityEndpoints()).Distinct().Take(8).ToArray();
         var provider = endpoints.Length > 0 ? await ReadAntigravityAsync(Http, endpoints, ct, LoopbackTlsHttp) : null;
-        var cli = FindAntigravityCli();
-        if (provider is null && cli is not null)
-        {
-            try { provider = await ReadAntigravityCliAsync(cli, ct); }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch (Exception ex) when (ex is IOException or TimeoutException or JsonException or System.ComponentModel.Win32Exception)
-            { log.LogDebug("Antigravity CLI quota refresh failed ({Kind})", ex.GetType().Name); }
-        }
-        if (endpoints.Length == 0 && cli is null)
+        if (endpoints.Length == 0)
         {
             _antigravity = _antigravity is { Limits.Count: > 0 } prev
                 ? prev with { Error = "Antigravity process not running" }
@@ -89,48 +83,6 @@ public sealed partial class QuotaMonitor
         _antigravity = _antigravity is { Limits.Count: > 0 } cached
             ? cached with { Error = error } : Fail("antigravity", "Antigravity", error);
         return false;
-    }
-
-    /// <summary>Finds the CLI on PATH or in a standard per-user installation.</summary>
-    private static string? FindAntigravityCli() => ToolProcess.Find("agy") ?? AntigravityCliCandidates(
-        OperatingSystem.IsWindows(),
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)).FirstOrDefault(File.Exists);
-
-    /// <summary>
-    /// Where the installers put agy when its folder is not on PATH: the current installer and the CLI's in-place
-    /// self-update use ~/.gemini/bin (#462), older Windows installers %LOCALAPPDATA%\agy\bin.
-    /// </summary>
-    internal static IEnumerable<string> AntigravityCliCandidates(bool windows, string home, string localAppData)
-    {
-        if (home.Length > 0) yield return Path.Combine(home, ".gemini", "bin", windows ? "agy.exe" : "agy");
-        if (windows && localAppData.Length > 0) yield return Path.Combine(localAppData, "agy", "bin", "agy.exe");
-    }
-
-    /// <summary>Reads the CLI's structured usage command; older versions must never interpret it as a model prompt.</summary>
-    internal static async Task<QuotaProvider?> ReadAntigravityCliAsync(string path, CancellationToken ct,
-        Func<ProcessStartInfo, TimeSpan, CancellationToken, Task<ToolProcess.Result>>? run = null)
-    {
-        run ??= ToolProcess.RunAsync;
-        ProcessStartInfo Start(params string[] args)
-        {
-            var start = new ProcessStartInfo(path);
-            foreach (var arg in args) start.ArgumentList.Add(arg);
-            start.Environment["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true";
-            start.Environment["BROWSER"] = "false";
-            return start;
-        }
-        var version = await run(Start("--version"), TimeSpan.FromSeconds(3), ct);
-        if (version.ExitCode != 0 || !Version.TryParse(version.Output.Trim().TrimStart('v'), out var parsed)
-            || parsed < new Version(1, 1, 11)) return null;
-        var result = await run(Start("-p", "/usage", "--output-format", "json", "--print-timeout", "15s"), TimeSpan.FromSeconds(20), ct);
-        if (result.ExitCode != 0 || result.Output.Length > 1 << 20) return null;
-        using var doc = JsonDocument.Parse(result.Output);
-        if (Str(doc.RootElement, "status") != "SUCCESS" || Str(AntigravityProp(doc.RootElement, "command"), "name") != "usage")
-            return null;
-        var limits = ParseAntigravityLimits(doc.RootElement);
-        return limits.Count == 0 ? null : new QuotaProvider("antigravity", "Antigravity", "Antigravity", limits,
-            null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), null);
     }
 
     /// <summary>

@@ -241,17 +241,7 @@ You can schedule `claude auth status` hourly under your user account if it refre
 On Windows use Task Scheduler with the full path to the Claude CLI and select **Run only when user is logged on**.
 Redirect or discard the command's output if you do not want account details recorded.
 
-**Native Antigravity quotas** use a running app/hub's advertised HTTP port and CSRF token, the HTTPS port of newer IDE
-servers (2.32 picks it at start-up, so the agent tries the loopback ports that server process listens on and accepts
-its self-signed certificate only for loopback addresses), or a signed-in `agy` CLI (1.1.11 or later). The CLI fallback
-runs `agy -p /usage --output-format json`, without a model prompt, and also finds `agy` when its folder is not on
-PATH: in `%USERPROFILE%\.gemini\bin`, where the current Windows installer and its self-update put it, in
-`%LOCALAPPDATA%\agy\bin` from older Windows installers, and in `~/.gemini/bin` on macOS and Linux. To sign in, run
-`agy` in a terminal, by its full path when its folder is not on PATH (for example `%USERPROFILE%\.gemini\bin\agy.exe`
-or `~/.gemini/bin/agy`). The agent reads measured session and weekly buckets, plus the plan when the local server
-provides it; CLI reports without plan metadata keep the neutral Antigravity title. Older IDE servers can supply model
-quotas through `GetUserStatus`; unavailable measurements are skipped, and weekly limits are never invented. Refresh
-failures retain the last measurements with an error.
+**Native Antigravity quotas** use a running app/hub's advertised HTTP port and CSRF token, or the HTTPS port of newer IDE servers. The agent contacts only the local server and does not start the `agy` CLI, because starting it may open a Google sign-in page. CLI-only installations without a running compatible server therefore do not provide native quota data. The agent reads measured session and weekly buckets and the plan when the local server provides them. Older IDE servers can supply model quotas through `GetUserStatus`; unavailable measurements are skipped, and weekly limits are never invented. Refresh failures retain the last measurements with an error.
 
 Tap an AI session to see its model, timing and token details. Token counters describe the local session rather than
 the account allowance. Prompt/response text and tool arguments are not included in this panel data.
@@ -787,10 +777,8 @@ disconnected and come back, or the receiver has been plugged in again.
   (`~/.claude/.credentials.json`).
   Cursor chats of projects opened over Remote - WSL are named after their folder.
 - **Native Antigravity quota:** the agent reads the running Antigravity server's port and CSRF token from its
-  process arguments and queries its loopback quota/status API, or invokes the signed-in CLI's structured usage
-  command. Only measured quota fields reach the panel; CLI conversation identifiers and token counters are omitted.
-  PhoneBox does not manage Google OAuth credentials; the CLI uses its own authentication. CLI auto-updates are
-  disabled for these probes.
+  process arguments and queries its loopback quota/status API. Only measured quota fields reach the panel.
+  PhoneBox does not start the CLI or manage Google OAuth credentials.
 - **No telemetry**: no accounts, no analytics, no crash reports. The [privacy policy](../PRIVACY.md) lists every
   connection the agent and the app make (update check, weather, the widgets that use public APIs) and how to turn
   each one off.

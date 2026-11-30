@@ -16,63 +16,20 @@ using Xunit;
 public sealed class AntigravityTests
 {
     [Fact]
-    public void The_CLI_is_found_where_the_current_installer_puts_it_when_its_folder_is_not_on_PATH()
+    public async Task RefreshWithoutRunningServerReturnsUnavailable()
     {
-        Assert.Equal(
-            [Path.Combine("C:/Users/u", ".gemini", "bin", "agy.exe"), Path.Combine("C:/Users/u/AppData/Local", "agy", "bin", "agy.exe")],
-            QuotaMonitor.AntigravityCliCandidates(true, "C:/Users/u", "C:/Users/u/AppData/Local"));
-        Assert.Equal([Path.Combine("/home/u", ".gemini", "bin", "agy")],
-            QuotaMonitor.AntigravityCliCandidates(false, "/home/u", ""));
-        Assert.Empty(QuotaMonitor.AntigravityCliCandidates(false, "", ""));
-    }
-
-    [Fact]
-    public async Task CliRequiresASuccessfulUsageCommandEnvelope()
-    {
-        var provider = await QuotaMonitor.ReadAntigravityCliAsync("agy", CancellationToken.None, (start, _, _) =>
-            Task.FromResult(start.ArgumentList[0] == "--version" ? new ToolProcess.Result(0, "1.5.3", "")
-                : new ToolProcess.Result(0, """{"groups":[{"buckets":[{"remaining_fraction":0.5}]}]}""", "")));
-        Assert.Null(provider);
-    }
-
-    [Theory]
-    [InlineData("1.0.0")]
-    [InlineData("unknown")]
-    public async Task UnsupportedCliVersionsNeverRunAPrintPrompt(string version)
-    {
-        var calls = 0;
-        var provider = await QuotaMonitor.ReadAntigravityCliAsync("agy", CancellationToken.None, (start, timeout, ct) =>
+        var monitor = new QuotaMonitor(Microsoft.Extensions.Logging.Abstractions.NullLogger<QuotaMonitor>.Instance)
         {
-            calls++;
-            Assert.Equal(new[] { "--version" }, start.ArgumentList);
-            return Task.FromResult(new ToolProcess.Result(0, version, ""));
-        });
-        Assert.Null(provider);
-        Assert.Equal(1, calls);
+            AntigravityEndpoints = () => [],
+            HttpHandler = new FailOnRequestHandler(),
+        };
+        Assert.False(await monitor.RefreshAntigravity(CancellationToken.None));
     }
 
-    [Fact]
-    public async Task SupportedCliReadsOnlyTheUsageCommandWithBoundedExecution()
+    private sealed class FailOnRequestHandler : HttpMessageHandler
     {
-        var calls = 0;
-        var provider = await QuotaMonitor.ReadAntigravityCliAsync("agy", CancellationToken.None, (start, timeout, ct) =>
-        {
-            calls++;
-            Assert.Equal("true", start.Environment["AGY_CLI_DISABLE_AUTO_UPDATE"]);
-            Assert.Equal("false", start.Environment["BROWSER"]);
-            Assert.InRange(timeout.TotalSeconds, 1, 20);
-            if (calls == 1) return Task.FromResult(new ToolProcess.Result(0, "1.5.3\n", ""));
-            Assert.Equal(new[] { "-p", "/usage", "--output-format", "json", "--print-timeout", "15s" }, start.ArgumentList);
-            return Task.FromResult(new ToolProcess.Result(0, """
-                {"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models",
-                "buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.7354}]}]}}}
-                """, ""));
-        });
-        Assert.NotNull(provider);
-        Assert.Equal(2, calls);
-        Assert.Equal(26.5, Assert.Single(provider.Limits).Percent);
-        Assert.Equal("Antigravity", provider.Plan);
-        Assert.Null(provider.Error);
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("No server should be contacted");
     }
 
     [Theory]
@@ -83,15 +40,6 @@ public sealed class AntigravityTests
         using var doc = JsonDocument.Parse(JsonSerializer.Serialize(new { status, command = new { name = command,
             data = new { groups = new[] { new { buckets = new[] { new { remaining_fraction = 0.5 } } } } } } }));
         Assert.Empty(QuotaMonitor.ParseAntigravityLimits(doc.RootElement));
-    }
-
-    [Fact]
-    public async Task FailedCliExitDoesNotPublishEvenAnApparentlyValidPayload()
-    {
-        var provider = await QuotaMonitor.ReadAntigravityCliAsync("agy", CancellationToken.None, (start, _, _) =>
-            Task.FromResult(start.ArgumentList[0] == "--version" ? new ToolProcess.Result(0, "1.5.3", "")
-                : new ToolProcess.Result(1, """{"groups":[{"buckets":[{"remaining_fraction":0.5}]}]}""", "private auth error")));
-        Assert.Null(provider);
     }
 
     [Fact]
