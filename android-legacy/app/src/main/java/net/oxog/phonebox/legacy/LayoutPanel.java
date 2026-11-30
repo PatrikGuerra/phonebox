@@ -48,10 +48,10 @@ final class LayoutPanel extends LinearLayout {
         super(a); activity = a; setOrientation(VERTICAL); setPadding(a.dp(12), a.dp(10), a.dp(12), a.dp(8)); setBackgroundColor(0xff0a1422);
         LinearLayout bar = new LinearLayout(a); bar.setGravity(Gravity.CENTER_VERTICAL); addView(bar, new LayoutParams(-1, a.dp(48)));
         Button previous = a.actionButton("‹"); bar.addView(previous, new LayoutParams(a.dp(54), -1));
-        a.icon(previous, "previous", "Página anterior");
+        a.icon(previous, "back", "Página anterior");
         title = a.text("PhoneBox", 17, 0xfff1f7ff, true); title.setGravity(Gravity.CENTER); bar.addView(title, new LayoutParams(0, -1, 1));
         Button next = a.actionButton("›"); bar.addView(next, new LayoutParams(a.dp(54), -1));
-        a.icon(next, "next", "Próxima página");
+        a.icon(next, "forward", "Próxima página");
         Button dashboard = a.actionButton("Painel completo"); bar.addView(dashboard, new LayoutParams(a.dp(130), -1));
         previous.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(pageIndex - 1); } });
         next.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(pageIndex + 1); } });
@@ -389,10 +389,10 @@ final class LayoutPanel extends LinearLayout {
         void rotateStack(int by) { if (stackItems.length() == 0) return; stackIndex = (stackIndex + by + stackItems.length()) % stackItems.length(); showStack(); }
         void initMedia() {
             content.removeAllViews(); mediaTitle = activity.text("Nenhuma mídia ativa", 14, 0xffedf5ff, true); content.addView(mediaTitle);
-            if (type.equals("media")) { mediaImage = new android.widget.ImageView(activity); mediaImage.setAdjustViewBounds(true); mediaImage.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER); content.addView(mediaImage, new LayoutParams(-1, activity.dp(48))); mediaImage.setVisibility(GONE); }
+            if (type.equals("media")) { mediaImage = new android.widget.ImageView(activity); mediaImage.setAdjustViewBounds(true); mediaImage.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER); content.addView(mediaImage, new LayoutParams(-1, activity.dp(36))); mediaImage.setVisibility(GONE); }
             mediaTime = activity.text("--:-- / --:--", 11, 0xff91a8be, false); content.addView(mediaTime); mediaSeek = new SeekBar(activity); mediaSeek.setMax(1000); content.addView(mediaSeek, new LayoutParams(-1, activity.dp(32)));
             mediaSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int progress, boolean fromUser) { if (fromUser) mediaTime.setText(mediaClock(mediaDuration * progress / 1000) + " / " + mediaClock(mediaDuration)); } public void onStartTrackingTouch(SeekBar b) { mediaDragging = true; draggingTrack = mediaTrack; } public void onStopTrackingTouch(SeekBar b) { mediaDragging = false; if (draggingTrack.equals(mediaTrack) && mediaDuration > 0) activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, "seek", mediaDuration * b.getProgress() / 1000, draggingTrack); } });
-            if (!type.equals("media-seek")) { LinearLayout row = new LinearLayout(activity); content.addView(row); for (final String op : new String[] {"prev", "playpause", "next"}) { Button b = activity.actionButton(""); activity.icon(b, op.equals("prev") ? "previous" : op.equals("next") ? "next" : "play", op.equals("prev") ? "Faixa anterior" : op.equals("next") ? "Próxima faixa" : "Reproduzir"); if (op.equals("playpause")) mediaPlay = b; row.addView(b, new LayoutParams(0, activity.dp(40), 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, op, null, null); } }); } }
+            if (!type.equals("media-seek")) { LinearLayout row = new LinearLayout(activity); content.addView(row); for (final String op : new String[] {"prev", "playpause", "next"}) { Button b = activity.actionButton(""); activity.icon(b, op.equals("prev") ? "previous" : op.equals("next") ? "next" : "play", op.equals("prev") ? "Faixa anterior" : op.equals("next") ? "Próxima faixa" : "Reproduzir"); if (op.equals("playpause")) mediaPlay = b; row.addView(b, new LayoutParams(0, activity.dp(36), 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, op, null, null); } }); } }
         }
         String mediaClock(long ms) { long s = Math.max(0, ms / 1000); return String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60); }
         void setPlayingIcon(boolean playing) { int next = playing ? 1 : 0; if (mediaPlay != null && mediaPlayIcon != next) { mediaPlayIcon = next; activity.icon(mediaPlay, playing ? "pause" : "play", playing ? "Pausar" : "Reproduzir"); } }

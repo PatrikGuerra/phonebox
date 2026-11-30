@@ -201,9 +201,10 @@ public class MainActivity extends Activity {
         StateListDrawable states = new StateListDrawable(); states.addState(new int[] { -android.R.attr.state_enabled }, shape(0xff111d2b, 0xff263647)); states.addState(new int[] { android.R.attr.state_pressed }, shape(0xff256451, 0xff54dfbd)); states.addState(new int[] { android.R.attr.state_focused }, shape(0xff1c3a3b, 0xff54dfbd)); states.addState(new int[] {}, shape(0xff1a2c40, 0xff2c435c)); background(b, states); return b;
     }
     void icon(Button button, String kind, String description) {
-        button.setText(""); button.setContentDescription(description);
+        button.setContentDescription(description);
         android.graphics.drawable.Drawable image = new PanelIcon(kind, 0xffeaf4ff, dp(20));
-        image.setBounds(0, 0, dp(20), dp(20)); button.setCompoundDrawables(image, null, null, null);
+        image.setBounds(0, 0, dp(20), dp(20)); android.text.SpannableString icon = new android.text.SpannableString(" ");
+        icon.setSpan(new android.text.style.ImageSpan(image, android.text.style.ImageSpan.ALIGN_BASELINE), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); button.setText(icon);
         button.setGravity(Gravity.CENTER);
     }
     private void button(LinearLayout row, String label, final String kind, final String id, final String op) {
