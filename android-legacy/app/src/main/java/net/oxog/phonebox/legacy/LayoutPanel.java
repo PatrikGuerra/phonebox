@@ -496,6 +496,15 @@ final class LayoutPanel extends LinearLayout {
                 String details = ""; if (!wx.isNull("high") && !wx.isNull("low")) details += "\n↑" + wx.optString("high") + "°  ↓" + wx.optString("low") + "°"; if (!wx.isNull("feelsLike")) details += "  Sensação " + wx.optString("feelsLike") + "°";
                 clockWeather.setText(wx.optString("temperature", "--") + "°  " + condition + " · " + wx.optString("city", "") + details); }
         }
+        void styleMediaSeek(SeekBar seek, int height) {
+            android.graphics.drawable.GradientDrawable track = new android.graphics.drawable.GradientDrawable(); track.setColor(0xff40515d); track.setCornerRadius(activity.dp(3));
+            android.graphics.drawable.GradientDrawable progress = new android.graphics.drawable.GradientDrawable(); progress.setColor(colors.get("icon", accent)); progress.setCornerRadius(activity.dp(3));
+            android.graphics.drawable.ClipDrawable clip = new android.graphics.drawable.ClipDrawable(progress, Gravity.LEFT, android.graphics.drawable.ClipDrawable.HORIZONTAL);
+            android.graphics.drawable.LayerDrawable layers = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] { track, clip });
+            layers.setId(0, android.R.id.background); layers.setId(1, android.R.id.progress);
+            int inset = activity.dp((height - 4) / 2); layers.setLayerInset(0, 0, inset, 0, inset); layers.setLayerInset(1, 0, inset, 0, inset);
+            seek.setProgressDrawable(layers); android.graphics.drawable.GradientDrawable thumb = new android.graphics.drawable.GradientDrawable(); thumb.setShape(android.graphics.drawable.GradientDrawable.OVAL); thumb.setColor(0xffedf5ff); thumb.setSize(activity.dp(16), activity.dp(16)); seek.setThumb(thumb);
+        }
         void initMedia() {
             content.removeAllViews();
             if (type.equals("media")) {
@@ -507,7 +516,7 @@ final class LayoutPanel extends LinearLayout {
                 mediaTitle = pageText("Nada em reprodução", 16, 0xffedf5ff, true); mediaTitle.setMaxLines(2); labels.addView(mediaTitle);
                 mediaArtist = pageText("Pressione reproduzir", 12, 0xff91a8be, false); mediaArtist.setMaxLines(2); labels.addView(mediaArtist);
             } else { mediaTitle = pageText("Nenhuma mídia ativa", 14, 0xffedf5ff, true); content.addView(mediaTitle); }
-            mediaSeek = new SeekBar(activity); mediaSeek.setContentDescription("Posição da faixa"); mediaSeek.setMax(1000); mediaSeek.setBackgroundColor(android.graphics.Color.TRANSPARENT); content.addView(mediaSeek, new LayoutParams(-1, activity.dp(36)));
+            mediaSeek = new SeekBar(activity); mediaSeek.setContentDescription("Posição da faixa"); mediaSeek.setMax(1000); mediaSeek.setBackgroundColor(android.graphics.Color.TRANSPARENT); styleMediaSeek(mediaSeek, 36); content.addView(mediaSeek, new LayoutParams(-1, activity.dp(36)));
             mediaTime = pageText("0:00 / 0:00", 12, 0xff91a8be, false); content.addView(mediaTime);
             mediaSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int progress, boolean fromUser) { if (fromUser) mediaTime.setText(mediaClock(mediaDuration * progress / 1000) + " / " + mediaClock(mediaDuration)); } public void onStartTrackingTouch(SeekBar b) { mediaDragging = true; draggingTrack = mediaTrack; } public void onStopTrackingTouch(SeekBar b) { mediaDragging = false; if (draggingTrack.equals(mediaTrack) && mediaDuration > 0) activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, "seek", mediaDuration * b.getProgress() / 1000, draggingTrack); } });
             if (!type.equals("media-seek")) { LinearLayout row = new LinearLayout(activity); content.addView(row); for (final String op : new String[] {"prev", "playpause", "next"}) { Button b = pageButton(""); activity.icon(b, op.equals("prev") ? "previous" : op.equals("next") ? "next" : "play", op.equals("prev") ? "Faixa anterior" : op.equals("next") ? "Próxima faixa" : "Reproduzir", colors.get("icon", 0xffeaf4ff)); if (op.equals("playpause")) mediaPlay = b; row.addView(b, new LayoutParams(0, -2, 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, op, null, null); } }); } }
@@ -515,7 +524,7 @@ final class LayoutPanel extends LinearLayout {
                 LinearLayout volumeRow = new LinearLayout(activity); volumeRow.setGravity(Gravity.CENTER_VERTICAL); content.addView(volumeRow);
                 mediaMute = pageButton("Som"); mediaMute.setContentDescription("Ativar ou silenciar áudio do PC"); volumeRow.addView(mediaMute, new LayoutParams(activity.dp(64), -2));
                 mediaMute.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send("media-volume", "", "mute", null, null); } });
-                mediaVolume = new SeekBar(activity); mediaVolume.setBackgroundColor(android.graphics.Color.TRANSPARENT); mediaVolume.setMax(100); mediaVolume.setContentDescription("Volume do computador"); volumeRow.addView(mediaVolume, new LayoutParams(0, activity.dp(48), 1));
+                mediaVolume = new SeekBar(activity); mediaVolume.setBackgroundColor(android.graphics.Color.TRANSPARENT); mediaVolume.setMax(100); styleMediaSeek(mediaVolume, 48); mediaVolume.setContentDescription("Volume do computador"); volumeRow.addView(mediaVolume, new LayoutParams(0, activity.dp(48), 1));
                 mediaVolumeValue = pageText("--", 12, 0xff91a8be, false); volumeRow.addView(mediaVolumeValue);
                 mediaVolume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int n, boolean user) { if (user) mediaVolumeValue.setText(String.valueOf(n)); } public void onStartTrackingTouch(SeekBar b) { mediaVolumeDragging = true; } public void onStopTrackingTouch(SeekBar b) { mediaVolumeDragging = false; activity.send("media-volume", "", "set", b.getProgress(), null); } });
             }
