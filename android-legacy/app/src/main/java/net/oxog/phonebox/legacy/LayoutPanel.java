@@ -635,7 +635,7 @@ final class LayoutPanel extends LinearLayout {
             // Same test as the original (taller than 0.9 × wide), measured on the editor preview's cell shape (about 68 × 56 px)
             // so the tablet's 4:3 screen picks the layout the live preview shows.
             boolean vertical = widget.optInt("h", 3) * 56 > .9f * widget.optInt("w", 12) * 68;
-            int room = vertical ? height - 30 : width - 16, n = Math.max(3, Math.min(daily ? 7 : 12, room / (vertical ? 36 : 50))), step = n >= 10 ? 1 : daily ? 1 : 2;
+            int room = vertical ? height - 30 : width - 16, n = Math.max(3, Math.min(daily ? 7 : 12, room / (vertical ? 36 : 45))), step = n >= 10 ? 1 : daily ? 1 : 2;
             String key = n + ":" + vertical + ":" + (items == null ? "" : items.toString()); if (key.equals(skyKey)) return; skyKey = key; skyRow.removeAllViews();
             skyRow.setOrientation(vertical ? VERTICAL : HORIZONTAL);
             if (items == null || items.length() == 0) { skyRow.addView(pageText("Previsão indisponível", 14, 0xff91a8be, false)); return; }
@@ -650,7 +650,7 @@ final class LayoutPanel extends LinearLayout {
                 android.text.SpannableString temp = new android.text.SpannableString(high + low);
                 temp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, high.length(), 0);
                 if (daily) { temp.setSpan(new android.text.style.ForegroundColorSpan(colors.get("mutedText", 0xff8a94a3)), high.length(), temp.length(), 0); temp.setSpan(new android.text.style.RelativeSizeSpan(.8f), high.length(), temp.length(), 0); }
-                TextView value = pageText("", 14, 0xffedf5ff, false); value.setText(temp); cell.addView(value, vertical ? new LayoutParams(0, -2, 1) : new LayoutParams(-2, -2));
+                TextView value = pageText("", 14, 0xffedf5ff, false); value.setSingleLine(true); value.setText(temp); cell.addView(value, vertical ? new LayoutParams(0, -2, 1) : new LayoutParams(-2, -2));
                 int rain = it.isNull("rain") ? 0 : it.optInt("rain"); TextView drop = activity.text(rain >= 20 ? rain + "%" : " ", 11, 0xff7dd3fc, true); if (vertical) drop.setGravity(Gravity.RIGHT); cell.addView(drop, vertical ? new LayoutParams(activity.dp(38), -2) : new LayoutParams(-2, -2)); // the original shows rain from 20 %
                 if (!vertical) for (int c = 0; c < cell.getChildCount(); c++) if (cell.getChildAt(c) instanceof TextView) ((TextView)cell.getChildAt(c)).setGravity(Gravity.CENTER_HORIZONTAL);
             }
