@@ -1858,8 +1858,6 @@ for (const b of $('screenSeg').children) b.onclick = () => {
   renderCanvas();
   if (selWidget >= 0) renderInspector();
 };
-setStage(stageMode);
-
 function renderTabsOnly() {
   const tabs = $('pageTabs').querySelectorAll('.ptab');
   cfg.pages.forEach((p, i) => {
@@ -5010,6 +5008,7 @@ function route() {
   fitLeads();
 }
 window.addEventListener('hashchange', route);
+setStage(stageMode);
 route();
 applyLanguageUi(window.PhoneBoxI18n?.getPref() || 'auto');
 fitLeads();
