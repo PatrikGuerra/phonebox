@@ -319,21 +319,40 @@ class Weather:
 
     def _fetch(self, location):
         try:
-            query = urllib.parse.urlencode({"latitude": location[0], "longitude": location[1], "current": "temperature_2m,apparent_temperature,weather_code", "daily": "temperature_2m_max,temperature_2m_min", "forecast_days": 1, "timezone": "auto"})
+            query = urllib.parse.urlencode({"latitude": location[0], "longitude": location[1], "current": "temperature_2m,apparent_temperature,weather_code,is_day",
+                                            "hourly": "temperature_2m,weather_code,precipitation_probability,is_day", "daily": "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max",
+                                            "forecast_days": 7, "timezone": "auto"})
             with urllib.request.urlopen("https://api.open-meteo.com/v1/forecast?" + query, timeout=8) as response:
                 data = json.load(response)
-            current = data["current"]
-            daily = data.get("daily") or {}
-            self.value = {"city": location[2], "temperature": current["temperature_2m"], "code": current["weather_code"],
-                          "feelsLike": current.get("apparent_temperature"),
-                          "high": (daily.get("temperature_2m_max") or [None])[0],
-                          "low": (daily.get("temperature_2m_min") or [None])[0]}
+            self.value = parse_weather(data, location[2])
             self.next_update = time.monotonic() + 840
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError, TypeError):
             self.value = None
             self.next_update = time.monotonic() + 60
         finally:
             self.loading = False
+
+
+def parse_weather(data, city):
+    """Current conditions plus the next 24 hours and 7 days, trimmed to what the tablet's weather widgets draw."""
+    current = data["current"]
+    daily = data.get("daily") or {}
+    hourly = data.get("hourly") or {}
+    def column(block, name, i):
+        values = block.get(name) or []
+        return values[i] if i < len(values) else None
+    times = hourly.get("time") or []
+    start = next((i for i, stamp in enumerate(times) if stamp[:13] == str(current.get("time", ""))[:13]), 0)
+    hours = [{"time": times[i][11:13], "temp": column(hourly, "temperature_2m", i), "code": column(hourly, "weather_code", i),
+              "rain": column(hourly, "precipitation_probability", i), "day": column(hourly, "is_day", i)}
+             for i in range(start, min(len(times), start + 24)) if column(hourly, "temperature_2m", i) is not None]
+    days = [{"date": stamp, "high": column(daily, "temperature_2m_max", i), "low": column(daily, "temperature_2m_min", i),
+             "code": column(daily, "weather_code", i), "rain": column(daily, "precipitation_probability_max", i)}
+            for i, stamp in enumerate((daily.get("time") or [])[:7]) if column(daily, "temperature_2m_max", i) is not None]
+    return {"city": city, "temperature": current["temperature_2m"], "code": current["weather_code"], "isDay": current.get("is_day"),
+            "feelsLike": current.get("apparent_temperature"),
+            "high": (daily.get("temperature_2m_max") or [None])[0],
+            "low": (daily.get("temperature_2m_min") or [None])[0], "hourly": hours, "daily": days}
 
 
 class Environment:

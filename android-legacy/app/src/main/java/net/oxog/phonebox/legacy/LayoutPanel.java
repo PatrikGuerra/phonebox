@@ -277,6 +277,45 @@ final class LayoutPanel extends LinearLayout {
         double k = bps / 1024; if (k < 1024) return new String[] { k < 10 ? String.format(java.util.Locale.US, "%.1f", k) : String.valueOf(Math.round(k)), "KB/s" };
         return new String[] { String.format(java.util.Locale.US, "%.1f", k / 1024), "MB/s" };
     }
+    private static final String[] MOON_NAMES = { "Lua nova", "Crescente", "Quarto crescente", "Gibosa crescente", "Lua cheia", "Gibosa minguante", "Quarto minguante", "Minguante" };
+    /** European AQI bands from the original's AQI_BANDS (sky.js): upper limit, name, color. */
+    private static final Object[][] AQI_BANDS = { { 20, "Boa", 0xff22c55e }, { 40, "Razoável", 0xff84cc16 }, { 60, "Moderada", 0xffeab308 }, { 80, "Ruim", 0xfff97316 }, { 100, "Muito ruim", 0xffef4444 }, { Integer.MAX_VALUE, "Extremamente ruim", 0xffa855f7 } };
+    /** WMO weather code to a short Portuguese name. */
+    static String weatherName(int code) {
+        return code == 0 ? "Céu limpo" : code == 1 ? "Predomínio de sol" : code == 2 ? "Parcialmente nublado" : code == 3 ? "Nublado" : code == 45 || code == 48 ? "Neblina"
+            : code >= 51 && code <= 57 ? "Garoa" : code >= 61 && code <= 67 ? "Chuva" : code >= 71 && code <= 77 || code == 85 || code == 86 ? "Neve" : code >= 80 && code <= 82 ? "Pancadas de chuva" : code >= 95 ? "Tempestade" : "Clima";
+    }
+    /** WMO weather code to a PanelIcon kind; clear and partly cloudy nights show the moon. */
+    static String weatherIcon(int code, boolean day) {
+        if (code == 0 || code == 1) return day ? "weather-sun" : "weather-moon";
+        if (code == 2) return day ? "weather-partly" : "weather-moon";
+        if (code == 45 || code == 48) return "weather-fog";
+        if (code >= 95) return "weather-thunder";
+        if (code >= 71 && code <= 77 || code == 85 || code == 86) return "weather-snow";
+        if (code >= 51 && code <= 67 || code >= 80 && code <= 82) return "weather-rain";
+        return "weather-cloud";
+    }
+    /** The day arc from the original's W.sun: a dotted half ellipse, the travelled part in amber and the sun on it. */
+    private static final class SunArc extends View {
+        private final Paint back = new Paint(Paint.ANTI_ALIAS_FLAG), front = new Paint(Paint.ANTI_ALIAS_FLAG), horizon = new Paint(Paint.ANTI_ALIAS_FLAG), sun = new Paint(Paint.ANTI_ALIAS_FLAG); private final float d; private float f = -1; private boolean night;
+        SunArc(android.content.Context c, int color) {
+            super(c); d = c.getResources().getDisplayMetrics().density;
+            back.setStyle(Paint.Style.STROKE); back.setStrokeWidth(1.5f * d); back.setColor(0x4dffffff); back.setPathEffect(new android.graphics.DashPathEffect(new float[] { 2 * d, 4 * d }, 0));
+            front.setStyle(Paint.Style.STROKE); front.setStrokeWidth(2.5f * d); front.setColor(color); front.setStrokeCap(Paint.Cap.ROUND);
+            horizon.setStrokeWidth(d); horizon.setColor(0x1fffffff); sun.setColor(color);
+        }
+        void set(float fraction, boolean isNight) { f = fraction; night = isNight; invalidate(); }
+        @Override protected void onDraw(Canvas canvas) {
+            // viewBox 200 × 80, arc from (10, 75) to (190, 75) with radii 90 × 70, aligned to the bottom like xMidYMax meet
+            float s = Math.min(getWidth() / 200f, getHeight() / 80f), ox = (getWidth() - 200 * s) / 2, oy = getHeight() - 80 * s;
+            android.graphics.RectF oval = new android.graphics.RectF(ox + 10 * s, oy + 5 * s, ox + 190 * s, oy + 145 * s);
+            canvas.drawLine(ox + 2 * s, oy + 75 * s, ox + 198 * s, oy + 75 * s, horizon); canvas.drawArc(oval, 180, 180, false, back);
+            if (f < 0) return;
+            canvas.drawArc(oval, 180, 180 * f, false, front);
+            double a = Math.PI * (1 + f); float x = (float)(oval.centerX() + oval.width() / 2 * Math.cos(a)), y = (float)(oval.centerY() + oval.height() / 2 * Math.sin(a));
+            sun.setColor(night ? 0xff475569 : front.getColor()); canvas.drawCircle(x, y, 7 * s, sun);
+        }
+    }
     private int pageBackground() { return colors.get("background", theme.equals("amoled") ? 0xff000000 : theme.equals("warm") ? 0xff0e0907 : theme.equals("graphite") ? 0xff16181c : theme.equals("midnight") ? 0xff060a17 : 0xff06080b); }
     private static int mix(int a, int b, float t) {
         return 0xff000000 | Math.round(((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t) << 16 | Math.round(((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t) << 8 | Math.round((a & 255) * (1 - t) + (b & 255) * t);
@@ -317,7 +356,8 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("countdown")) allowed = ",label,target,";
         else if (type.equals("battery")) allowed = ",";
         else if (type.equals("batteries")) allowed = ",title,phone,low,";
-        else if (type.equals("sun") || type.equals("air")) allowed = ",";
+        else if (type.equals("sun") || type.equals("air") || type.equals("moon") || type.equals("weather")) allowed = ",";
+        else if (type.equals("forecast")) allowed = ",mode,";
         else if (type.equals("stack")) allowed = ",widgets,interval,showDots,";
         else if (type.equals("onair")) allowed = ",source,key,text,title,";
         else if (type.equals("media-remote") || type.equals("media-seek")) allowed = ",title,player,";
@@ -344,7 +384,6 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("inbox")) limitation = "histórico limitado à sessão da ponte e sem botão limpar";
         else if (type.equals("stopwatch")) limitation = "marcação de voltas";
         else if (type.equals("gauge")) limitation = "medidor gráfico";
-        else if (type.equals("forecast")) limitation = "previsão horária e diária";
         else if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); int supported = 0; if (metrics != null) for (int i = 0; i < metrics.length(); i++) { String name = metrics.optString(i, ""); if ((",cpu,gpu,ram,down,up,").contains("," + name + ",")) supported++; else { if (limitation.length() > 0) limitation += ", "; limitation += name; } } if (limitation.length() > 0) limitation = "métricas indisponíveis: " + limitation; if (supported > 5) limitation += (limitation.length() > 0 ? "; " : "") + "máximo de cinco métricas"; }
         else if (type.equals("media-remote") || type.equals("media-seek")) limitation = "sem seletor de player no tablet; configure no PC";
         else if (type.equals("quotas") || type.equals("codexbar") || type.equals("quotaring")) limitation = "gráficos e informações detalhadas";
@@ -485,6 +524,7 @@ final class LayoutPanel extends LinearLayout {
             if (type.equals("analog")) { content.removeView(body); content.addView(new AnalogClock(options), new LayoutParams(-1, activity.dp(130))); }
             if (type.equals("stack")) initStack();
             if (type.equals("media") || type.equals("media-remote") || type.equals("media-seek")) initMedia();
+            if (type.equals("weather") || type.equals("forecast") || type.equals("sun") || type.equals("air") || type.equals("moon")) initSky(scale);
             if (type.equals("trackpad")) { body.setText(options.optBoolean("control") ? "Arraste para mover\nToque para clicar\nDois dedos ou borda: rolar" : "Ative o controle no PC"); body.setGravity(Gravity.CENTER); body.setMinHeight(activity.dp(100)); if (options.optBoolean("control")) body.setOnTouchListener(new View.OnTouchListener() {
                 float x, y; boolean moved, two, edge;
                 public boolean onTouch(View v, android.view.MotionEvent e) { int a = e.getAction() & android.view.MotionEvent.ACTION_MASK;
@@ -532,6 +572,116 @@ final class LayoutPanel extends LinearLayout {
             JSONObject item = stackItems.optJSONObject(stackIndex); try { JSONObject child = new JSONObject(item.toString()); child.put("id", widget.optString("id") + ":" + stackChildId()); stackChild = new Card(child, true); stackHost.addView(stackChild.box, new LayoutParams(-1, activity.dp(180))); stackDots.setText((stackIndex + 1) + " / " + stackItems.length()); updateStackState(); if (payload != null) stackChild.refresh(payload); } catch (org.json.JSONException ignored) { }
         }
         void rotateStack(int by) { if (stackItems.length() == 0) return; stackIndex = (stackIndex + by + stackItems.length()) % stackItems.length(); showStack(); }
+        // ---- weather & sky widgets, after the original's W.weather, W.forecast, W.sun, W.air and W.moon
+        TextView skySub, skyTemp, skyMeta, skyValue, skyNote, skyLeft, skyMid, skyRight, skyMoonText; LinearLayout skyRow; SunArc skyArc; MoonDisc skyMoon, skyMoonIcon; String skyKey = "";
+        /** Title row like .w-title: colored label on the left, a dim note on the right; the plain caption hides unless it carries a warning. */
+        TextView skyHeader(String title, int color) {
+            LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL);
+            if (caption.getContentDescription() == null) { caption.setVisibility(GONE); row.addView(pageText(title.toUpperCase(java.util.Locale.getDefault()), 11, colors.get("title", color), true), new LayoutParams(-2, -2)); }
+            TextView sub = pageText("", 11, 0xff5b6472, false); sub.setGravity(Gravity.RIGHT); sub.setSingleLine(true); sub.setEllipsize(android.text.TextUtils.TruncateAt.END); row.addView(sub, new LayoutParams(0, -2, 1));
+            content.addView(row, new LayoutParams(-1, -2)); return sub;
+        }
+        void initSky(float scale) {
+            content.removeAllViews();
+            if (type.equals("weather")) {
+                if (caption.getContentDescription() == null) caption.setVisibility(GONE);
+                content.setGravity(Gravity.CENTER_VERTICAL); LinearLayout wx = new LinearLayout(activity); wx.setGravity(Gravity.CENTER_VERTICAL); content.addView(wx, new LayoutParams(-1, -2));
+                skyTemp = pageText("", 40, 0xffedf5ff, false); skyTemp.setTextSize(40 * scale); skyTemp.setTypeface(activity.light()); skyTemp.setCompoundDrawablePadding(activity.dp(10)); wx.addView(skyTemp);
+                skyMeta = pageText("", 15, 0xffedf5ff, false); skyMeta.setTextSize(15 * scale); skyMeta.setPadding(activity.dp(12), 0, 0, 0); skyMeta.setMaxLines(2); skyMeta.setEllipsize(android.text.TextUtils.TruncateAt.END); wx.addView(skyMeta, new LayoutParams(0, -2, 1));
+            } else if (type.equals("forecast")) {
+                skySub = skyHeader(options.optString("mode").equals("daily") ? "Próximos 7 dias" : "Próximas horas", 0xff8a94a3);
+                skyRow = new LinearLayout(activity); skyRow.setGravity(Gravity.CENTER_VERTICAL); content.addView(skyRow, new LayoutParams(-1, 0, 1));
+            } else if (type.equals("sun")) {
+                skySub = skyHeader("Sol e lua", 0xfffbbf24);
+                skyArc = new SunArc(activity, colors.get("title", 0xfffbbf24)); content.addView(skyArc, new LayoutParams(-1, 0, 1));
+                LinearLayout row = new LinearLayout(activity); content.addView(row, new LayoutParams(-1, -2));
+                skyLeft = pageText("", 13, 0xffedf5ff, true); skyMid = pageText("", 12, 0xff91a8be, false); skyMid.setGravity(Gravity.CENTER); skyMid.setSingleLine(true); skyRight = pageText("", 13, 0xffedf5ff, true);
+                row.addView(skyLeft); row.addView(skyMid, new LayoutParams(0, -2, 1)); row.addView(skyRight);
+                skyMoonText = pageText("", 12, 0xff91a8be, false); skyMoonText.setGravity(Gravity.CENTER); skyMoonText.setCompoundDrawablePadding(activity.dp(5)); content.addView(skyMoonText, new LayoutParams(-1, -2));
+                skyMoonIcon = new MoonDisc(colors.get("mutedText", 0xff8a94a3), 0, colors.get("mutedText", 0xff8a94a3), activity.dp(1)); skyMoonIcon.setBounds(0, 0, activity.dp(14), activity.dp(14));
+            } else if (type.equals("air")) {
+                skySub = skyHeader("Qualidade do ar", 0xff8a94a3); skyHeaderTitle = (TextView)((LinearLayout)skySub.getParent()).getChildAt(0);
+                LinearLayout main = new LinearLayout(activity); main.setGravity(Gravity.CENTER_VERTICAL); content.addView(main, new LayoutParams(-1, 0, 1));
+                skyValue = pageText("—", 52, 0xffedf5ff, false); skyValue.setTextSize(52 * scale); skyValue.setTypeface(activity.light()); skyValue.setIncludeFontPadding(false); main.addView(skyValue);
+                skyNote = pageText("", 14, 0xff91a8be, false); skyNote.setPadding(activity.dp(12), 0, 0, 0); main.addView(skyNote, new LayoutParams(0, -2, 1));
+                skyRow = new LinearLayout(activity); content.addView(skyRow, new LayoutParams(-1, -2));
+            } else if (type.equals("moon")) {
+                skyHeader("Lua", 0xff8a94a3);
+                LinearLayout main = new LinearLayout(activity); main.setGravity(Gravity.CENTER_VERTICAL); content.addView(main, new LayoutParams(-1, 0, 1));
+                skyMoon = new MoonDisc(0xffece7d8, 0xff1a1d24, 0x1fffffff, activity.dp(1)); View disc = new View(activity); disc.setBackgroundDrawable(skyMoon); skyMoonView = disc; main.addView(disc, new LayoutParams(activity.dp(110), activity.dp(110)));
+                LinearLayout text = new LinearLayout(activity); text.setOrientation(VERTICAL); text.setPadding(activity.dp(16), 0, 0, 0); main.addView(text, new LayoutParams(0, -2, 1));
+                skyMeta = pageText("", 17, 0xffedf5ff, true); skyMeta.setTextSize(17 * scale); text.addView(skyMeta); skyNote = pageText("", 13, 0xff91a8be, false); text.addView(skyNote); skyMoonText = pageText("", 13, 0xff8a94a3, false); text.addView(skyMoonText);
+            }
+        }
+        TextView skyHeaderTitle; View skyMoonView;
+        void renderSky(JSONObject data) {
+            JSONObject wx = data.optJSONObject("weather"); long now = nowMillis();
+            if (type.equals("weather")) { fillWeather(wx, skyTemp, skyMeta, activity.dp(44), true); return; }
+            if (type.equals("forecast")) { renderForecast(wx); return; }
+            if (type.equals("moon")) { int dp = Math.max(60, Math.min(box.getHeight() - box.getPaddingTop() - box.getPaddingBottom() - activity.dp(30), (box.getWidth() - box.getPaddingLeft() - box.getPaddingRight()) / 2)); if (dp > 0 && skyMoonView.getLayoutParams().width != dp) { skyMoonView.getLayoutParams().width = dp; skyMoonView.getLayoutParams().height = dp; skyMoonView.requestLayout(); }
+                double age = MoonDisc.age(now); skyMoon.setAge(age); skyMeta.setText(MOON_NAMES[MoonDisc.phase(age)]); skyNote.setText(Math.round(MoonDisc.illumination(age) * 100) + "% iluminada");
+                boolean waxing = age < MoonDisc.SYNODIC / 2; double days = ((waxing ? MoonDisc.SYNODIC / 2 : MoonDisc.SYNODIC) - age + MoonDisc.SYNODIC) % MoonDisc.SYNODIC; String which = waxing ? "Lua cheia" : "Lua nova";
+                skyMoonText.setText(days < .5 ? which + " esta noite" : days < 1.5 ? which + " amanhã" : which + " em " + Math.round(days) + " dias"); return; }
+            if (type.equals("sun")) { renderSun(data.optJSONObject("sun"), now); return; }
+            if (type.equals("air")) { renderAir(data.optJSONObject("air")); }
+        }
+        void renderForecast(JSONObject wx) {
+            boolean daily = options.optString("mode").equals("daily"); JSONArray items = wx == null ? null : wx.optJSONArray(daily ? "daily" : "hourly");
+            skySub.setText(wx == null ? "" : wx.optString("city", ""));
+            int width = (int)((box.getWidth() - box.getPaddingLeft() - box.getPaddingRight()) / activity.getResources().getDisplayMetrics().density); if (width <= 0) width = 400;
+            int n = Math.max(3, Math.min(daily ? 7 : 12, width / 50)), step = daily || n >= 10 ? 1 : 2;
+            String key = n + ":" + (items == null ? "" : items.toString()); if (key.equals(skyKey)) return; skyKey = key; skyRow.removeAllViews();
+            if (items == null || items.length() == 0) { skyRow.addView(pageText("Previsão indisponível", 14, 0xff91a8be, false)); return; }
+            java.text.SimpleDateFormat weekday = new java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault());
+            for (int k = 0; k < n && k * step < items.length(); k++) { JSONObject it = items.optJSONObject(k * step); if (it == null) break;
+                LinearLayout col = new LinearLayout(activity); col.setOrientation(VERTICAL); col.setGravity(Gravity.CENTER_HORIZONTAL); skyRow.addView(col, new LayoutParams(0, -2, 1));
+                String when = daily ? (k == 0 ? "Hoje" : weekday.format(parseDay(it.optString("date")))) : (k == 0 ? "Agora" : it.optString("time"));
+                col.addView(pageText(when, 12, 0xff91a8be, false));
+                TextView icon = new TextView(activity); icon.setCompoundDrawables(null, new PanelIcon(weatherIcon(it.optInt("code", 3), daily || it.optInt("day", 1) == 1), colors.get("text", 0xffeef2f6), activity.dp(24)), null, null);
+                LayoutParams iconSpace = new LayoutParams(-2, -2); iconSpace.topMargin = activity.dp(8); iconSpace.bottomMargin = activity.dp(8); col.addView(icon, iconSpace);
+                android.text.SpannableString temp = new android.text.SpannableString(daily ? Math.round(it.optDouble("high")) + "°  " + Math.round(it.optDouble("low")) + "°" : Math.round(it.optDouble("temp")) + "°");
+                if (daily) temp.setSpan(new android.text.style.ForegroundColorSpan(colors.get("mutedText", 0xff8a94a3)), temp.toString().indexOf("  "), temp.length(), 0);
+                TextView value = pageText("", 14, 0xffedf5ff, true); value.setText(temp); col.addView(value);
+                int rain = it.isNull("rain") ? 0 : it.optInt("rain"); col.addView(activity.text(rain >= 20 ? rain + "%" : " ", 11, 0xff7dd3fc, true)); // the original shows rain from 20 %
+            }
+        }
+        java.util.Date parseDay(String date) { try { java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US); return f.parse(date); } catch (java.text.ParseException e) { return new java.util.Date(); } }
+        void renderSun(JSONObject sun, long now) {
+            long rise = -1, set = -1; java.text.SimpleDateFormat iso = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", java.util.Locale.US); iso.setTimeZone(hostZone());
+            if (sun != null) try { rise = iso.parse(sun.optString("sunrise")).getTime(); set = iso.parse(sun.optString("sunset")).getTime(); } catch (java.text.ParseException ignored) { }
+            if (set <= rise) { skyArc.set(-1, false); skyLeft.setText(""); skyRight.setText(""); skySub.setText(""); skyMoonText.setText(""); skyMid.setText(sun == null ? "Carregando..." : "Dados solares indisponíveis"); return; }
+            float f = Math.max(0, Math.min(1, (now - rise) / (float)(set - rise))); skyArc.set(f, now < rise || now > set);
+            skyLeft.setText("↑ " + sun.optString("sunrise").substring(11, 16)); skyRight.setText(sun.optString("sunset").substring(11, 16) + " ↓");
+            skyMid.setText(now < rise ? "Nasce em " + duration(rise - now) : now > set ? "Após o pôr do sol" : duration(set - now) + " de luz restante");
+            long day = sun.isNull("daylight") ? (set - rise) : (long)(sun.optDouble("daylight") * 1000); skySub.setText("Dia " + duration(day) + (sun.isNull("uv") ? "" : " · UV " + Math.round(sun.optDouble("uv"))));
+            double age = MoonDisc.age(now); skyMoonIcon.setAge(age); skyMoonText.setCompoundDrawables(skyMoonIcon, null, null, null); skyMoonText.setText(MOON_NAMES[MoonDisc.phase(age)] + " · " + Math.round(MoonDisc.illumination(age) * 100) + "%");
+        }
+        void renderAir(JSONObject air) {
+            skySub.setText(air == null ? "" : air.optString("city", ""));
+            double aqi = air == null || air.isNull("european_aqi") ? -1 : air.optDouble("european_aqi", -1);
+            int color = 0xff8a94a3; String band = "";
+            for (Object[] b : AQI_BANDS) if (aqi >= 0 && aqi <= (Integer)b[0]) { band = (String)b[1]; color = (Integer)b[2]; break; }
+            if (skyHeaderTitle != null) skyHeaderTitle.setTextColor(colors.get("title", color));
+            skyValue.setTextColor(aqi >= 0 ? color : colors.get("text", 0xffeef2f6)); skyValue.setText(aqi >= 0 ? String.valueOf(Math.round(aqi)) : "—"); skyNote.setText(aqi >= 0 ? band + " · Índice europeu" : air == null ? "Carregando..." : "Indisponível");
+            String key = air == null ? "" : air.toString(); if (key.equals(skyKey)) return; skyKey = key; skyRow.removeAllViews();
+            if (air != null) for (String[] p : new String[][] {{"pm2_5", "PM2.5"}, {"pm10", "PM10"}, {"ozone", "O₃"}, {"nitrogen_dioxide", "NO₂"}}) if (!air.isNull(p[0])) {
+                TextView chip = pageText(p[1] + " " + Math.round(air.optDouble(p[0])), 12, 0xffedf5ff, false); chip.setPadding(activity.dp(8), activity.dp(4), activity.dp(8), activity.dp(4)); activity.background(chip, activity.shape(0x14ffffff, 0x1fffffff));
+                LayoutParams space = new LayoutParams(-2, -2); space.rightMargin = activity.dp(6); skyRow.addView(chip, space); }
+        }
+        String duration(long ms) { long m = Math.max(0, ms / 60000); return m >= 60 ? m / 60 + " h " + m % 60 + " min" : m + " min"; }
+        /** Big icon and temperature plus a two-line summary, shared by the clock and the weather widget. */
+        void fillWeather(JSONObject wx, TextView temp, TextView meta, int iconSize, boolean boldFirstLine) {
+            if (wx == null || wx.isNull("temperature")) { temp.setText(""); temp.setCompoundDrawables(null, null, null, null); temp.setTag(null); meta.setText("Clima indisponível"); return; }
+            int code = wx.optInt("code", -1); String icon = weatherIcon(code, wx.isNull("isDay") || wx.optInt("isDay", 1) == 1);
+            if (!icon.equals(temp.getTag())) { temp.setTag(icon); temp.setCompoundDrawables(new PanelIcon(icon, colors.get("text", 0xffeef2f6), iconSize), null, null, null); }
+            temp.setText(Math.round(wx.optDouble("temperature")) + "°");
+            String details = ""; if (!wx.isNull("high") && !wx.isNull("low")) details += "↑" + Math.round(wx.optDouble("high")) + "°  ↓" + Math.round(wx.optDouble("low")) + "°"; if (!wx.isNull("feelsLike")) details += (details.length() > 0 ? "  ·  " : "") + "Sensação " + Math.round(wx.optDouble("feelsLike")) + "°";
+            String summary = weatherName(code) + " · " + wx.optString("city", "");
+            android.text.SpannableString text = new android.text.SpannableString(summary + (details.length() > 0 ? "\n" + details : ""));
+            if (boldFirstLine) text.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, summary.length(), 0);
+            if (details.length() > 0) text.setSpan(new android.text.style.ForegroundColorSpan(colors.get("mutedText", 0xff8a94a3)), text.length() - details.length(), text.length(), 0);
+            meta.setText(text);
+        }
         TextView clockStatus, clockTemp; boolean clockWarning;
         void initClock(float scale) {
             clockWarning = caption.getContentDescription() != null; caption.setVisibility(GONE); // bare like the original; the warning moves to the status line
@@ -589,16 +739,7 @@ final class LayoutPanel extends LinearLayout {
                 java.text.SimpleDateFormat date = new java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()); date.setTimeZone(hostZone()); clockDate.setText(date.format(now));
             }
             updateStatus();
-            JSONObject wx = payload == null ? null : payload.optJSONObject("weather");
-            if (wx == null || wx.isNull("temperature")) { clockTemp.setText(""); clockWeather.setText("Clima indisponível"); clockTemp.setCompoundDrawables(null, null, null, null); clockTemp.setTag(null); }
-            else { int code = wx.optInt("code", -1); String condition = code == 0 ? "Céu limpo" : code <= 3 && code >= 0 ? "Parcialmente nublado" : code == 45 || code == 48 ? "Neblina" : code >= 95 ? "Tempestade" : (code >= 71 && code <= 77 || code == 85 || code == 86) ? "Neve" : code >= 51 && code <= 67 || code >= 80 && code <= 82 ? "Chuva" : "Clima";
-                String icon = code == 0 || code == 1 ? "weather-sun" : condition.equals("Neve") ? "weather-snow" : condition.equals("Chuva") || condition.equals("Tempestade") ? "weather-rain" : "weather-cloud";
-                if (!icon.equals(clockTemp.getTag())) { clockTemp.setTag(icon); clockTemp.setCompoundDrawables(new PanelIcon(icon, colors.get("text", 0xffeef2f6), activity.dp(32)), null, null, null); }
-                clockTemp.setText(Math.round(wx.optDouble("temperature")) + "°");
-                String details = ""; if (!wx.isNull("high") && !wx.isNull("low")) details += "↑" + Math.round(wx.optDouble("high")) + "°  ↓" + Math.round(wx.optDouble("low")) + "°"; if (!wx.isNull("feelsLike")) details += (details.length() > 0 ? "  ·  " : "") + "Sensação " + Math.round(wx.optDouble("feelsLike")) + "°";
-                android.text.SpannableString meta = new android.text.SpannableString(condition + " · " + wx.optString("city", "") + (details.length() > 0 ? "\n" + details : ""));
-                if (details.length() > 0) meta.setSpan(new android.text.style.ForegroundColorSpan(colors.get("mutedText", 0xff8a94a3)), meta.length() - details.length(), meta.length(), 0);
-                clockWeather.setText(meta); }
+            fillWeather(payload == null ? null : payload.optJSONObject("weather"), clockTemp, clockWeather, activity.dp(32), false);
         }
         void styleMediaSeek(SeekBar seek, int height) {
             android.graphics.drawable.GradientDrawable track = new android.graphics.drawable.GradientDrawable(); track.setColor(0x1fffffff); track.setCornerRadius(activity.dp(2));
@@ -711,6 +852,7 @@ final class LayoutPanel extends LinearLayout {
             String value = null;
             if (type.equals("clock")) { updateClock(); return; }
             else if (type.equals("stat")) { renderStat(data); return; }
+            else if (type.equals("weather") || type.equals("forecast") || type.equals("sun") || type.equals("air") || type.equals("moon")) { renderSky(data); return; }
             else if (type.equals("stat") || type.equals("gauge") || type.equals("chart")) {
                 String metric = options.optString("metric", "cpu"); if (type.equals("chart")) metric = chartMetrics.optString(0, "");
                 if (!type.equals("chart")) caption.setText(metric.toUpperCase(java.util.Locale.US)); value = metric.length() == 0 ? "Métricas indisponíveis" : metric(pc, gpu, data, metric);

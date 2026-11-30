@@ -24,7 +24,20 @@ final class PanelIcon extends Drawable {
         if (kind.equals("back") || kind.equals("forward")) { boolean back = kind.equals("back"); float a = back ? 15 : 9, b = back ? 9 : 15; canvas.drawLine(a, 5, b, 12, paint); canvas.drawLine(b, 12, a, 19, paint); }
         else if (kind.equals("warning")) { Path path = new Path(); path.moveTo(12, 3); path.lineTo(22, 21); path.lineTo(2, 21); path.close(); canvas.drawPath(path, paint); canvas.drawLine(12, 9, 12, 14, paint); canvas.drawPoint(12, 17, paint); }
         else if (kind.equals("weather-sun")) { canvas.drawCircle(12, 12, 5, paint); for (int i = 0; i < 8; i++) { double a = i * Math.PI / 4; canvas.drawLine(12 + (float)Math.cos(a) * 7, 12 + (float)Math.sin(a) * 7, 12 + (float)Math.cos(a) * 10, 12 + (float)Math.sin(a) * 10, paint); } }
-        else if (kind.equals("weather-cloud") || kind.equals("weather-rain") || kind.equals("weather-snow")) { Path cloud = new Path(); cloud.moveTo(5, 17); cloud.cubicTo(1, 17, 1, 11, 6, 11); cloud.cubicTo(7, 5, 16, 5, 18, 11); cloud.cubicTo(23, 10, 24, 17, 19, 17); cloud.close(); canvas.drawPath(cloud, paint); if (!kind.equals("weather-cloud")) { canvas.drawLine(8, 19, 7, 22, paint); canvas.drawLine(13, 19, 12, 22, paint); canvas.drawLine(18, 19, 17, 22, paint); } }
+        else if (kind.equals("weather-cloud") || kind.equals("weather-rain") || kind.equals("weather-snow") || kind.equals("weather-thunder") || kind.equals("weather-partly")) {
+            if (kind.equals("weather-partly")) { canvas.drawCircle(8, 8, 3.5f, paint); for (int i = 0; i < 8; i++) { double a = i * Math.PI / 4; if (a > 0.2 && a < 1.4) continue; canvas.drawLine(8 + (float)Math.cos(a) * 5.5f, 8 + (float)Math.sin(a) * 5.5f, 8 + (float)Math.cos(a) * 7.5f, 8 + (float)Math.sin(a) * 7.5f, paint); } canvas.save(); canvas.translate(2, 3); canvas.scale(.9f, .9f); }
+            Path cloud = new Path(); cloud.moveTo(5, 17); cloud.cubicTo(1, 17, 1, 11, 6, 11); cloud.cubicTo(7, 5, 16, 5, 18, 11); cloud.cubicTo(23, 10, 24, 17, 19, 17); cloud.close(); canvas.drawPath(cloud, paint);
+            if (kind.equals("weather-partly")) canvas.restore();
+            if (kind.equals("weather-rain") || kind.equals("weather-snow")) { canvas.drawLine(8, 19, 7, 22, paint); canvas.drawLine(13, 19, 12, 22, paint); canvas.drawLine(18, 19, 17, 22, paint); }
+            if (kind.equals("weather-thunder")) { Path bolt = new Path(); bolt.moveTo(13, 15); bolt.lineTo(10, 19.5f); bolt.lineTo(13.5f, 19.5f); bolt.lineTo(11, 23.5f); canvas.drawPath(bolt, paint); }
+        }
+        else if (kind.equals("weather-fog")) { canvas.drawLine(4, 8, 20, 8, paint); canvas.drawLine(2, 12, 22, 12, paint); canvas.drawLine(5, 16, 19, 16, paint); canvas.drawLine(8, 20, 16, 20, paint); }
+        else if (kind.equals("weather-moon")) {
+            // Crescent outline: the outer ring with a bite taken out, then the bite's edge drawn inside the ring.
+            int layer = canvas.saveLayer(0, 0, 24, 24, null, Canvas.ALL_SAVE_FLAG); canvas.drawCircle(12, 12, 8, paint);
+            Paint clear = new Paint(Paint.ANTI_ALIAS_FLAG); clear.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)); canvas.drawCircle(16.5f, 8.5f, 7, clear);
+            Path ring = new Path(); ring.addCircle(12, 12, 8, Path.Direction.CW); canvas.clipPath(ring); canvas.drawCircle(16.5f, 8.5f, 7, paint); canvas.restoreToCount(layer);
+        }
         else if (kind.equals("clock")) { canvas.drawCircle(12, 12, 9, paint); canvas.drawLine(12, 6, 12, 12, paint); canvas.drawLine(12, 12, 16, 14, paint); }
         else if (kind.equals("media")) { canvas.drawLine(10, 6, 10, 18, paint); canvas.drawLine(10, 6, 19, 4, paint); canvas.drawLine(19, 4, 19, 16, paint); canvas.drawCircle(7, 18, 2.5f, paint); canvas.drawCircle(16, 16, 2.5f, paint); }
         else if (kind.equals("cpu") || kind.equals("gpu") || kind.equals("ram")) {

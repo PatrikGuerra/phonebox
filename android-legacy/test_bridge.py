@@ -515,6 +515,18 @@ class BridgeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             bridge.execute(123, [], {}, [])
 
+    def test_parse_weather_starts_hourly_at_current_hour(self):
+        data = {"current": {"time": "2026-11-30T12:45", "temperature_2m": 25.6, "weather_code": 95, "is_day": 1, "apparent_temperature": 28},
+                "hourly": {"time": ["2026-11-30T11:00", "2026-11-30T12:00", "2026-11-30T13:00"], "temperature_2m": [24, 25, 26],
+                           "weather_code": [3, 95, 1], "precipitation_probability": [10, 76, 20], "is_day": [1, 1, 1]},
+                "daily": {"time": ["2026-11-30", "2026-12-01"], "temperature_2m_max": [27, 29], "temperature_2m_min": [17, 18],
+                          "weather_code": [95, 3], "precipitation_probability_max": [90, 30]}}
+        value = bridge.parse_weather(data, "Caxias do Sul")
+        self.assertEqual([h["time"] for h in value["hourly"]], ["12", "13"])
+        self.assertEqual(value["hourly"][0], {"time": "12", "temp": 25, "code": 95, "rain": 76, "day": 1})
+        self.assertEqual(value["daily"][1], {"date": "2026-12-01", "high": 29, "low": 18, "code": 3, "rain": 30})
+        self.assertEqual((value["high"], value["low"], value["isDay"]), (27, 17, 1))
+
 
 if __name__ == "__main__":
     unittest.main()
