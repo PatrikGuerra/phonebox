@@ -280,6 +280,24 @@ final class LayoutPanel extends LinearLayout {
         return result.opt(key);
     }
 
+    /** Wraps children onto lines like CSS flex-wrap; children that do not fit in maxLines are hidden. */
+    private static final class FlowRow extends ViewGroup {
+        private final int gap, maxLines;
+        FlowRow(android.content.Context c, int gap, int maxLines) { super(c); this.gap = gap; this.maxLines = maxLines; }
+        @Override protected void onMeasure(int ws, int hs) {
+            int width = MeasureSpec.getSize(ws), x = 0, lines = 1, lineH = 0, total = 0;
+            for (int i = 0; i < getChildCount(); i++) { View v = getChildAt(i); v.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                if (x > 0 && x + v.getMeasuredWidth() > width) { lines++; x = 0; total += lineH + gap; lineH = 0; }
+                boolean fits = lines <= maxLines; v.setTag(fits ? null : "hidden"); if (fits) { x += v.getMeasuredWidth() + gap; lineH = Math.max(lineH, v.getMeasuredHeight()); } }
+            setMeasuredDimension(width, total + lineH);
+        }
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int width = r - l, x = 0, y = 0, lineH = 0;
+            for (int i = 0; i < getChildCount(); i++) { View v = getChildAt(i); if ("hidden".equals(v.getTag())) { v.layout(0, 0, 0, 0); continue; }
+                if (x > 0 && x + v.getMeasuredWidth() > width) { x = 0; y += lineH + gap; lineH = 0; }
+                v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); x += v.getMeasuredWidth() + gap; lineH = Math.max(lineH, v.getMeasuredHeight()); }
+        }
+    }
     /** A meter's track: 6 dp, rounded, filled to the share in the meter's color (style.css .track). */
     private static final class Bar extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG); private final float share; private final int color;
@@ -419,6 +437,7 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("batteries")) allowed = ",title,phone,low,";
         else if (type.equals("sun") || type.equals("air") || type.equals("moon") || type.equals("weather") || type.equals("calendar")) allowed = ",";
         else if (type.equals("forecast")) allowed = ",mode,";
+        else if (type.equals("gpu")) allowed = ",adapter,";
         else if (type.equals("agenda")) allowed = ",title,days,calendars,location,";
         else if (type.equals("nextup")) allowed = ",title,calendars,";
         else if (type.equals("stack")) allowed = ",widgets,interval,showDots,";
@@ -1160,6 +1179,42 @@ final class LayoutPanel extends LinearLayout {
             }
             chart.invalidate();
         }
+        /** One GPU in detail like the original's W.gpu: vendor and name, load and temperatures, meters, then chips; smaller cards drop chips, then meters. */
+        void renderGpu(JSONObject data) {
+            JSONObject pc = data.optJSONObject("pc"); JSONArray gpus = pc == null ? null : pc.optJSONArray("gpus"); int idx = Math.max(0, Math.min(3, options.optInt("adapter", 0)));
+            JSONObject g = gpus != null && gpus.length() > idx ? gpus.optJSONObject(idx) : idx == 0 && pc != null ? pc.optJSONObject("gpu") : null;
+            float d = activity.getResources().getDisplayMetrics().density; int h = (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d);
+            String key = (g == null ? "" : g.toString()) + (h / 10); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            if (caption.getContentDescription() == null) caption.setVisibility(GONE);
+            int gpuColor = colors.get("title", metricColor("gpu"));
+            LinearLayout head = new LinearLayout(activity); head.setGravity(Gravity.CENTER_VERTICAL); content.addView(head, new LayoutParams(-1, -2));
+            String vendor = g == null ? "GPU" : g.optString("vendor").equals("nvidia") ? "NVIDIA" : g.optString("vendor").equals("amd") ? "AMD" : g.optString("vendor").equals("intel") ? "Intel" : "GPU";
+            head.addView(pageText(vendor + (g != null && g.optBoolean("integrated") ? " · iGPU" : ""), 11, gpuColor, true));
+            TextView name = pageText(g == null ? "" : g.optString("name").replaceFirst("^(NVIDIA|AMD|Intel\\(R\\))\\s+", "").replaceAll("\\((TM|R)\\)", "").trim(), 11, 0xff91a8be, false); name.setGravity(Gravity.RIGHT); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END); name.setPadding(activity.dp(10), 0, 0, 0); head.addView(name, new LayoutParams(0, -2, 1));
+            if (g == null) { TextView empty = pageText(pc == null ? "Aguardando..." : idx > 0 ? "Sem segunda GPU" : "Sem dados da GPU", 14, 0xff91a8be, false); LayoutParams s = new LayoutParams(-1, -2); s.topMargin = activity.dp(18); content.addView(empty, s); return; }
+            LinearLayout big = new LinearLayout(activity); big.setGravity(Gravity.BOTTOM); content.addView(big, new LayoutParams(-1, -2));
+            android.text.SpannableString load = new android.text.SpannableString((g.isNull("util") ? "—" : String.valueOf(Math.round(g.optDouble("util")))) + " % de carga"); int cut = load.toString().indexOf(" % de carga");
+            load.setSpan(new android.text.style.RelativeSizeSpan(.42f), cut, load.length(), 0); load.setSpan(new android.text.style.ForegroundColorSpan(colors.get("mutedText", 0xff8a94a3)), cut, load.length(), 0);
+            TextView value = pageText("", Math.max(20, Math.min(34, h / 6)), 0xffedf5ff, false); value.setText(load); big.addView(value, new LayoutParams(0, -2, 1));
+            String temps = joinParts(joinParts(g.isNull("temp") ? null : Math.round(g.optDouble("temp")) + "°C", g.isNull("hotSpot") ? null : "hot spot " + Math.round(g.optDouble("hotSpot")) + "°"), null); if (!g.isNull("memTemp")) temps = joinParts(temps.length() == 0 ? null : temps, "memória " + Math.round(g.optDouble("memTemp")) + "°");
+            TextView temp = activity.text(temps, 12, 0xfffdba74, false); temp.setSingleLine(true); temp.setPadding(0, 0, 0, activity.dp(4)); big.addView(temp);
+            LinearLayout list = new LinearLayout(activity); list.setOrientation(VERTICAL); LayoutParams ls = new LayoutParams(-1, 0, 1); ls.topMargin = activity.dp(6); content.addView(list, ls);
+            double[] mem = gpuMem(g); int meters = 0, maxMeters = h <= 120 ? 1 : 4; // the original keeps only the first meter in short cards
+            if (mem != null && meters < maxMeters) { list.addView(meter(g.optBoolean("integrated") && g.optDouble("sharedTotal", 0) > 0 ? "Memória da GPU" : "VRAM", String.format(java.util.Locale.US, "%.1f / %d GB", mem[0], Math.round(mem[1])), mem[0] / mem[1], gpuColor), meterSpace()); meters++; }
+            if (meters < maxMeters && !g.optBoolean("integrated") && g.optDouble("sharedTotal", 0) > 0 && !g.isNull("sharedUsed")) { list.addView(meter("Memória compartilhada", String.format(java.util.Locale.US, "%.1f GB", g.optDouble("sharedUsed")), g.optDouble("sharedUsed") / g.optDouble("sharedTotal"), 0xff64748b), meterSpace()); meters++; }
+            if (meters < maxMeters && (!g.isNull("power") || !g.isNull("powerPct"))) { boolean watts = !g.isNull("power"); double limit = g.optDouble("powerLimit", 0);
+                list.addView(meter("Energia", watts ? (limit > 0 ? Math.round(g.optDouble("power")) + " / " + Math.round(limit) + " W" : Math.round(g.optDouble("power")) + " W") : Math.round(g.optDouble("powerPct")) + "% do limite", watts && limit > 0 ? g.optDouble("power") / limit : g.optDouble("powerPct", 0) / 100, 0xfffacc15), meterSpace()); meters++; }
+            double hottest = Math.max(g.optDouble("temp", -1), g.optDouble("hotSpot", -1));
+            if (meters < maxMeters && hottest >= 0) { double max = g.optDouble("tempMax", 0) > 0 ? g.optDouble("tempMax") : !g.isNull("hotSpot") ? 110 : 100; int heat = hottest >= max - 5 ? 0xffef4444 : hottest >= max - 15 ? 0xfff59e0b : 0xfff97316;
+                list.addView(meter("Temperatura", Math.round(hottest) + " / " + Math.round(max) + "°C", hottest / max, heat), meterSpace()); }
+            if (h > 190) { // chips, as the original shows them only in taller cards
+                FlowRow chips = new FlowRow(activity, activity.dp(5), 2); LayoutParams cs = new LayoutParams(-1, -2); cs.topMargin = activity.dp(8); content.addView(chips, cs);
+                String fan = !g.isNull("fan") ? "Fan " + Math.round(g.optDouble("fan")) + "%" + (!g.isNull("fanRpm") ? " · " + Math.round(g.optDouble("fanRpm")) + " rpm" : "") : !g.isNull("fanRpm") ? "Fan " + Math.round(g.optDouble("fanRpm")) + " rpm" : null;
+                String source = g.optString("source", "").replace("lhm", "LibreHardwareMonitor").replace("windows", "Windows").replace("+", " + ");
+                for (String c : new String[] { g.isNull("clock") ? null : "Núcleo " + Math.round(g.optDouble("clock")) + " MHz", g.isNull("memClock") ? null : "Memória " + Math.round(g.optDouble("memClock")) + " MHz", fan, g.optString("driver", "").length() > 0 ? "Driver " + g.optString("driver") : null, source.length() > 0 ? source : null }) {
+                    if (c == null) continue; TextView chip = pageText(c, 11, 0xffcdd5df, false); chip.setSingleLine(true); chip.setPadding(activity.dp(7), activity.dp(3), activity.dp(7), activity.dp(3)); activity.background(chip, activity.shape(0x0fffffff, 0)); chips.addView(chip); }
+            }
+        }
         /** Memory bars like the original W.meters: RAM, each GPU's memory, then one bar per disk; uptime on the right. */
         void renderMeters(JSONObject data) {
             JSONObject pc = data.optJSONObject("pc"); if (pc == null) return;
@@ -1233,6 +1288,7 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("weather") || type.equals("forecast") || type.equals("sun") || type.equals("air") || type.equals("moon") || type.equals("calendar")) { renderSky(data); return; }
             else if (type.equals("agenda") || type.equals("nextup")) { renderAgenda(data); return; }
             else if (type.equals("volume")) { renderVolume(data); return; }
+            else if (type.equals("gpu")) { renderGpu(data); return; }
             else if (type.equals("stat") || type.equals("gauge") || type.equals("chart")) {
                 String metric = options.optString("metric", "cpu"); if (type.equals("chart")) metric = chartMetrics.optString(0, "");
                 if (!type.equals("chart")) caption.setText(metric.toUpperCase(java.util.Locale.US)); value = metric.length() == 0 ? "Métricas indisponíveis" : metric(pc, gpu, data, metric);
