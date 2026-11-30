@@ -1324,7 +1324,7 @@ final class LayoutPanel extends LinearLayout {
             final android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); final boolean byCpu = !"mem".equals(prefs.getString("procSort", "cpu"));
             JSONArray groups = data.optJSONArray("processes"); JSONObject pc = data.optJSONObject("pc"), summary = data.optJSONObject("procsSummary");
             float d = activity.getResources().getDisplayMetrics().density; int w = (int)((box.getWidth() - box.getPaddingLeft() - box.getPaddingRight()) / d), h = (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d);
-            int cols = w > 460 ? 2 : 1, rows = Math.max(1, (h - 46) / 42);
+            int cols = w > 460 ? 2 : 1, rows = Math.max(1, (h - 46) / 50); // a card row needs about 44 dp plus the gap on Android 2.3
             String key = (groups == null ? "" : groups.toString()) + byCpu + cols + rows + procIcons.size() + (pc == null ? "" : pc.optString("cpu") + pc.optString("ramUsedGb")); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
             LinearLayout head = new LinearLayout(activity); head.setGravity(Gravity.CENTER_VERTICAL); content.addView(head, new LayoutParams(-1, -2));
             if (caption.getContentDescription() == null) caption.setVisibility(GONE);
