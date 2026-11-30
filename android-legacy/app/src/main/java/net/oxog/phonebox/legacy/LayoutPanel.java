@@ -480,11 +480,11 @@ final class LayoutPanel extends LinearLayout {
                 java.util.Date now = new java.util.Date(nowMillis());
                 java.text.SimpleDateFormat time = new java.text.SimpleDateFormat(h12 ? "h:mm" : "HH:mm", java.util.Locale.getDefault());
                 time.setTimeZone(hostZone()); String main = time.format(now);
-                java.text.SimpleDateFormat sec = new java.text.SimpleDateFormat(":ss", java.util.Locale.getDefault()); sec.setTimeZone(hostZone());
+                java.text.SimpleDateFormat sec = new java.text.SimpleDateFormat("ss", java.util.Locale.getDefault()); sec.setTimeZone(hostZone());
                 String suffix = seconds ? sec.format(now) : "";
                 if (h12) { java.text.SimpleDateFormat period = new java.text.SimpleDateFormat(" a", java.util.Locale.getDefault()); period.setTimeZone(hostZone()); suffix += period.format(now); }
                 android.text.SpannableString text = new android.text.SpannableString(main + suffix);
-                if (suffix.length() > 0) text.setSpan(new android.text.style.RelativeSizeSpan(.35f), main.length(), text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                if (suffix.length() > 0) { text.setSpan(new android.text.style.RelativeSizeSpan(.35f), main.length(), text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); text.setSpan(new android.text.style.SuperscriptSpan(), main.length(), text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); }
                 clockTime.setText(text);
                 java.text.SimpleDateFormat date = new java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()); date.setTimeZone(hostZone()); clockDate.setText(date.format(now));
             }
@@ -497,14 +497,14 @@ final class LayoutPanel extends LinearLayout {
             content.removeAllViews();
             if (type.equals("media")) {
                 LinearLayout header = new LinearLayout(activity); header.setGravity(Gravity.CENTER_VERTICAL); content.addView(header, new LayoutParams(-1, -2));
-                android.widget.FrameLayout cover = new android.widget.FrameLayout(activity); activity.background(cover, activity.shape(0xff17443e, 0)); header.addView(cover, new LayoutParams(activity.dp(76), activity.dp(76)));
+                android.widget.FrameLayout cover = new android.widget.FrameLayout(activity); activity.background(cover, activity.shape(0xff17443e, 0)); header.addView(cover, new LayoutParams(activity.dp(50), activity.dp(50)));
                 mediaPlaceholder = pageText("♪", 36, 0xff91b8b2, true); mediaPlaceholder.setGravity(Gravity.CENTER); cover.addView(mediaPlaceholder, new android.widget.FrameLayout.LayoutParams(-1, -1));
                 mediaImage = new android.widget.ImageView(activity); mediaImage.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP); cover.addView(mediaImage, new android.widget.FrameLayout.LayoutParams(-1, -1)); mediaImage.setVisibility(GONE);
                 LinearLayout labels = new LinearLayout(activity); labels.setOrientation(VERTICAL); labels.setPadding(activity.dp(10), 0, 0, 0); header.addView(labels, new LayoutParams(0, -2, 1));
                 mediaTitle = pageText("Nada em reprodução", 16, 0xffedf5ff, true); mediaTitle.setMaxLines(2); labels.addView(mediaTitle);
                 mediaArtist = pageText("Pressione reproduzir", 12, 0xff91a8be, false); mediaArtist.setMaxLines(2); labels.addView(mediaArtist);
             } else { mediaTitle = pageText("Nenhuma mídia ativa", 14, 0xffedf5ff, true); content.addView(mediaTitle); }
-            mediaSeek = new SeekBar(activity); mediaSeek.setContentDescription("Posição da faixa"); mediaSeek.setMax(1000); content.addView(mediaSeek, new LayoutParams(-1, activity.dp(48)));
+            mediaSeek = new SeekBar(activity); mediaSeek.setContentDescription("Posição da faixa"); mediaSeek.setMax(1000); mediaSeek.setBackgroundColor(android.graphics.Color.TRANSPARENT); content.addView(mediaSeek, new LayoutParams(-1, activity.dp(36)));
             mediaTime = pageText("0:00 / 0:00", 12, 0xff91a8be, false); content.addView(mediaTime);
             mediaSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int progress, boolean fromUser) { if (fromUser) mediaTime.setText(mediaClock(mediaDuration * progress / 1000) + " / " + mediaClock(mediaDuration)); } public void onStartTrackingTouch(SeekBar b) { mediaDragging = true; draggingTrack = mediaTrack; } public void onStopTrackingTouch(SeekBar b) { mediaDragging = false; if (draggingTrack.equals(mediaTrack) && mediaDuration > 0) activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, "seek", mediaDuration * b.getProgress() / 1000, draggingTrack); } });
             if (!type.equals("media-seek")) { LinearLayout row = new LinearLayout(activity); content.addView(row); for (final String op : new String[] {"prev", "playpause", "next"}) { Button b = pageButton(""); activity.icon(b, op.equals("prev") ? "previous" : op.equals("next") ? "next" : "play", op.equals("prev") ? "Faixa anterior" : op.equals("next") ? "Próxima faixa" : "Reproduzir", colors.get("icon", 0xffeaf4ff)); if (op.equals("playpause")) mediaPlay = b; row.addView(b, new LayoutParams(0, -2, 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, op, null, null); } }); } }
@@ -512,7 +512,7 @@ final class LayoutPanel extends LinearLayout {
                 LinearLayout volumeRow = new LinearLayout(activity); volumeRow.setGravity(Gravity.CENTER_VERTICAL); content.addView(volumeRow);
                 mediaMute = pageButton("Som"); mediaMute.setContentDescription("Ativar ou silenciar áudio do PC"); volumeRow.addView(mediaMute, new LayoutParams(activity.dp(64), -2));
                 mediaMute.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send("media-volume", "", "mute", null, null); } });
-                mediaVolume = new SeekBar(activity); mediaVolume.setMax(100); mediaVolume.setContentDescription("Volume do computador"); volumeRow.addView(mediaVolume, new LayoutParams(0, activity.dp(48), 1));
+                mediaVolume = new SeekBar(activity); mediaVolume.setBackgroundColor(android.graphics.Color.TRANSPARENT); mediaVolume.setMax(100); mediaVolume.setContentDescription("Volume do computador"); volumeRow.addView(mediaVolume, new LayoutParams(0, activity.dp(48), 1));
                 mediaVolumeValue = pageText("--", 12, 0xff91a8be, false); volumeRow.addView(mediaVolumeValue);
                 mediaVolume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int n, boolean user) { if (user) mediaVolumeValue.setText(String.valueOf(n)); } public void onStartTrackingTouch(SeekBar b) { mediaVolumeDragging = true; } public void onStopTrackingTouch(SeekBar b) { mediaVolumeDragging = false; activity.send("media-volume", "", "set", b.getProgress(), null); } });
             }
