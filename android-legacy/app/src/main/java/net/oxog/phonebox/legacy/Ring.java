@@ -1,0 +1,22 @@
+package net.oxog.phonebox.legacy;
+
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.view.View;
+
+/** A ring like the original's ringSvg(): faint track, arc from the top in the given color, an optional pace tick, the value in the middle. */
+final class Ring extends View {
+    private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG), arc = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG), tick = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private float pct, pace = -1; private String value = "", unit = "";
+    Ring(android.content.Context c, int color) { super(c); track.setStyle(Paint.Style.STROKE); track.setColor(0x14ffffff); arc.setStyle(Paint.Style.STROKE); arc.setStrokeCap(Paint.Cap.ROUND); arc.setColor(color); tick.setStrokeCap(Paint.Cap.ROUND); tick.setColor(0xd9ffffff); text.setTextAlign(Paint.Align.CENTER); text.setColor(0xffeef2f6); }
+    void set(float percent, int color, String value, String unit, float pace) { pct = Math.max(0, Math.min(100, percent)); arc.setColor(color); this.value = value; this.unit = unit; this.pace = pace; invalidate(); }
+    @Override protected void onDraw(Canvas canvas) {
+        float size = Math.min(getWidth(), getHeight()); if (size <= 0) return; float stroke = size * .09f, r = size / 2 - stroke, cx = getWidth() / 2f, cy = getHeight() / 2f;
+        track.setStrokeWidth(stroke); arc.setStrokeWidth(stroke); canvas.drawCircle(cx, cy, r, track);
+        if (pct > 0) canvas.drawArc(new android.graphics.RectF(cx - r, cy - r, cx + r, cy + r), -90, pct * 3.6f, false, arc);
+        if (pace >= 0) { double a = Math.toRadians(pace * 360 - 90); tick.setStrokeWidth(size * .025f); canvas.drawLine(cx + (float)Math.cos(a) * r * .70f, cy + (float)Math.sin(a) * r * .70f, cx + (float)Math.cos(a) * (r + stroke / 2), cy + (float)Math.sin(a) * (r + stroke / 2), tick); }
+        float big = size * .26f; text.setTextSize(big); float w = text.measureText(value); text.setTextSize(big * .45f); float uw = unit.length() == 0 ? 0 : text.measureText(unit) + big * .05f;
+        float x = cx - (w + uw) / 2; text.setTextAlign(Paint.Align.LEFT); text.setColor(0xffeef2f6); text.setTextSize(big); canvas.drawText(value, x, cy + big * .36f, text);
+        if (uw > 0) { text.setTextSize(big * .45f); text.setColor(0xff8a94a3); canvas.drawText(unit, x + w + big * .05f, cy + big * .36f, text); }
+    }
+}

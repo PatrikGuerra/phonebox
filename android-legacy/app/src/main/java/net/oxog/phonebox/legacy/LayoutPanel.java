@@ -280,64 +280,6 @@ final class LayoutPanel extends LinearLayout {
         return result.opt(key);
     }
 
-    /** A ring like the original's ringSvg(): faint track, arc from the top in the given color, an optional pace tick, the value in the middle. */
-    private static final class Ring extends View {
-        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG), arc = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG), tick = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private float pct, pace = -1; private String value = "", unit = "";
-        Ring(android.content.Context c, int color) { super(c); track.setStyle(Paint.Style.STROKE); track.setColor(0x14ffffff); arc.setStyle(Paint.Style.STROKE); arc.setStrokeCap(Paint.Cap.ROUND); arc.setColor(color); tick.setStrokeCap(Paint.Cap.ROUND); tick.setColor(0xd9ffffff); text.setTextAlign(Paint.Align.CENTER); text.setColor(0xffeef2f6); }
-        void set(float percent, int color, String value, String unit, float pace) { pct = Math.max(0, Math.min(100, percent)); arc.setColor(color); this.value = value; this.unit = unit; this.pace = pace; invalidate(); }
-        @Override protected void onDraw(Canvas canvas) {
-            float size = Math.min(getWidth(), getHeight()); if (size <= 0) return; float stroke = size * .09f, r = size / 2 - stroke, cx = getWidth() / 2f, cy = getHeight() / 2f;
-            track.setStrokeWidth(stroke); arc.setStrokeWidth(stroke); canvas.drawCircle(cx, cy, r, track);
-            if (pct > 0) canvas.drawArc(new android.graphics.RectF(cx - r, cy - r, cx + r, cy + r), -90, pct * 3.6f, false, arc);
-            if (pace >= 0) { double a = Math.toRadians(pace * 360 - 90); tick.setStrokeWidth(size * .025f); canvas.drawLine(cx + (float)Math.cos(a) * r * .70f, cy + (float)Math.sin(a) * r * .70f, cx + (float)Math.cos(a) * (r + stroke / 2), cy + (float)Math.sin(a) * (r + stroke / 2), tick); }
-            float big = size * .26f; text.setTextSize(big); float w = text.measureText(value); text.setTextSize(big * .45f); float uw = unit.length() == 0 ? 0 : text.measureText(unit) + big * .05f;
-            float x = cx - (w + uw) / 2; text.setTextAlign(Paint.Align.LEFT); text.setColor(0xffeef2f6); text.setTextSize(big); canvas.drawText(value, x, cy + big * .36f, text);
-            if (uw > 0) { text.setTextSize(big * .45f); text.setColor(0xff8a94a3); canvas.drawText(unit, x + w + big * .05f, cy + big * .36f, text); }
-        }
-    }
-    /** Wraps children onto lines like CSS flex-wrap; children that do not fit in maxLines are hidden. */
-    private static final class FlowRow extends ViewGroup {
-        private final int gap, maxLines;
-        FlowRow(android.content.Context c, int gap, int maxLines) { super(c); this.gap = gap; this.maxLines = maxLines; }
-        @Override protected void onMeasure(int ws, int hs) {
-            int width = MeasureSpec.getSize(ws), x = 0, lines = 1, lineH = 0, total = 0;
-            for (int i = 0; i < getChildCount(); i++) { View v = getChildAt(i); v.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-                if (x > 0 && x + v.getMeasuredWidth() > width) { lines++; x = 0; total += lineH + gap; lineH = 0; }
-                boolean fits = lines <= maxLines; v.setTag(fits ? null : "hidden"); if (fits) { x += v.getMeasuredWidth() + gap; lineH = Math.max(lineH, v.getMeasuredHeight()); } }
-            setMeasuredDimension(width, total + lineH);
-        }
-        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
-            int width = r - l, x = 0, y = 0, lineH = 0;
-            for (int i = 0; i < getChildCount(); i++) { View v = getChildAt(i); if ("hidden".equals(v.getTag())) { v.layout(0, 0, 0, 0); continue; }
-                if (x > 0 && x + v.getMeasuredWidth() > width) { x = 0; y += lineH + gap; lineH = 0; }
-                v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); x += v.getMeasuredWidth() + gap; lineH = Math.max(lineH, v.getMeasuredHeight()); }
-        }
-    }
-    /** A meter's track: 6 dp, rounded, filled to the share in the meter's color (style.css .track). */
-    private static final class Bar extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG); private final float share; private final int color;
-        Bar(android.content.Context c, float share, int color) { super(c); this.share = share; this.color = color; }
-        @Override protected void onDraw(Canvas canvas) {
-            float r = getHeight() / 2f; android.graphics.RectF track = new android.graphics.RectF(0, 0, getWidth(), getHeight());
-            paint.setColor(0x14ffffff); canvas.drawRoundRect(track, r, r, paint);
-            if (share > 0) { track.right = Math.max(getHeight(), getWidth() * share); paint.setColor(color); canvas.drawRoundRect(track, r, r, paint); }
-        }
-    }
-    /** Sparkline under a metric tile, like the original's canvas: bottom 52 % of the card at half opacity. */
-    private static final class Spark extends android.graphics.drawable.Drawable {
-        private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG); private final float radius;
-        private final android.graphics.Path path = new android.graphics.Path(), clip = new android.graphics.Path(); private ArrayList<Float> data; private float max = 100;
-        Spark(int color, float radius, float density) { this.radius = radius; line.setStyle(Paint.Style.STROKE); line.setStrokeWidth(1.5f * density); line.setColor(color & 0x00ffffff | 0x80000000); fill.setColor(color & 0x00ffffff | 0x24000000); }
-        void set(ArrayList<Float> values, float top) { data = values; max = top > 0 ? top : 1; invalidateSelf(); }
-        @Override public void draw(Canvas canvas) {
-            if (data == null || data.size() < 2) return; android.graphics.Rect b = getBounds(); float top = b.top + b.height() * .48f, h = b.bottom - top; int n = data.size();
-            clip.reset(); clip.addRoundRect(new android.graphics.RectF(b), radius, radius, android.graphics.Path.Direction.CW); canvas.save(); canvas.clipPath(clip); path.reset();
-            for (int i = 0; i < n; i++) { Float v = data.get(i); float x = b.left + b.width() * i / (float)(n - 1), y = b.bottom - h * Math.max(0, Math.min(1, (v == null || v.isNaN() ? 0 : v) / max)); if (i == 0) path.moveTo(x, y); else path.lineTo(x, y); }
-            canvas.drawPath(path, line); path.lineTo(b.right, b.bottom); path.lineTo(b.left, b.bottom); path.close(); canvas.drawPath(path, fill); canvas.restore();
-        }
-        @Override public void setAlpha(int alpha) { } @Override public void setColorFilter(android.graphics.ColorFilter f) { } @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
-    }
     /** Byte rate like the original's rateStr: B/s, KB/s or MB/s, value and unit apart. */
     private static String[] rate(double bps) {
         if (Double.isNaN(bps) || bps < 0) return new String[] { "—", "" };
@@ -348,32 +290,6 @@ final class LayoutPanel extends LinearLayout {
     private static final String[] MOON_NAMES = { "Lua nova", "Crescente", "Quarto crescente", "Gibosa crescente", "Lua cheia", "Gibosa minguante", "Quarto minguante", "Minguante" };
     /** European AQI bands from the original's AQI_BANDS (sky.js): upper limit, name, color. */
     private static final Object[][] AQI_BANDS = { { 20, "Boa", 0xff22c55e }, { 40, "Razoável", 0xff84cc16 }, { 60, "Moderada", 0xffeab308 }, { 80, "Ruim", 0xfff97316 }, { 100, "Muito ruim", 0xffef4444 }, { Integer.MAX_VALUE, "Extremamente ruim", 0xffa855f7 } };
-    /** Month grid from the original's W.calendar: narrow weekday row, weekends tinted, other months dimmed, today filled. */
-    private static final class MonthGrid extends View {
-        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG); private final float d;
-        private int textColor, mutedColor, todayColor; private int firstDay = java.util.Calendar.SUNDAY; private long now;
-        MonthGrid(android.content.Context c, int textColor, int mutedColor, int todayColor) { super(c); d = c.getResources().getDisplayMetrics().density; this.textColor = textColor; this.mutedColor = mutedColor; this.todayColor = todayColor; text.setTextAlign(Paint.Align.CENTER); fill.setColor(todayColor); }
-        void show(long millis, int weekStart, java.util.TimeZone zone) { now = millis; firstDay = weekStart; this.zone = zone; invalidate(); }
-        private java.util.TimeZone zone = java.util.TimeZone.getDefault();
-        @Override protected void onDraw(Canvas canvas) {
-            java.util.Calendar c = java.util.Calendar.getInstance(zone); c.setTimeInMillis(now); int today = c.get(java.util.Calendar.DAY_OF_MONTH), days = c.getActualMaximum(java.util.Calendar.DAY_OF_MONTH);
-            c.set(java.util.Calendar.DAY_OF_MONTH, 1); int lead = (c.get(java.util.Calendar.DAY_OF_WEEK) - firstDay + 7) % 7; c.add(java.util.Calendar.DAY_OF_MONTH, -1); int prevDays = c.get(java.util.Calendar.DAY_OF_MONTH);
-            int weeks = (lead + days + 6) / 7; float colW = getWidth() / 7f, headH = Math.min(18 * d, getHeight() * .14f), rowH = (getHeight() - headH) / weeks;
-            float size = Math.max(10 * d, Math.min(17 * d, Math.min(rowH * .42f, colW * .42f))); // the original caps day numbers at 15 px
-            java.text.SimpleDateFormat weekday = new java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault());
-            text.setFakeBoldText(true); text.setTextSize(Math.max(9 * d, size * .72f)); java.util.Calendar h = java.util.Calendar.getInstance();
-            for (int i = 0; i < 7; i++) { int day = (firstDay - 1 + i) % 7 + 1; h.set(java.util.Calendar.DAY_OF_WEEK, day); boolean weekend = day == java.util.Calendar.SATURDAY || day == java.util.Calendar.SUNDAY;
-                text.setColor(weekend ? 0xfffca5a5 : mutedColor); canvas.drawText(weekday.format(h.getTime()).substring(0, 1).toUpperCase(java.util.Locale.getDefault()), colW * (i + .5f), headH * .8f, text); }
-            text.setTextSize(size); text.setFakeBoldText(true); android.graphics.RectF cell = new android.graphics.RectF();
-            for (int i = 0; i < weeks * 7; i++) {
-                int n = i - lead + 1; boolean out = n < 1 || n > days; int shown = n < 1 ? prevDays + n : n > days ? n - days : n; int day = (firstDay - 1 + i) % 7 + 1; boolean weekend = day == java.util.Calendar.SATURDAY || day == java.util.Calendar.SUNDAY;
-                float cx = colW * (i % 7 + .5f), cy = headH + rowH * (i / 7 + .5f);
-                if (!out && n == today) { float w = Math.min(colW - 2 * d, size * 2.4f), hh = Math.min(rowH - 2 * d, size * 2.2f); cell.set(cx - w / 2, cy - hh / 2, cx + w / 2, cy + hh / 2); canvas.drawRoundRect(cell, 8 * d, 8 * d, fill); }
-                text.setColor(out ? mutedColor & 0x00ffffff | 0x55000000 : !out && n == today ? 0xff06080b : weekend ? 0xfffca5a5 : textColor);
-                canvas.drawText(String.valueOf(shown), cx, cy + size * .36f, text);
-            }
-        }
-    }
     /** WMO weather code to a short Portuguese name. */
     static String weatherName(int code) {
         return code == 0 ? "Céu limpo" : code == 1 ? "Predomínio de sol" : code == 2 ? "Parcialmente nublado" : code == 3 ? "Nublado" : code == 45 || code == 48 ? "Neblina"
@@ -388,27 +304,6 @@ final class LayoutPanel extends LinearLayout {
         if (code >= 71 && code <= 77 || code == 85 || code == 86) return "weather-snow";
         if (code >= 51 && code <= 67 || code >= 80 && code <= 82) return "weather-rain";
         return "weather-cloud";
-    }
-    /** The day arc from the original's W.sun: a dotted half ellipse, the travelled part in amber and the sun on it. */
-    private static final class SunArc extends View {
-        private final Paint back = new Paint(Paint.ANTI_ALIAS_FLAG), front = new Paint(Paint.ANTI_ALIAS_FLAG), horizon = new Paint(Paint.ANTI_ALIAS_FLAG), sun = new Paint(Paint.ANTI_ALIAS_FLAG); private final float d; private float f = -1; private boolean night;
-        SunArc(android.content.Context c, int color) {
-            super(c); d = c.getResources().getDisplayMetrics().density;
-            back.setStyle(Paint.Style.STROKE); back.setStrokeWidth(1.5f * d); back.setColor(0x4dffffff); back.setPathEffect(new android.graphics.DashPathEffect(new float[] { 2 * d, 4 * d }, 0));
-            front.setStyle(Paint.Style.STROKE); front.setStrokeWidth(2.5f * d); front.setColor(color); front.setStrokeCap(Paint.Cap.ROUND);
-            horizon.setStrokeWidth(d); horizon.setColor(0x1fffffff); sun.setColor(color);
-        }
-        void set(float fraction, boolean isNight) { f = fraction; night = isNight; invalidate(); }
-        @Override protected void onDraw(Canvas canvas) {
-            // viewBox 200 × 80, arc from (10, 75) to (190, 75) with radii 90 × 70, aligned to the bottom like xMidYMax meet
-            float s = Math.min(getWidth() / 200f, getHeight() / 80f), ox = (getWidth() - 200 * s) / 2, oy = getHeight() - 80 * s;
-            android.graphics.RectF oval = new android.graphics.RectF(ox + 10 * s, oy + 5 * s, ox + 190 * s, oy + 145 * s);
-            canvas.drawLine(ox + 2 * s, oy + 75 * s, ox + 198 * s, oy + 75 * s, horizon); canvas.drawArc(oval, 180, 180, false, back);
-            if (f < 0) return;
-            canvas.drawArc(oval, 180, 180 * f, false, front);
-            double a = Math.PI * (1 + f); float x = (float)(oval.centerX() + oval.width() / 2 * Math.cos(a)), y = (float)(oval.centerY() + oval.height() / 2 * Math.sin(a));
-            sun.setColor(night ? 0xff475569 : front.getColor()); canvas.drawCircle(x, y, 7 * s, sun);
-        }
     }
     private int pageBackground() { return colors.get("background", theme.equals("amoled") ? 0xff000000 : theme.equals("warm") ? 0xff0e0907 : theme.equals("graphite") ? 0xff16181c : theme.equals("midnight") ? 0xff060a17 : 0xff06080b); }
     private static int mix(int a, int b, float t) {
