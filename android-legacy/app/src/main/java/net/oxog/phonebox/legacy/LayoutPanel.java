@@ -280,6 +280,22 @@ final class LayoutPanel extends LinearLayout {
         return result.opt(key);
     }
 
+    /** A ring like the original's ringSvg(): faint track, arc from the top in the given color, an optional pace tick, the value in the middle. */
+    private static final class Ring extends View {
+        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG), arc = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG), tick = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float pct, pace = -1; private String value = "", unit = "";
+        Ring(android.content.Context c, int color) { super(c); track.setStyle(Paint.Style.STROKE); track.setColor(0x14ffffff); arc.setStyle(Paint.Style.STROKE); arc.setStrokeCap(Paint.Cap.ROUND); arc.setColor(color); tick.setStrokeCap(Paint.Cap.ROUND); tick.setColor(0xd9ffffff); text.setTextAlign(Paint.Align.CENTER); text.setColor(0xffeef2f6); }
+        void set(float percent, int color, String value, String unit, float pace) { pct = Math.max(0, Math.min(100, percent)); arc.setColor(color); this.value = value; this.unit = unit; this.pace = pace; invalidate(); }
+        @Override protected void onDraw(Canvas canvas) {
+            float size = Math.min(getWidth(), getHeight()); if (size <= 0) return; float stroke = size * .09f, r = size / 2 - stroke, cx = getWidth() / 2f, cy = getHeight() / 2f;
+            track.setStrokeWidth(stroke); arc.setStrokeWidth(stroke); canvas.drawCircle(cx, cy, r, track);
+            if (pct > 0) canvas.drawArc(new android.graphics.RectF(cx - r, cy - r, cx + r, cy + r), -90, pct * 3.6f, false, arc);
+            if (pace >= 0) { double a = Math.toRadians(pace * 360 - 90); tick.setStrokeWidth(size * .025f); canvas.drawLine(cx + (float)Math.cos(a) * r * .70f, cy + (float)Math.sin(a) * r * .70f, cx + (float)Math.cos(a) * (r + stroke / 2), cy + (float)Math.sin(a) * (r + stroke / 2), tick); }
+            float big = size * .26f; text.setTextSize(big); float w = text.measureText(value); text.setTextSize(big * .45f); float uw = unit.length() == 0 ? 0 : text.measureText(unit) + big * .05f;
+            float x = cx - (w + uw) / 2; text.setTextAlign(Paint.Align.LEFT); text.setColor(0xffeef2f6); text.setTextSize(big); canvas.drawText(value, x, cy + big * .36f, text);
+            if (uw > 0) { text.setTextSize(big * .45f); text.setColor(0xff8a94a3); canvas.drawText(unit, x + w + big * .05f, cy + big * .36f, text); }
+        }
+    }
     /** Wraps children onto lines like CSS flex-wrap; children that do not fit in maxLines are hidden. */
     private static final class FlowRow extends ViewGroup {
         private final int gap, maxLines;
@@ -437,6 +453,10 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("batteries")) allowed = ",title,phone,low,";
         else if (type.equals("sun") || type.equals("air") || type.equals("moon") || type.equals("weather") || type.equals("calendar")) allowed = ",";
         else if (type.equals("forecast")) allowed = ",mode,";
+        else if (type.equals("gauge")) allowed = ",metric,";
+        else if (type.equals("topprocs")) allowed = ",sort,";
+        else if (type.equals("quotas") || type.equals("codexbar")) allowed = ",providers,rotate,pageSize,rotateInterval,"; // showOverview is not drawn yet
+        else if (type.equals("quotaring")) allowed = ",provider,limit,";
         else if (type.equals("gpu")) allowed = ",adapter,";
         else if (type.equals("agenda")) allowed = ",title,days,calendars,location,";
         else if (type.equals("nextup")) allowed = ",title,calendars,";
@@ -464,10 +484,9 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("ha")) limitation = "ícones e algumas opções visuais";
         else if (type.equals("push")) limitation = "estilos gráficos e valores grandes";
         else if (type.equals("inbox")) limitation = "histórico só enquanto a ponte estiver aberta";
-        else if (type.equals("gauge")) limitation = "medidor gráfico";
         else if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); int supported = 0; if (metrics != null) for (int i = 0; i < metrics.length(); i++) { String name = metrics.optString(i, ""); if (CHART_METRICS.contains("," + name + ",") && name.length() > 0) supported++; else { if (limitation.length() > 0) limitation += ", "; limitation += name; } } if (limitation.length() > 0) limitation = "métricas indisponíveis: " + limitation; if (supported > 5) limitation += (limitation.length() > 0 ? "; " : "") + "máximo de cinco métricas"; }
         else if (type.equals("media-remote") || type.equals("media-seek")) limitation = "sem seletor de player no tablet; configure no PC";
-        else if (type.equals("quotas") || type.equals("codexbar") || type.equals("quotaring")) limitation = "gráficos e informações detalhadas";
+        else if ((type.equals("quotas") || type.equals("codexbar")) && options.optBoolean("showOverview")) limitation = "cartão de visão geral";
         else if (type.equals("sessions")) limitation = "aprovações e detalhes interativos";
         else if (type.equals("github")) limitation = "detalhes e ações do GitHub";
         else if (type.equals("obs") || type.equals("obs-recording") || type.equals("obs-scenes")) limitation = "controles avançados do OBS";
@@ -900,6 +919,220 @@ final class LayoutPanel extends LinearLayout {
             if (details.length() > 0) text.setSpan(new android.text.style.ForegroundColorSpan(colors.get("mutedText", 0xff8a94a3)), text.length() - details.length(), text.length(), 0);
             meta.setText(text);
         }
+        // ---- world clocks, after the original's W.worldclock: one column per zone (rows when taller), name, time, "Hoje, +5h"
+        void renderWorldClock(JSONObject data) {
+            JSONArray listed = options.optJSONArray("zones"); ArrayList<String[]> zones = new ArrayList<String[]>();
+            String[] defaults = { "Tallinn=Europe/Tallinn", "Istanbul=Europe/Istanbul", "London=Europe/London", "New York=America/New_York", "Tokyo=Asia/Tokyo" };
+            int count = listed != null && listed.length() > 0 ? listed.length() : defaults.length;
+            for (int i = 0; i < Math.min(12, count); i++) { String z = listed != null && listed.length() > 0 ? listed.optString(i, "") : defaults[i]; int eq = z.indexOf('=');
+                zones.add(eq > 0 ? new String[] { z.substring(0, eq).trim(), z.substring(eq + 1).trim() } : new String[] { z.substring(z.lastIndexOf('/') + 1).replace('_', ' '), z.trim() }); }
+            long now = nowMillis(); boolean vertical = box.getHeight() > box.getWidth() * 1.1f;
+            String key = (now / 60000) + ":" + vertical + ":" + box.getWidth() + (payload == null ? "" : String.valueOf(payload.optJSONObject("timezoneOffsets"))); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            if (caption.getContentDescription() == null) caption.setVisibility(GONE);
+            LinearLayout row = new LinearLayout(activity); row.setOrientation(vertical ? VERTICAL : HORIZONTAL); content.addView(row, new LayoutParams(-1, 0, 1));
+            java.util.TimeZone home = hostZone(); java.util.Calendar here = java.util.Calendar.getInstance(home); here.setTimeInMillis(now);
+            float d = activity.getResources().getDisplayMetrics().density; int cell = (int)((vertical ? box.getHeight() / Math.max(1, zones.size()) : box.getWidth() / Math.max(1, zones.size())) / d);
+            for (int i = 0; i < zones.size(); i++) {
+                String[] z = zones.get(i); java.util.TimeZone zone = zoneFromHost(z[1]);
+                LinearLayout col = new LinearLayout(activity); col.setOrientation(VERTICAL); col.setGravity(Gravity.CENTER);
+                if (i > 0) { View line = new View(activity); line.setBackgroundColor(colors.get("border", 0x14ffffff)); row.addView(line, vertical ? new LayoutParams(-1, 1) : new LayoutParams(1, -1)); }
+                row.addView(col, vertical ? new LayoutParams(-1, 0, 1) : new LayoutParams(0, -1, 1));
+                TextView name = pageText(z[0].toUpperCase(java.util.Locale.getDefault()), 11, 0xff91a8be, true); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END); name.setGravity(Gravity.CENTER); col.addView(name);
+                TextView time = pageText(zone == null ? "??" : "", Math.max(18, Math.min(40, (vertical ? cell : Math.min(cell, (int)(box.getHeight() / d))) / 3)), 0xffedf5ff, false); time.setTypeface(activity.light()); time.setIncludeFontPadding(false); time.setGravity(Gravity.CENTER); time.setSingleLine(true); col.addView(time);
+                TextView sub = pageText(zone == null ? "fuso desconhecido" : "", 11, 0xff91a8be, false); sub.setGravity(Gravity.CENTER); sub.setSingleLine(true); col.addView(sub);
+                if (zone == null) continue;
+                java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()); f.setTimeZone(zone); time.setText(f.format(new java.util.Date(now)));
+                java.util.Calendar there = java.util.Calendar.getInstance(zone); there.setTimeInMillis(now);
+                int dayDiff = there.get(java.util.Calendar.YEAR) * 400 + there.get(java.util.Calendar.DAY_OF_YEAR) - here.get(java.util.Calendar.YEAR) * 400 - here.get(java.util.Calendar.DAY_OF_YEAR); dayDiff = Integer.signum(dayDiff);
+                double diffH = (zone.getOffset(now) - home.getOffset(now)) / 3600000.0; String day = dayDiff > 0 ? "Amanhã" : dayDiff < 0 ? "Ontem" : "Hoje";
+                String hours = diffH == Math.rint(diffH) ? String.valueOf((long)Math.abs(diffH)) : String.valueOf(Math.abs(diffH)).replace('.', ',');
+                sub.setText(diffH == 0 ? day : day + ", " + (diffH > 0 ? "+" : "−") + hours + "h");
+            }
+        }
+        // ---- rings for gauge, quota ring and the tablet battery, like ringSvg(): track, arc from the top, value in the middle
+        Ring ringIn(LinearLayout parent, int color) {
+            Ring ring = new Ring(activity, color); LayoutParams rs = new LayoutParams(-1, 0, 1); parent.addView(ring, rs); return ring;
+        }
+        void renderGauge(JSONObject data) {
+            String metric = options.optString("metric", "cpu"); String[] parts = metricParts(metric, data); JSONObject pc = data.optJSONObject("pc");
+            double pct;
+            if (metric.equals("ram")) pct = pc == null || pc.optDouble("ramTotalGb", 0) <= 0 ? 0 : pc.optDouble("ramUsedGb", 0) * 100 / pc.optDouble("ramTotalGb");
+            else { double v = 0; try { v = Double.parseDouble(parts[0].replace(',', '.')); } catch (NumberFormatException e) { } if (metric.equals("net") || metric.equals("down") || metric.equals("up")) { JSONObject p2 = data.optJSONObject("pc"); double bps = p2 == null ? 0 : p2.optDouble(metric.equals("up") ? "netUpBps" : "netDownBps", 0) / 1024; pct = bps * 100 / metricMax(metric); } else pct = v * 100 / metricMax(metric); }
+            int base = colors.get("title", metricColor(metric)); boolean hot = metric.equals("gputemp") || metric.equals("cputemp") || metric.equals("hotspot");
+            int color = hot ? (pct > 85 ? 0xffef4444 : pct > 75 ? 0xfff59e0b : base) : pct >= 95 ? 0xffef4444 : pct >= 85 ? 0xfff59e0b : base;
+            if (gaugeRing == null) { content.removeAllViews(); if (caption.getContentDescription() == null) caption.setVisibility(GONE); content.setGravity(Gravity.CENTER_HORIZONTAL);
+                gaugeRing = ringIn(content, color); gaugeLabel = pageText(chartShort(metric), 11, base, true); gaugeLabel.setGravity(Gravity.CENTER); content.addView(gaugeLabel, new LayoutParams(-1, -2));
+                gaugeSub = pageText("", 11, 0xff91a8be, false); gaugeSub.setGravity(Gravity.CENTER); gaugeSub.setSingleLine(true); gaugeSub.setEllipsize(android.text.TextUtils.TruncateAt.END); content.addView(gaugeSub, new LayoutParams(-1, -2)); }
+            gaugeRing.set((float)pct, color, parts[0], parts[1], -1); gaugeSub.setText(parts[2]); gaugeSub.setVisibility(box.getHeight() / activity.getResources().getDisplayMetrics().density > 120 ? VISIBLE : GONE);
+        }
+        Ring gaugeRing; TextView gaugeLabel, gaugeSub;
+        void renderBattery() {
+            android.content.Intent b = activity.registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)); // sticky: no receiver kept
+            int level = b == null ? -1 : b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / Math.max(1, b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100));
+            boolean plugged = b != null && b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0; float temp = b == null ? 0 : b.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) / 10f;
+            if (gaugeRing == null) { content.removeAllViews(); if (caption.getContentDescription() == null) caption.setVisibility(GONE);
+                gaugeRing = ringIn(content, 0xff84cc16); gaugeLabel = pageText("TABLET", 11, 0xff8a94a3, true); gaugeLabel.setGravity(Gravity.CENTER); content.addView(gaugeLabel, new LayoutParams(-1, -2));
+                gaugeSub = pageText("", 11, 0xff91a8be, false); gaugeSub.setGravity(Gravity.CENTER); content.addView(gaugeSub, new LayoutParams(-1, -2)); }
+            int color = plugged ? 0xff22c55e : level <= 20 ? 0xffef4444 : level <= 40 ? 0xfff59e0b : 0xff84cc16;
+            gaugeRing.set(Math.max(0, level), color, level < 0 ? "—" : String.valueOf(level), level < 0 ? "" : "%", -1); gaugeLabel.setTextColor(color);
+            gaugeSub.setText((plugged ? "Carregando" : "Na bateria") + (temp > 0 ? " · " + Math.round(temp) + "°C" : "")); // Android 2.3 fonts have no ⚡ glyph
+        }
+        static final String QUOTA_COLORS = "antigravity=#38bdf8,claude=#d97757,codex=#e5e7eb,cursor=#67e8f9,grok=#f8fafc";
+        int quotaColor(String id) { String base = id == null ? "" : id.split("@")[0]; for (String pair : QUOTA_COLORS.split(",")) if (pair.startsWith(base + "=")) return android.graphics.Color.parseColor(pair.substring(pair.indexOf('=') + 1)); return 0xff94a3b8; }
+        String resetText(long at) {
+            if (at <= 0) return ""; long now = nowMillis(); java.text.SimpleDateFormat hm = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()); hm.setTimeZone(hostZone());
+            java.text.SimpleDateFormat day = new java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault()); day.setTimeZone(hostZone());
+            return (dayStartOf(at) == dayStartOf(now) ? hm : day).format(new java.util.Date(at)) + " · em " + duration(Math.max(0, at - now));
+        }
+        long dayStartOf(long ms) { java.util.Calendar c = java.util.Calendar.getInstance(hostZone()); c.setTimeInMillis(ms); c.set(java.util.Calendar.HOUR_OF_DAY, 0); c.set(java.util.Calendar.MINUTE, 0); c.set(java.util.Calendar.SECOND, 0); c.set(java.util.Calendar.MILLISECOND, 0); return c.getTimeInMillis(); }
+        /** The original's paceInfo(): share of the window gone, and a short verdict; null without a window. */
+        Object[] pace(JSONObject l) {
+            long resets = l.optLong("resetsAt", 0); double win = l.optDouble("windowSec", 0) * 1000, percent = l.optDouble("percent", 0); if (resets <= 0 || win <= 0) return null;
+            double left = resets - nowMillis(), elapsed = Math.min(1, Math.max(0, 1 - left / win));
+            if (percent >= 100) return new Object[] { elapsed, "over", "limite atingido" };
+            if (elapsed < .04 || percent < 1) return new Object[] { elapsed, "calm", "sobra bastante" };
+            double rate = percent / (elapsed * win), to100 = (100 - percent) / rate; if (to100 < left) return new Object[] { elapsed, "over", "acaba em " + duration((long)to100) };
+            double diff = percent - elapsed * 100; return new Object[] { elapsed, diff > 10 ? "fast" : diff < -10 ? "calm" : "", diff > 10 ? "acima do ritmo" : diff < -10 ? "sobra bastante" : "no ritmo" };
+        }
+        int quotaOffset; long quotaRotated;
+        void renderQuotas(JSONObject data) {
+            JSONObject q = data.optJSONObject("quotas"); JSONArray all = q == null ? null : q.optJSONArray("providers"); ArrayList<JSONObject> list = new ArrayList<JSONObject>();
+            String wanted = "," + options.optString("providers", "").replace(" ", "") + ",";
+            JSONObject display = payload == null ? null : payload.optJSONObject("layout"); display = display == null ? null : display.optJSONObject("codexBar");
+            JSONArray w = options.optJSONArray("providers"); if (w == null && display != null) w = display.optJSONArray("providers"); // like the original: no list means the shared one
+            if (w != null) { StringBuilder b = new StringBuilder(","); for (int i = 0; i < w.length(); i++) b.append(w.optString(i)).append(","); wanted = b.toString(); }
+            if (all != null) for (int i = 0; i < all.length(); i++) { JSONObject p = all.optJSONObject(i); if (p != null && (wanted.length() <= 2 || wanted.contains("," + p.optString("id") + ","))) list.add(p); }
+            boolean rotate = options.has("rotate") ? options.optBoolean("rotate") : display == null || display.optBoolean("rotate", true);
+            int pageSize = options.has("pageSize") ? Math.max(0, Math.min(6, options.optInt("pageSize", 2))) : display == null ? 2 : display.optInt("pageSize", 2);
+            int interval = options.has("rotateInterval") ? Math.max(2, Math.min(300, options.optInt("rotateInterval", 8))) : display == null ? 8 : display.optInt("rotateInterval", 8);
+            boolean paging = rotate && pageSize > 0 && list.size() > pageSize; long now = android.os.SystemClock.elapsedRealtime();
+            if (paging && now - quotaRotated >= interval * 1000L) { if (quotaRotated > 0) quotaOffset = (quotaOffset + 1) % list.size(); quotaRotated = now; }
+            if (quotaOffset >= Math.max(1, list.size())) quotaOffset = 0;
+            ArrayList<JSONObject> visible = new ArrayList<JSONObject>(); if (paging) for (int i = 0; i < pageSize; i++) visible.add(list.get((quotaOffset + i) % list.size())); else visible.addAll(list);
+            String key = visible.toString() + quotaOffset + (nowMillis() / 30000); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            if (caption.getContentDescription() == null) caption.setVisibility(GONE);
+            if (q == null) { content.addView(pageText("As cotas chegam quando o PC estiver conectado.", 13, 0xff91a8be, false)); return; }
+            if (list.isEmpty()) { content.addView(pageText(wanted.length() > 2 ? "Sem dados para os provedores escolhidos" : "Nenhum provedor de cota ativo", 13, 0xff91a8be, false)); return; }
+            LinearLayout grid = new LinearLayout(activity); content.addView(grid, new LayoutParams(-1, 0, 1));
+            for (JSONObject p : visible) {
+                int color = quotaColor(p.optString("id")); JSONArray limits = p.optJSONArray("limits"); int n = limits == null ? 0 : limits.length();
+                LinearLayout card = new LinearLayout(activity); card.setOrientation(VERTICAL); card.setPadding(activity.dp(14), activity.dp(10), activity.dp(14), activity.dp(10));
+                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[] { color & 0x00ffffff | 0x21000000, colors.get("surface", 0xff111316) }); bg.setCornerRadius(activity.dp(18)); bg.setStroke(activity.dp(1), colors.get("border", 0x14ffffff)); activity.background(card, bg);
+                LayoutParams cs = new LayoutParams(0, -1, paging ? 1 : Math.max(1, n) + .3f); if (grid.getChildCount() > 0) cs.leftMargin = activity.dp(10); grid.addView(card, cs);
+                LinearLayout head = new LinearLayout(activity); head.setGravity(Gravity.CENTER_VERTICAL); card.addView(head, new LayoutParams(-1, -2));
+                head.addView(activity.text("●", 15, color, true)); TextView nm = pageText(p.optString("name"), 15, 0xffedf5ff, true); nm.setPadding(activity.dp(8), 0, activity.dp(8), 0); head.addView(nm);
+                if (p.optString("plan", "").length() > 0 && !p.isNull("plan")) { TextView plan = activity.text(p.optString("plan"), 11, color, true); plan.setPadding(activity.dp(8), activity.dp(2), activity.dp(8), activity.dp(2)); activity.background(plan, activity.shape(color & 0x00ffffff | 0x26000000, 0)); head.addView(plan); }
+                TextView upd = pageText(p.isNull("updatedAt") ? "" : "há " + duration(Math.max(0, System.currentTimeMillis() - p.optLong("updatedAt"))), 11, 0xff5b6472, false); upd.setGravity(Gravity.RIGHT); head.addView(upd, new LayoutParams(0, -2, 1));
+                LinearLayout rings = new LinearLayout(activity); rings.setGravity(Gravity.CENTER); card.addView(rings, new LayoutParams(-1, 0, 1));
+                for (int i = 0; i < n; i++) { JSONObject l = limits.optJSONObject(i); if (l == null) continue; Object[] pc = pace(l); double percent = l.optDouble("percent", 0);
+                    int rc = percent >= 95 || "critical".equals(l.optString("severity")) ? 0xffef4444 : percent >= 80 || "warning".equals(l.optString("severity")) ? 0xfff59e0b : color;
+                    LinearLayout col = new LinearLayout(activity); col.setOrientation(VERTICAL); col.setGravity(Gravity.CENTER_HORIZONTAL); rings.addView(col, new LayoutParams(0, -1, 1));
+                    Ring ring = ringIn(col, rc); ring.set((float)percent, rc, String.valueOf(Math.round(percent)), "%", pc == null ? -1 : ((Double)pc[0]).floatValue());
+                    TextView lab = pageText(l.optString("label"), 12, 0xffedf5ff, true); lab.setGravity(Gravity.CENTER); lab.setSingleLine(true); col.addView(lab, new LayoutParams(-1, -2));
+                    if (p.optString("id").equals("codex")) { TextView left = activity.text(Math.max(0, Math.round(100 - percent)) + "% restante", 11, 0xff86efac, true); left.setGravity(Gravity.CENTER); col.addView(left, new LayoutParams(-1, -2)); }
+                    String reset = l.optLong("resetsAt", 0) > 0 ? resetText(l.optLong("resetsAt")) : l.optString("resetDescription", ""); TextView rs = pageText(reset, 11, 0xff91a8be, false); rs.setGravity(Gravity.CENTER); rs.setSingleLine(true); rs.setEllipsize(android.text.TextUtils.TruncateAt.END); col.addView(rs, new LayoutParams(-1, -2));
+                    if (pc != null) { String cls = (String)pc[1]; TextView pt = activity.text((String)pc[2], 11, cls.equals("over") ? 0xfffca5a5 : cls.equals("fast") ? 0xfffbbf24 : 0xff86efac, true); pt.setGravity(Gravity.CENTER); col.addView(pt, new LayoutParams(-1, -2)); } }
+                if (n == 0) rings.addView(pageText("Sem dados", 12, 0xff91a8be, false));
+                JSONObject cx = p.optJSONObject("codex");
+                if (cx != null) { LinearLayout details = new LinearLayout(activity); details.setOrientation(VERTICAL); card.addView(details, new LayoutParams(-1, -2));
+                    if (cx.optString("model", "").length() > 0 && !cx.isNull("model")) details.addView(detailRow("Última sessão local", cx.optString("model") + (cx.isNull("effort") ? "" : " · " + cx.optString("effort"))));
+                    if (!cx.isNull("totalTokens")) details.addView(detailRow("Tokens da sessão", tokens(cx.optDouble("totalTokens"))));
+                    if (!cx.isNull("lastInput") && cx.optDouble("contextWindow", 0) > 0) details.addView(detailRow("Contexto", tokens(cx.optDouble("lastInput")) + " / " + tokens(cx.optDouble("contextWindow")))); }
+                String extra = p.isNull("extra") ? "" : p.optString("extra"), err = p.isNull("error") ? "" : p.optString("error");
+                if (extra.length() > 0 || err.length() > 0) { LinearLayout foot = new LinearLayout(activity); LayoutParams fs = new LayoutParams(-1, -2); fs.topMargin = activity.dp(6); card.addView(foot, fs);
+                    TextView ex = activity.text(extra, 11, extra.startsWith("Limit reached") ? 0xfffca5a5 : 0xff8a94a3, false); ex.setSingleLine(true); ex.setEllipsize(android.text.TextUtils.TruncateAt.END); foot.addView(ex, new LayoutParams(0, -2, 1));
+                    if (err.length() > 0) { TextView er = activity.text(err, 11, 0xfffca5a5, false); er.setSingleLine(true); er.setEllipsize(android.text.TextUtils.TruncateAt.END); foot.addView(er, new LayoutParams(0, -2, 1)); } }
+            }
+            if (paging) { LinearLayout dots = new LinearLayout(activity); dots.setGravity(Gravity.CENTER); LayoutParams ds = new LayoutParams(-1, activity.dp(14)); ds.topMargin = activity.dp(4); content.addView(dots, ds);
+                for (int i = 0; i < list.size(); i++) { final int at = i; View dot = new View(activity); android.graphics.drawable.GradientDrawable c = new android.graphics.drawable.GradientDrawable(); c.setShape(android.graphics.drawable.GradientDrawable.OVAL); c.setColor(i == quotaOffset ? 0xb3ffffff : 0x38ffffff); activity.background(dot, c);
+                    LayoutParams s = new LayoutParams(activity.dp(7), activity.dp(7)); s.leftMargin = s.rightMargin = activity.dp(4); dots.addView(dot, s); }
+                content.setClickable(true); final int size = list.size(); content.setOnClickListener(new OnClickListener() { public void onClick(View v) { quotaOffset = (quotaOffset + 1) % size; quotaRotated = android.os.SystemClock.elapsedRealtime(); contentKey = ""; refresh(payload); } }); }
+        }
+        View detailRow(String label, String value) { LinearLayout row = new LinearLayout(activity); TextView l = pageText(label, 11, 0xff91a8be, false); row.addView(l, new LayoutParams(0, -2, 1)); TextView v = pageText(value, 11, 0xffedf5ff, true); v.setSingleLine(true); row.addView(v); return row; }
+        String tokens(double n) { return n >= 1e6 ? String.format(java.util.Locale.US, "%.1fM", n / 1e6) : n >= 1e3 ? String.format(java.util.Locale.US, "%.1fk", n / 1e3) : String.valueOf(Math.round(n)); }
+        void renderQuotaRing(JSONObject data) {
+            String prov = options.optString("provider", "claude"); int idx = options.optInt("limit", 0); int base = quotaColor(prov);
+            JSONObject q = data.optJSONObject("quotas"); JSONArray all = q == null ? null : q.optJSONArray("providers"); JSONObject p = null;
+            if (all != null) for (int i = 0; i < all.length(); i++) if (all.optJSONObject(i) != null && prov.equals(all.optJSONObject(i).optString("id"))) p = all.optJSONObject(i);
+            JSONObject l = p == null || p.optJSONArray("limits") == null ? null : p.optJSONArray("limits").optJSONObject(idx);
+            if (gaugeRing == null) { content.removeAllViews(); if (caption.getContentDescription() == null) caption.setVisibility(GONE);
+                gaugeRing = ringIn(content, base); gaugeLabel = pageText("", 11, 0xffedf5ff, true); gaugeLabel.setGravity(Gravity.CENTER); gaugeLabel.setSingleLine(true); content.addView(gaugeLabel, new LayoutParams(-1, -2));
+                gaugeSub = pageText("", 11, 0xff91a8be, false); gaugeSub.setGravity(Gravity.CENTER); gaugeSub.setSingleLine(true); content.addView(gaugeSub, new LayoutParams(-1, -2)); }
+            String name = p == null ? prov : p.optString("name", prov);
+            if (l == null) { gaugeRing.set(0, base, "—", "", -1); gaugeLabel.setText("● " + name); gaugeSub.setText(q == null ? "Aguardando..." : "Sem dados"); return; }
+            Object[] pc = pace(l); double percent = l.optDouble("percent", 0); int color = percent >= 95 ? 0xffef4444 : percent >= 80 ? 0xfff59e0b : base;
+            gaugeRing.set((float)percent, color, String.valueOf(Math.round(percent)), "%", pc == null ? -1 : ((Double)pc[0]).floatValue());
+            gaugeLabel.setText("● " + name + " · " + l.optString("label")); gaugeSub.setText(l.optLong("resetsAt", 0) > 0 ? resetText(l.optLong("resetsAt")) : l.optString("resetDescription", ""));
+            gaugeSub.setTextColor(pc != null && "over".equals(pc[1]) ? 0xfffca5a5 : colors.get("mutedText", 0xff8a94a3));
+        }
+        // ---- countdown and time progress
+        void renderCountdown() {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d{4})-(\\d{2})-(\\d{2})(?:[ T](\\d{1,2}):(\\d{2})(?::(\\d{2}))?)?$").matcher(options.optString("target", "").trim());
+            long target = -1;
+            if (m.matches()) { java.util.Calendar c = java.util.Calendar.getInstance(hostZone()); c.setLenient(false); try { c.clear(); c.set(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)) - 1, Integer.parseInt(m.group(3)), m.group(4) == null ? 0 : Integer.parseInt(m.group(4)), m.group(5) == null ? 0 : Integer.parseInt(m.group(5)), m.group(6) == null ? 0 : Integer.parseInt(m.group(6))); target = c.getTimeInMillis(); } catch (IllegalArgumentException e) { target = -1; } }
+            if (cdValue == null) { content.removeAllViews(); if (caption.getContentDescription() == null) caption.setVisibility(GONE); content.setGravity(Gravity.CENTER);
+                TextView label = pageText(options.optString("label", "").length() > 0 ? options.optString("label") : "Contagem regressiva", 12, 0xff91a8be, true); label.setGravity(Gravity.CENTER); content.addView(label, new LayoutParams(-1, -2));
+                cdValue = pageText("—", 40, 0xffedf5ff, false); cdValue.setTypeface(activity.light()); cdValue.setGravity(Gravity.CENTER); cdValue.setSingleLine(true); content.addView(cdValue, new LayoutParams(-1, -2));
+                cdSub = pageText("", 12, 0xff91a8be, false); cdSub.setGravity(Gravity.CENTER); content.addView(cdSub, new LayoutParams(-1, -2));
+                if (target < 0) cdSub.setText("Use o formato AAAA-MM-DD ou AAAA-MM-DD HH:MM"); else { java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("EEE, d MMM yyyy, HH:mm", java.util.Locale.getDefault()); f.setTimeZone(hostZone()); cdSub.setText(f.format(new java.util.Date(target))); } }
+            if (target < 0) return;
+            long d = target - nowMillis(); boolean past = d < 0; d = Math.abs(d); long days = d / 86400000, hrs = d % 86400000 / 3600000, mins = d % 3600000 / 60000, secs = d % 60000 / 1000;
+            cdValue.setText((past ? "+" : "") + (days > 0 ? days + "d " + hrs + "h" : hrs > 0 ? String.format(java.util.Locale.US, "%dh %02dm", hrs, mins) : String.format(java.util.Locale.US, "%d:%02d", mins, secs)));
+            cdValue.setTextColor(past ? colors.get("mutedText", 0xff8a94a3) : colors.get("text", 0xffeef2f6));
+            float hgt = box.getHeight() / activity.getResources().getDisplayMetrics().density; cdValue.setTextSize(Math.max(20, Math.min(56, hgt * .32f)));
+        }
+        TextView cdValue, cdSub;
+        void renderProgress() {
+            JSONObject layout = payload == null ? null : payload.optJSONObject("layout"), display = layout == null ? null : layout.optJSONObject("display"); String start = display == null ? "" : display.optString("weekStart", "");
+            int first = start.equals("sunday") ? java.util.Calendar.SUNDAY : start.equals("auto") ? java.util.Calendar.getInstance(java.util.Locale.getDefault()).getFirstDayOfWeek() : java.util.Calendar.MONDAY;
+            long now = nowMillis(); String key = (now / 60000) + ":" + first; if (key.equals(contentKey)) return; contentKey = key;
+            java.util.Calendar c = java.util.Calendar.getInstance(hostZone()); c.setTimeInMillis(now); long day0 = dayStartOf(now);
+            java.util.Calendar w = java.util.Calendar.getInstance(hostZone()); w.setTimeInMillis(day0); w.add(java.util.Calendar.DAY_OF_MONTH, -((w.get(java.util.Calendar.DAY_OF_WEEK) - first + 7) % 7)); long wk0 = w.getTimeInMillis(); w.add(java.util.Calendar.DAY_OF_MONTH, 7); long wk1 = w.getTimeInMillis();
+            java.util.Calendar m0 = (java.util.Calendar)c.clone(); m0.setTimeInMillis(day0); m0.set(java.util.Calendar.DAY_OF_MONTH, 1); java.util.Calendar m1 = (java.util.Calendar)m0.clone(); m1.add(java.util.Calendar.MONTH, 1);
+            java.util.Calendar y0 = (java.util.Calendar)m0.clone(); y0.set(java.util.Calendar.MONTH, 0); java.util.Calendar y1 = (java.util.Calendar)y0.clone(); y1.add(java.util.Calendar.YEAR, 1);
+            java.util.Calendar d1 = java.util.Calendar.getInstance(hostZone()); d1.setTimeInMillis(day0); d1.add(java.util.Calendar.DAY_OF_MONTH, 1);
+            double[] vals = { (now - day0) / (double)(d1.getTimeInMillis() - day0), (now - wk0) / (double)(wk1 - wk0), (now - m0.getTimeInMillis()) / (double)(m1.getTimeInMillis() - m0.getTimeInMillis()), (now - y0.getTimeInMillis()) / (double)(y1.getTimeInMillis() - y0.getTimeInMillis()) };
+            content.removeAllViews(); skyHeader("Tempo", 0xff8a94a3); LinearLayout list = new LinearLayout(activity); list.setOrientation(VERTICAL); LayoutParams ls = new LayoutParams(-1, 0, 1); ls.topMargin = activity.dp(4); content.addView(list, ls);
+            String[] names = { "Dia", "Semana", "Mês", "Ano" };
+            for (int i = 0; i < 4; i++) list.addView(meter(names[i], String.format(java.util.Locale.US, i == 3 ? "%.1f%%" : "%.0f%%", vals[i] * 100), vals[i], colors.get("icon", accent)), meterSpace());
+        }
+        // ---- batteries of the PC's wireless devices, plus this tablet, like the original's W.batteries
+        void renderBatteries(JSONObject data) {
+            JSONArray devices = data.optJSONArray("batteries"); ArrayList<JSONObject> list = new ArrayList<JSONObject>(); if (devices != null) for (int i = 0; i < devices.length(); i++) if (devices.optJSONObject(i) != null) list.add(devices.optJSONObject(i));
+            if (options.optBoolean("phone", true)) { android.content.Intent b = activity.registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+                if (b != null) try { JSONObject me = new JSONObject(); me.put("name", "Este tablet"); me.put("level", b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / Math.max(1, b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100))); me.put("kind", "phone"); me.put("charging", b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0); if (me.optInt("level") >= 0) list.add(me); } catch (org.json.JSONException ignored) { } }
+            String key = list.toString() + box.getHeight(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            skyHeader(options.optString("title", "").length() > 0 ? options.optString("title") : "Baterias", 0xff8a94a3);
+            if (list.isEmpty()) { content.addView(pageText(devices == null ? "Carregando..." : "Nenhum dispositivo sem fio informa bateria", 13, 0xff91a8be, false)); return; }
+            int low = options.optInt("low", 20); if (low <= 0) low = 20;
+            for (JSONObject dv : list) {
+                int level = dv.optInt("level"); int color = level <= low ? 0xffef4444 : level <= low * 2 ? 0xfff59e0b : 0xff22c55e; String kind = dv.optString("kind");
+                LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); LayoutParams rs = new LayoutParams(-1, -2); rs.topMargin = activity.dp(8); content.addView(row, rs);
+                String icon = kind.equals("phone") ? "lucide:smartphone" : kind.equals("mouse") ? "lucide:mouse" : kind.equals("keyboard") ? "lucide:keyboard" : kind.equals("headset") || kind.equals("headphones") ? "lucide:headphones" : kind.equals("controller") || kind.equals("gamepad") ? "lucide:gamepad-2" : "lucide:battery";
+                android.graphics.drawable.Drawable glyph = activity.lucide(icon, activity.dp(18), colors.get("mutedText", 0xff8a94a3)); android.widget.ImageView iv = new android.widget.ImageView(activity); if (glyph != null) iv.setImageDrawable(glyph); LayoutParams is = new LayoutParams(activity.dp(20), activity.dp(20)); is.rightMargin = activity.dp(10); row.addView(iv, is);
+                TextView name = pageText(dv.optString("name"), 13, level <= low ? 0xfffca5a5 : 0xffedf5ff, false); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END); row.addView(name, new LayoutParams(0, -2, 1));
+                LayoutParams bs = new LayoutParams(activity.dp(70), activity.dp(6)); bs.leftMargin = activity.dp(10); bs.rightMargin = activity.dp(10); row.addView(new Bar(activity, Math.max(0, Math.min(1, level / 100f)), color), bs);
+                TextView pct = pageText(level + "%", 13, 0xffedf5ff, true); pct.setGravity(Gravity.RIGHT); row.addView(pct, new LayoutParams(activity.dp(48), -2));
+                if (dv.optBoolean("charging")) { android.graphics.drawable.Drawable zap = activity.lucide("lucide:zap", activity.dp(13), 0xff22c55e); if (zap != null) { android.text.SpannableString s = new android.text.SpannableString("\ufffc" + level + "%"); s.setSpan(new CenteredIconSpan(zap), 0, 1, 0); pct.setText(s); } }
+            }
+        }
+        // ---- top processes, after the original's W.topprocs: a short list, one line each, sorted by CPU or memory
+        void renderTopProcs(JSONObject data) {
+            final boolean byMem = "mem".equals(options.optString("sort")); JSONArray groups = data.optJSONArray("processes"); JSONObject pc = data.optJSONObject("pc");
+            float d = activity.getResources().getDisplayMetrics().density; int n = Math.max(1, (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d - 30) / 26);
+            String key = (groups == null ? "" : groups.toString()) + n + procIcons.size() + (pc == null ? "" : pc.optString("cpu") + pc.optString("ramUsedGb")); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            String title = byMem ? "Mais memória" : "Mais CPU"; if (pc != null) title += byMem && pc.optDouble("ramTotalGb", 0) > 0 ? " (" + Math.round(pc.optDouble("ramUsedGb") * 100 / pc.optDouble("ramTotalGb")) + "% · " + Math.round(pc.optDouble("ramUsedGb")) + "/" + Math.round(pc.optDouble("ramTotalGb")) + " GB)" : !byMem && !pc.isNull("cpu") ? " (" + Math.round(pc.optDouble("cpu")) + "%)" : "";
+            skyHeader(title, colors.get("title", 0xfff472b6));
+            ArrayList<JSONObject> list = new ArrayList<JSONObject>(); if (groups != null) for (int i = 0; i < groups.length(); i++) if (groups.optJSONObject(i) != null) list.add(groups.optJSONObject(i));
+            if (list.isEmpty()) { content.addView(pageText("Medindo...", 13, 0xff91a8be, false)); return; }
+            sortProcesses(list, !byMem);
+            for (int i = 0; i < Math.min(n, list.size()); i++) { final JSONObject p = list.get(i);
+                LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); LayoutParams rs = new LayoutParams(-1, activity.dp(24)); rs.topMargin = activity.dp(2); content.addView(row, rs);
+                android.graphics.Bitmap bitmap = procIcon(p.optString("name")); android.widget.ImageView icon = new android.widget.ImageView(activity); if (bitmap != null) icon.setImageBitmap(bitmap); LayoutParams is = new LayoutParams(activity.dp(18), activity.dp(18)); is.rightMargin = activity.dp(8); row.addView(icon, is);
+                TextView nm = pageText(p.optString("title", p.optString("name")) + (p.optInt("count", 1) > 1 ? " ×" + p.optInt("count") : ""), 13, 0xffedf5ff, false); nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END); row.addView(nm, new LayoutParams(0, -2, 1));
+                row.addView(pageText(byMem ? memText(p.optDouble("memMb", 0)) : String.format(java.util.Locale.US, "%.1f%%", p.optDouble("cpu", 0)), 13, 0xffedf5ff, true));
+                row.setClickable(true); row.setOnClickListener(new OnClickListener() { public void onClick(View v) { showProcessDetail(p); } }); }
+        }
         // ---- volume, after the original's W.volume (widgets/pc.js): title, the bar with its value, then mute, − and +
         VolumeBar volBar; TextView volValue; LinearLayout volRow; Button volMute, volDown, volUp; Boolean volVertical;
         void initVolume() {
@@ -1122,6 +1355,8 @@ final class LayoutPanel extends LinearLayout {
         void saveStopwatch() { activity.getSharedPreferences("widgets", 0).edit().putLong(timerKey() + ":start", stopwatchStart).putLong(timerKey() + ":elapsed", stopwatchElapsed).commit(); }
         void tick() {
             if (type.equals("clock")) { updateClock(); return; }
+            if (type.equals("countdown")) { renderCountdown(); return; }
+            if ((type.equals("worldclock") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar")) && payload != null) { refresh(payload); return; }
             if (type.equals("stack")) { int interval = Math.max(0, Math.min(600, options.optInt("interval", 10))); if (!stackPaused && interval > 0 && stackItems != null && stackItems.length() > 1 && android.os.SystemClock.elapsedRealtime() - stackLast >= interval * 1000L) rotateStack(1); if (stackChild != null) stackChild.tick(); return; }
             if (type.equals("stopwatch")) {
                 long seconds = (stopwatchElapsed + (stopwatchStart == 0 ? 0 : android.os.SystemClock.elapsedRealtime() - stopwatchStart)) / 1000;
@@ -1289,21 +1524,27 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("agenda") || type.equals("nextup")) { renderAgenda(data); return; }
             else if (type.equals("volume")) { renderVolume(data); return; }
             else if (type.equals("gpu")) { renderGpu(data); return; }
+            else if (type.equals("worldclock")) { renderWorldClock(data); return; }
+            else if (type.equals("gauge")) { renderGauge(data); return; }
+            else if (type.equals("battery")) { renderBattery(); return; }
+            else if (type.equals("quotas") || type.equals("codexbar")) { renderQuotas(data); return; }
+            else if (type.equals("quotaring")) { renderQuotaRing(data); return; }
+            else if (type.equals("countdown")) { renderCountdown(); return; }
+            else if (type.equals("progress")) { renderProgress(); return; }
+            else if (type.equals("batteries")) { renderBatteries(data); return; }
+            else if (type.equals("topprocs")) { renderTopProcs(data); return; }
             else if (type.equals("stat") || type.equals("gauge") || type.equals("chart")) {
                 String metric = options.optString("metric", "cpu"); if (type.equals("chart")) metric = chartMetrics.optString(0, "");
                 if (!type.equals("chart")) caption.setText(metric.toUpperCase(java.util.Locale.US)); value = metric.length() == 0 ? "Métricas indisponíveis" : metric(pc, gpu, data, metric);
             }
             else if (type.equals("meters")) value = "CPU  " + metric(pc,gpu,data,"cpu") + "\nGPU  " + metric(pc,gpu,data,"gpu") + "\nRAM  " + metric(pc,gpu,data,"ram") + "\nRede  " + metric(pc,gpu,data,"net");
             else if (type.equals("gpu")) value = gpu == null ? "GPU indisponível" : gpu.optString("name") + "\n" + metric(pc,gpu,data,"gpu") + "  •  " + gpu.optString("temp", "--") + " °C";
-            else if (type.equals("quotas") || type.equals("codexbar") || type.equals("quotaring")) { JSONObject q = data.optJSONObject("quotas"); JSONArray providers = q == null ? null : q.optJSONArray("providers"); StringBuilder b = new StringBuilder();
-                if (providers != null) for (int i = 0; i < providers.length(); i++) { JSONObject p = providers.optJSONObject(i); if (p == null) continue; b.append(p.optString("name")).append("\n"); JSONArray limits = p.optJSONArray("limits"); if (limits != null) for (int j = 0; j < limits.length(); j++) { JSONObject limit = limits.optJSONObject(j); if (limit != null) b.append("  ").append(limit.optString("label")).append(": ").append(limit.isNull("percent") ? "--" : limit.optString("percent") + "%").append("\n"); } }
-                value = b.length() == 0 ? "Cotas indisponíveis" : b.toString(); }
             else if (type.equals("sessions")) { JSONObject work = data.optJSONObject("work"); JSONArray sessions = work == null ? null : work.optJSONArray("sessions"); StringBuilder b = new StringBuilder(); if (sessions != null) for (int i = 0; i < sessions.length(); i++) { JSONObject s = sessions.optJSONObject(i); if (s != null) b.append(s.optString("tool")).append(" • ").append(s.optString("project", s.optString("name"))).append("\n").append(s.optString("status")).append("\n"); } value = b.length() == 0 ? "Nenhuma sessão ativa" : b.toString(); }
             else if (type.equals("github")) { JSONObject work = data.optJSONObject("work"), gh = work == null ? null : work.optJSONObject("github"); value = gh == null || gh.isNull("notifications") ? "GitHub indisponível" : "Notificações: " + gh.optString("notifications") + "\nRevisões: " + gh.optString("reviews") + "\nPull requests: " + gh.optString("pullRequests"); }
             else if (type.equals("weather") || type.equals("forecast")) { JSONObject weather = data.optJSONObject("weather"); value = weather == null ? "Clima indisponível" : weather.optString("city") + "\n" + weather.optString("temperature") + " °C"; }
             else if (type.equals("media") || type.equals("media-remote") || type.equals("media-seek")) { renderMedia(data); return; }
             else if (type.equals("calendar") || type.equals("agenda") || type.equals("nextup")) { JSONObject cal = data.optJSONObject("calendar"); JSONArray events = cal == null ? null : cal.optJSONArray("events"); StringBuilder b = new StringBuilder(); if (events != null) for (int i = 0; i < events.length(); i++) { JSONObject e = events.optJSONObject(i); if (e != null) b.append(e.optString("date")).append("  ").append(e.optString("title")).append("\n"); } value = b.length() == 0 ? "Nenhum evento" : b.toString(); }
-            else if (type.equals("processes") || type.equals("topprocs")) { renderProcesses(data); return; }
+            else if (type.equals("processes")) { renderProcesses(data); return; }
             else if (type.equals("label")) value = options.optString("text", "");
             else if (type.equals("note")) { value = options.optString("text", "Toque para editar"); if (!insideStack) box.setOnClickListener(new OnClickListener() { public void onClick(View v) { editNote(); } }); }
             else if (type.equals("push")) {
@@ -1331,13 +1572,6 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("mqtt")) { renderMqtt(data); return; }
             else if (type.equals("trackpad")) return;
             else if (type.equals("analog")) return;
-            else if (type.equals("worldclock")) { JSONArray zones = options.optJSONArray("zones"); StringBuilder times = new StringBuilder(); if (zones != null) for (int i = 0; i < Math.min(20, zones.length()); i++) { String zone = zones.optString(i); int split = zone.indexOf('='); String name = split < 0 ? zone : zone.substring(0, split), tz = (split < 0 ? zone : zone.substring(split + 1)).trim(); java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US); java.util.TimeZone timezone = zoneFromHost(tz); if (times.length() > 0) times.append("\n"); times.append(name).append("  "); if (timezone == null) times.append("fuso indisponível"); else { format.setTimeZone(timezone); times.append(format.format(new java.util.Date(nowMillis()))); } } value = times.length() == 0 ? "Configure fusos no PC" : times.toString(); }
-            else if (type.equals("countdown")) { try { java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US); format.setTimeZone(hostZone()); format.setLenient(false); long left = format.parse(options.optString("target", "")).getTime() - nowMillis(); if (left <= 0) value = "Data alcançada"; else { long minutes = left / 60000; value = (minutes / 1440) + " dias  " + (minutes / 60 % 24) + " h  " + (minutes % 60) + " min"; } } catch (java.text.ParseException e) { value = "Configure uma data válida no PC"; } }
-            else if (type.equals("progress")) { java.util.Calendar now = java.util.Calendar.getInstance(hostZone()); now.setTimeInMillis(nowMillis()); double day = (now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE)) / 1440.0; int weekday = (now.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7; int date = now.get(java.util.Calendar.DAY_OF_MONTH); int yearDay = now.get(java.util.Calendar.DAY_OF_YEAR); value = String.format(java.util.Locale.US, "Dia %.0f%%\nSemana %.0f%%\nMês %.0f%%\nAno %.0f%%", day * 100, (weekday + day) * 100 / 7, (date - 1 + day) * 100 / now.getActualMaximum(java.util.Calendar.DAY_OF_MONTH), (yearDay - 1 + day) * 100 / now.getActualMaximum(java.util.Calendar.DAY_OF_YEAR)); }
-            else if (type.equals("battery")) { android.content.Intent battery = activity.registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)); if (battery == null) value = "Bateria indisponível"; else { int level = battery.getIntExtra("level", -1), scale = battery.getIntExtra("scale", 100), status = battery.getIntExtra("status", -1), temp = battery.getIntExtra("temperature", -1); value = (level < 0 || scale <= 0 ? "--" : String.valueOf(level * 100 / scale)) + "%\n" + (status == 2 ? "Carregando" : status == 5 ? "Carregada" : status == 3 || status == 4 ? "Na bateria" : "Estado desconhecido") + (temp < 0 ? "" : String.format(java.util.Locale.US, "\n%.1f °C", temp / 10.0)); } }
-            else if (type.equals("batteries")) { JSONArray items = data.optJSONArray("batteries"); StringBuilder text = new StringBuilder(); if (items != null) for (int i = 0; i < items.length(); i++) { JSONObject item = items.optJSONObject(i); if (item == null || item.isNull("level")) continue; int level = item.optInt("level", -1); if (level < 0 || level > 100) continue; text.append(item.optString("name", "Dispositivo")).append(": ").append(level).append("%"); if (item.optBoolean("charging")) text.append(" carregando"); if (level <= options.optInt("low", 20)) text.append(" (baixa)"); text.append("\n"); }
-                if (options.optBoolean("phone", true)) { android.content.Intent b = activity.registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)); if (b != null) { int level = b.getIntExtra("level", -1), scale = b.getIntExtra("scale", 100); if (level >= 0 && scale > 0) { int percent = level * 100 / scale; text.append("Tablet: ").append(percent).append("%"); if (percent <= options.optInt("low", 20)) text.append(" (baixa)"); text.append("\n"); } } }
-                value = text.length() == 0 ? "Nenhuma bateria disponível" : text.toString(); }
             else if (type.equals("sun")) { JSONObject sun = data.optJSONObject("sun"); if (sun == null) value = "Dados solares indisponíveis"; else { String rise = sun.optString("sunrise", ""), set = sun.optString("sunset", ""); int day = sun.optInt("daylight", -1); double age = ((nowMillis() - 947182440000L) / 86400000.0 % 29.530588853 + 29.530588853) % 29.530588853; String[] phases = {"Nova", "Crescente", "Quarto crescente", "Gibosa crescente", "Cheia", "Gibosa minguante", "Quarto minguante", "Minguante"}; int phase = (int)Math.floor((age + 29.530588853 / 16) % 29.530588853 / (29.530588853 / 8)); value = sun.optString("city", "") + "\nNascer: " + (rise.length() >= 16 ? rise.substring(11,16) : "--") + "  Pôr: " + (set.length() >= 16 ? set.substring(11,16) : "--") + (day < 0 ? "" : "\nLuz: " + (day / 3600) + "h " + (day / 60 % 60) + "min") + (sun.isNull("uv") ? "" : "  UV " + sun.optString("uv")) + "\nLua: " + phases[phase]; } }
             else if (type.equals("air")) { JSONObject air = data.optJSONObject("air"); if (air == null || air.isNull("european_aqi") || air.optDouble("european_aqi", -1) < 0) value = "Qualidade do ar indisponível"; else { int aqi = air.optInt("european_aqi", -1); String band = aqi <= 20 ? "Boa" : aqi <= 40 ? "Razoável" : aqi <= 60 ? "Moderada" : aqi <= 80 ? "Ruim" : aqi <= 100 ? "Muito ruim" : "Extremamente ruim"; StringBuilder text = new StringBuilder(air.optString("city", "")).append("\nÍndice europeu: ").append(aqi).append(" • ").append(band); for (String[] pollutant : new String[][] {{"pm2_5","PM2.5"},{"pm10","PM10"},{"ozone","O3"},{"nitrogen_dioxide","NO2"}}) if (!air.isNull(pollutant[0])) text.append("\n").append(pollutant[1]).append(": ").append(air.optString(pollutant[0])).append(" µg/m³"); value = text.toString(); } }
             else if (type.equals("timer") || type.equals("pomodoro") || type.equals("stopwatch")) { tick(); return; }

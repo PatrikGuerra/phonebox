@@ -55,6 +55,22 @@ def optional(path, fallback):
         return fallback
 
 
+def quota_provider(p):
+    """One AI provider for the quota widgets: what W.quotas draws (rings, reset time, pace, plan, footer, Codex session)."""
+    text = lambda v, n=80: str(v)[:n] if isinstance(v, str) else None
+    number = lambda v: v if type(v) in (int, float) else None
+    out = {"id": text(p.get("id"), 40), "name": text(p.get("name")), "plan": text(p.get("plan"), 40), "extra": text(p.get("extra"), 120),
+           "error": text(p.get("error"), 160), "updatedAt": number(p.get("updatedAt")),
+           "limits": [{"label": text(l.get("label")), "percent": number(l.get("percent")), "resetDescription": text(l.get("resetDescription")),
+                       "resetsAt": number(l.get("resetsAt")), "windowSec": number(l.get("windowSec")), "severity": text(l.get("severity"), 20)}
+                      for l in (p.get("limits") or [])[:8] if isinstance(l, dict)]}
+    codex = p.get("codex")
+    if isinstance(codex, dict):
+        out["codex"] = {k: (text(codex.get(k), 60) if k in ("model", "effort") else number(codex.get(k)))
+                        for k in ("model", "effort", "totalTokens", "totalInput", "totalOutput", "totalCached", "totalReasoning", "lastInput", "contextWindow")}
+    return out
+
+
 def calendar_events(calendar, limit=40):
     """Upcoming events for the agenda widgets: the fields W.agenda draws, cut to a size the USB link carries easily."""
     events = []
@@ -73,8 +89,10 @@ def calendar_events(calendar, limit=40):
 def panel_layout(config, version=None):
     """The editor's public page model; the agent already removes private widget options."""
     display = config.get("display") or {}
+    codex_bar = config.get("codexBar") if isinstance(config.get("codexBar"), dict) else {}
     layout = {"pages": config.get("pages") or [], "homePage": config.get("homePage"), "version": version, "mqttActions": config.get("mqttActions") or [],
-              "display": {key: display.get(key) for key in ("appearance", "accent", "theme", "tabletRows", "orientation", "pageBar", "pageBarSide", "showSeconds", "hour12", "weekStart")}}
+              "display": {key: display.get(key) for key in ("appearance", "accent", "theme", "tabletRows", "orientation", "pageBar", "pageBarSide", "showSeconds", "hour12", "weekStart")},
+              "codexBar": {key: codex_bar.get(key) for key in ("providers", "rotate", "pageSize", "rotateInterval")}}
     canonical = json.dumps(layout, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
     layout["revision"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     return layout
@@ -129,13 +147,16 @@ def visible_widgets(layout, page, kind):
             for w in (p.get("widgets") or []) if w.get("type") == kind]
 
 
+WORLD_CLOCK_DEFAULTS = ["Tallinn=Europe/Tallinn", "Istanbul=Europe/Istanbul", "London=Europe/London", "New York=America/New_York", "Tokyo=Asia/Tokyo"]  # W.worldclock's defaults
+
+
 def timezone_offsets(layout, page, now):
     zones = set()
     for widget in visible_widgets(layout, page, "analog"):
         zone = (widget.get("options") or {}).get("zone", "")
         if isinstance(zone, str): zones.add(zone.strip())
     for widget in visible_widgets(layout, page, "worldclock"):
-        listed = (widget.get("options") or {}).get("zones") or []
+        listed = (widget.get("options") or {}).get("zones") or WORLD_CLOCK_DEFAULTS
         if isinstance(listed, list):
             zones.update(x.split("=", 1)[-1].strip() for x in listed if isinstance(x, str))
     offsets = {}
@@ -575,7 +596,7 @@ class SnapshotCollector:
         quotas = {}
         if wants({"quotas", "codexbar", "quotaring", "html"}):
             raw = self.panel_data.get("quotas", "/api/quotas", 30)
-            quotas = {"providers": [{"id": p.get("id"), "name": p.get("name"), "error": p.get("error"), "limits": [{"label": l.get("label"), "percent": l.get("percent"), "resetDescription": l.get("resetDescription")} for l in (p.get("limits") or [])[:8]]} for p in (raw.get("providers") or [])[:20]]}
+            quotas = {"providers": [quota_provider(p) for p in (raw.get("providers") or [])[:20] if isinstance(p, dict)]}
         work = {}
         if wants({"sessions", "github", "html"}):
             raw = self.panel_data.get("work", "/api/work", 5); github = raw.get("github") or {}

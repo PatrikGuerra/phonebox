@@ -502,6 +502,16 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(icons.update(groups), {"msedge": "AAA"})
         self.assertEqual(icons.loading, set())  # no fetch for unsafe names or apps without an icon
 
+    def test_quota_provider_keeps_ring_fields_and_drops_bad_types(self):
+        raw = {"id": "claude", "name": "Claude", "plan": "Max", "extra": "x" * 300, "updatedAt": 5, "error": None, "secret": "no",
+               "limits": [{"label": "5-hour", "percent": 42.5, "resetsAt": 1700000000000, "windowSec": 18000, "severity": "warning", "token": "no"}, "bad"],
+               "codex": {"model": "gpt", "effort": "high", "totalTokens": 9, "lastInput": "x"}}
+        p = bridge.quota_provider(raw)
+        self.assertNotIn("secret", p)
+        self.assertEqual(len(p["extra"]), 120)
+        self.assertEqual(p["limits"], [{"label": "5-hour", "percent": 42.5, "resetDescription": None, "resetsAt": 1700000000000, "windowSec": 18000, "severity": "warning"}])
+        self.assertEqual((p["codex"]["model"], p["codex"]["totalTokens"], p["codex"]["lastInput"]), ("gpt", 9, None))
+
     def test_calendar_keeps_agenda_fields_and_rejects_bad_colors(self):
         raw = {"events": [{"title": "Dia todo", "start": 1700000000000, "end": 1700086400000, "allDay": True, "location": "Casa", "calendar": "Pessoal", "color": "#22c55e"},
                           {"title": "Fim antes", "start": 1700000000000, "end": 5, "color": "red; x"}] + [{"title": str(i), "start": 1700000000000 + i} for i in range(60)]}
