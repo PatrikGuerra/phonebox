@@ -2,7 +2,7 @@
 
 Este documento é um roteiro de trabalho completo. Ele foi escrito para que outra pessoa ou outra IA, sem contexto anterior, consiga continuar a migração dos widgets do PhoneBox para o tablet Android 2.3 sozinha.
 
-Estado de referência: 30/11/2026, branch `legacy-android-2-3` do fork `PatrikGuerra/phonebox`. Todos os commits citados estão nessa branch.
+Estado de referência: 30/11/2026, branch `legacy-android-2-3` do fork `PatrikGuerra/phonebox`, commit `7774764`. Todos os commits citados estão nessa branch.
 
 ## 1. O que é o projeto
 
@@ -82,7 +82,7 @@ cd tools
 python -m unittest test_tablet_viewer.py
 ```
 
-Hoje passam 49 testes da ponte e 4 do visualizador.
+Hoje passam 52 testes da ponte e 4 do visualizador.
 
 ### 2.4 Regras do projeto
 
@@ -99,8 +99,8 @@ Hoje passam 49 testes da ponte e 4 do visualizador.
 
 | Arquivo | Papel |
 |---|---|
-| `LayoutPanel.java` (≈1.300 linhas) | grade, barra de páginas, `Card` de cada widget, histórico de métricas |
-| `MainActivity.java` | conexão USB, fila de ações, fábrica de botões (`actionButton`, `styleButton`, `flatButton`, `roundButton`), ícones (`icon`, `configuredIcon`, `muteIcon`), fonte fina (`light()`) |
+| `LayoutPanel.java` (≈1.600 linhas) | grade, barra de páginas, `Card` de cada widget, histórico de métricas, cache de ícones de processos |
+| `MainActivity.java` | conexão USB, fila de ações, fábrica de botões (`actionButton`, `styleButton`, `flatButton`, `roundButton`), ícones (`icon`, `configuredIcon`, `muteIcon`, `lucide`), fonte fina (`light()`) |
 | `PanelIcon.java` | ícones desenhados em código (setas, play, nuvem, sol, lua, raio, neblina, alerta...) |
 | `LucideIcons.java` | fonte Lucide em `assets/lucide/`, nomes em `codepoints.json` |
 | `MoonDisc.java` | lua na fase do dia |
@@ -140,6 +140,12 @@ Um widget ainda não adaptado cai no `else` final do `refresh` e mostra "Widget 
 | `gpuMem(g)`, `rate(bps)`, `weatherIcon`, `weatherName` | ajudantes de dados |
 | `nowMillis()`, `hostZone()`, `zoneFromHost(zone)` | hora e fuso do PC |
 | `activity.send(kind, id, op, value, muted)`, `activity.queue(text)` | ações para o PC |
+| `processRow(p, byCpu, max, color, card)`, `sortProcesses`, `memText` | linha de processo do original (ícone, nome ×N, cadeado, barra, valores) |
+| `procIcon(name)`, `storeIcons(json)` | ícones de processo: memória, depois `cacheDir/proc-icons/`; cada um cruza o USB uma vez |
+| `sheet(holder, title, sub, color, maxWidth)` | janela do próprio app (fundo escurecido, card escuro, ×, toque fora e Voltar fecham); use no lugar de `AlertDialog` |
+| `FlowRow(ctx, gap, maxLines)` | etiquetas que quebram linha como `flex-wrap`, escondendo o que não cabe |
+| `VolumeBar` | barra arrastável, deitada ou de pé |
+| `meter(name, value, share, color)`, `meterSpace()` | linha de medidor (rótulo, valor, `Bar`) espalhada na altura |
 
 ### 3.4 Cuidados do Android 2.3
 
@@ -148,6 +154,7 @@ Um widget ainda não adaptado cai no `else` final do `refresh` e mostra "Widget 
 - As fontes do sistema não têm ⚠ nem muitos símbolos. Use `PanelIcon` ou Lucide dentro de `CenteredIconSpan`.
 - `Paint.setTextSize` em `px`. Use `activity.dp()` para tamanhos.
 - Nada de animação contínua. Um `postInvalidateDelayed` de 1 s está ok.
+- Nada de `AlertDialog` para conteúdo do painel: ele usa o visual cinza do Android 2.3. Use `sheet()`.
 - Um comentário `//` no meio de uma linha longa engole o resto dela. Já quebrou o CI uma vez (`4340c53`).
 
 ## 4. Como a ponte entrega dados
@@ -157,9 +164,9 @@ Um widget ainda não adaptado cai no `else` final do `refresh` e mostra "Widget 
 | Chave do payload | Origem no agente | Quando | Usado por |
 |---|---|---|---|
 | `pc`, `ping`, `host`, `update`, `epochMs`, `timezoneOffsets` | `/api/state` | sempre | stat, chart, meters, gpu, clock |
-| `media`, `mediaArt`, `audio` | `/api/media`, `/api/state` | `media` | media |
+| `media`, `mediaArt`, `audio` | `/api/media`, `/api/state` | `media`, `volume` | media, volume |
 | `controls` | `/api/controls/*` | widgets de áudio, brilho, energia | volume, mixer |
-| `processes` | `/api/procs?top=10` | `processes`, `topprocs` | processes |
+| `processes`, `procsSummary`, `procIcons` | `/api/procs?top=30`, `/api/procs/icon` | `processes`, `topprocs`, e 30 s após a ação `procs` | processes, lista de CPU/RAM; ícones só uma vez por app (`ProcessIcons`) |
 | `calendar.events`, `updated`, `errors` | `/api/calendar` | `calendar`, `agenda`, `nextup` | até 40 eventos com início, fim, dia todo, local, calendário e cor |
 | `quotas` | `/api/quotas` | `quotas`, `codexbar`, `quotaring`, `html` | quotas |
 | `work` | `/api/work` | `sessions`, `github`, `html` | sessions, github |
@@ -190,8 +197,8 @@ O original tem 81 widgets (`grep "^W\." widgets/*.js`; `codexbar` é `W.quotas`)
 
 | Grupo | Quantos | Significado |
 |---|---|---|
-| Igual ao original | 20 | desenho nativo conferido com o preview |
-| Só texto | 30 | o tablet mostra os dados, mas como texto simples |
+| Igual ao original | 24 | desenho nativo conferido com o preview |
+| Só texto | 26 | o tablet mostra os dados, mas como texto simples |
 | Não existe | 31 | o tablet mostra "Widget ainda não adaptado" |
 
 ### 5.1 Igual ao original
@@ -207,9 +214,27 @@ O original tem 81 widgets (`grep "^W\." widgets/*.js`; `codexbar` é `W.quotas`)
 | `chart` | `71ae704`, `3e38269` | — (14 métricas; toque abre os processos) |
 | `meters` | `71ae704`, `e4aeaeb` | — |
 | `agenda`, `nextup` | `3e38269` | conferir com eventos reais (o PC de teste não tem calendário) |
-| `shortcuts`, `html`, `processes`, `trackpad`, `stack`, `pagebuttons` | antes desta revisão | revisar o desenho (onda 4) |
+| `processes` | `c7b5fbc`, `24694ba`, ícones em `61b6d0c` | — (2 colunas, CPU/RAM, detalhes e encerrar no próprio app) |
+| `volume` | `0795e1f` | — (deitado ou de pé, como o original) |
+| `gpu` | `7774764` | — (todos os tamanhos: só VRAM abaixo de 120 dp, etiquetas acima de 190 dp) |
+| `shortcuts`, `html`, `trackpad`, `stack`, `pagebuttons` | antes desta revisão | revisar o desenho (onda 4) |
 
 ## 6. Roteiro por widget
+
+### Próximos 10 itens recomendados
+
+| # | Item | Por quê |
+|---|---|---|
+| 1 | `worldclock` | está na página World e hoje só diz "Configure fusos no PC" |
+| 2 | `gauge` | anel de métrica; reusa `metricParts` e as cores do `chart` |
+| 3 | `topprocs` | versão compacta dos processos; reusa `processRow` e os ícones |
+| 4 | `countdown` | só usa a hora; número grande e rótulo |
+| 5 | `progress` | dia, semana, mês e ano com `Bar` |
+| 6 | `batteries` | lista com % e barra; a ponte já manda |
+| 7 | `battery` | bateria do próprio tablet (`ACTION_BATTERY_CHANGED`) |
+| 8 | dividir `LayoutPanel.java` | seção 8; antes da onda 3 |
+| 9 | `quotas` / `codexbar` | cotas de IA com barras e rotação |
+| 10 | `quotaring` | uma cota como anel; reusa o anel do `gauge` |
 
 Cada item abaixo é uma tarefa. Para todas vale a lista de aceite da seção 7.
 
@@ -227,9 +252,8 @@ Colunas: **Fonte** é o arquivo e a linha do `W.<nome>` em `android/app/src/main
 
 | Widget | Fonte | Dados | Ponte | O que fazer |
 |---|---|---|---|---|
-| `gpu` | `pc.js:2094` | `state.pc.gpus` | sim | Detalhe de uma GPU: nome, carga, memória, temperaturas, energia, clock, fan, cada um como `Bar` com rótulo e valor (veja o comentário em `pc.js:2089`). |
 | `gauge` | `basic.js:338` | `state` | sim | Anel com arco colorido (`metricColor`), valor no centro, rótulo e detalhe embaixo. Reusar `metricParts`. |
-| `topprocs` | `pc.js:1873` | `procs` | top 10 | Lista compacta: nome, CPU %, memória, com barra fina. |
+| `topprocs` | `pc.js:1873` | `procs` | top 30 | Hoje usa o mesmo desenho do `processes`. Fazer a versão compacta do original reusando `processRow()` e os ícones. |
 | `battery` | `pc.js:1823` | `tick` + bateria do aparelho | não | Bateria do **tablet**: ler `Intent.ACTION_BATTERY_CHANGED` no app. Mostrar % grande e "carregando". |
 | `batteries` | `pc.js:189` | `/api/batteries` | sim | Lista de dispositivos com ícone, nome, % e `Bar`; opção `low` destaca em vermelho. |
 
@@ -242,7 +266,7 @@ Colunas: **Fonte** é o arquivo e a linha do `W.<nome>` em `android/app/src/main
 | `sessions` | `basic.js:678` | `work.sessions` | sim | Lista de sessões de IA: ferramenta, projeto, estado com cor ("waiting" em vermelho claro), tempo. |
 | `github` | `basic.js:1009` | `work.github` | sim | Contadores grandes de notificações, revisões e PRs, com ícones Lucide. |
 
-Antes desta onda, dividir o `LayoutPanel.java` (veja a seção 8).
+Antes desta onda, dividir o `LayoutPanel.java` (veja a seção 8). Ele já tem ≈1.600 linhas.
 
 ### Onda 4: ferramentas locais
 
@@ -265,7 +289,6 @@ Antes desta onda, dividir o `LayoutPanel.java` (veja a seção 8).
 | `onair` | `pc.js:1793` | `state`, `push` | sim | Placa "NO AR" vermelha quando câmera ou microfone em uso. |
 | `meeting-status` | `controls.js:710` | `state.privacy` | sim | Ícones de câmera e microfone com estado. |
 | `button` | `basic.js:1148` | `state` | sim | Um atalho grande "bare" com ícone e rótulo. |
-| `volume` | `pc.js:1941` | `state.audio` | sim | Barra grande de volume com ícone de mudo e porcentagem. |
 
 ### Onda 6: controles com permissão
 
@@ -357,6 +380,9 @@ Antes da onda 3, separar as famílias em arquivos sem mudar comportamento:
 4. Compilar no CI e conferir Home, System, Weather & sky e World no tablet antes e depois.
 
 ## 9. Riscos e decisões já tomadas
+
+- Testes que precisam do APK vão para uma branch temporária (`test/<nome>`), porque só o CI tem a chave de assinatura. Depois do aceite, a branch entra na `legacy-android-2-3` por fast-forward e é apagada.
+- O CPU/RAM de `stat`, `chart` e `meters` abre a lista de processos. A ponte só busca processos por 30 s depois da ação `procs`; a lista aberta pede de novo a cada 20 s.
 
 - A previsão usa linhas quando o widget é mais alto que 0,9 da largura, medido na célula do preview (68 × 56 px). Se o preview mudar, revisar `renderForecast`.
 - O histórico guarda 90 pontos e só aceita um ponto por `pc.seq`. Valores vazios viram 0, como no original.
