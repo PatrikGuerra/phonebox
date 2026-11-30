@@ -88,6 +88,7 @@ public sealed class AppearanceTests
     {
         Assert.StartsWith("Invalid JSON:", store.Save("""{"display":{"appearance":{"radius":"invalid"}}}"""));
         Assert.StartsWith("Invalid JSON:", store.Save("""{"display":{"appearance":{"fontScale":"huge"}}}"""));
+        Assert.StartsWith("Invalid JSON:", store.Save("""{"pages":[{"id":"p","palette":{"background":123}}]}"""));
         Assert.Equal("{}", File.ReadAllText(store.Path));
     });
 }
