@@ -538,7 +538,7 @@ final class LayoutPanel extends LinearLayout {
             s.append("  ").append(isConnected ? payload.optString("host", "PC") : "PC não conectado");
             JSONObject update = payload.optJSONObject("update");
             if (update != null && update.optString("latest", "").length() > 0) { s.append("  ·  "); int at = s.length(); s.append("↑ ").append(update.optString("latest")).append(" disponível"); s.setSpan(new android.text.style.ForegroundColorSpan(0xff93c5fd), at, s.length(), 0); s.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), at, s.length(), 0); }
-            if (clockWarning) { s.append("   "); int at = s.length(); s.append("⚠"); s.setSpan(new android.text.style.ForegroundColorSpan(0xffffbe68), at, s.length(), 0); }
+            if (clockWarning) { s.append("   "); int at = s.length(); s.append("!"); android.graphics.drawable.Drawable sign = new PanelIcon("warning", 0xffffbe68, activity.dp(16)); s.setSpan(new CenteredIconSpan(sign), at, s.length(), 0); } // Android 2.3 fonts have no ⚠ glyph
             clockStatus.setText(s);
         }
         void updateClock() {
@@ -588,7 +588,7 @@ final class LayoutPanel extends LinearLayout {
             content.removeAllViews();
             if (type.equals("media")) {
                 if (caption.getContentDescription() == null) caption.setVisibility(GONE); // the original shows its MEDIA label next to the cover instead
-                LinearLayout header = new LinearLayout(activity); header.setGravity(Gravity.CENTER_VERTICAL); content.addView(header, new LayoutParams(-1, -2));
+                LinearLayout header = new LinearLayout(activity); header.setGravity(Gravity.CENTER_VERTICAL); content.addView(header, new LayoutParams(-1, 0, 1)); // grows like the original's .m-top (flex: 1)
                 int ambient = colors.get("icon", accent) & 0x00ffffff;
                 android.graphics.drawable.GradientDrawable coverFill = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[] { ambient | 0x59000000, 0x0affffff }); coverFill.setCornerRadius(activity.dp(12));
                 android.widget.FrameLayout cover = new android.widget.FrameLayout(activity); activity.background(cover, coverFill); header.addView(cover, new LayoutParams(activity.dp(84), activity.dp(84)));
@@ -607,14 +607,14 @@ final class LayoutPanel extends LinearLayout {
             if (!type.equals("media-seek")) { LinearLayout row = new ButtonRow(activity); row.setGravity(Gravity.CENTER_VERTICAL); LayoutParams rowSpace = new LayoutParams(-1, -2); rowSpace.topMargin = activity.dp(4); content.addView(row, rowSpace);
                 for (final String op : new String[] {"prev", "playpause", "next"}) { boolean play = op.equals("playpause"); Button b = pageButton(""); if (play) activity.roundButton(b, colors.get("text", 0xffeef2f6)); else activity.flatButton(b);
                     if (play) mediaPlay = b; else activity.icon(b, op.equals("prev") ? "previous" : "next", op.equals("prev") ? "Faixa anterior" : "Próxima faixa", colors.get("text", 0xffeef2f6));
-                    row.addView(b, new LayoutParams(activity.dp(play ? 56 : 48), activity.dp(play ? 56 : 48))); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, op, null, null); } }); }
+                    row.addView(b, new LayoutParams(activity.dp(play ? 52 : 36), activity.dp(play ? 52 : 44))); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, op, null, null); } }); }
                 mediaPlayIcon = -1; setPlayingIcon(false); if (type.equals("media")) mediaControls = row; }
             if (type.equals("media")) {
-                LinearLayout volumeRow = mediaControls; View gap = new View(activity); volumeRow.addView(gap, new LayoutParams(activity.dp(12), 1));
-                mediaMute = pageButton(""); activity.flatButton(mediaMute); setMuteIcon(false); volumeRow.addView(mediaMute, new LayoutParams(activity.dp(44), activity.dp(48)));
+                LinearLayout volumeRow = mediaControls; View gap = new View(activity); volumeRow.addView(gap, new LayoutParams(activity.dp(8), 1));
+                mediaMute = pageButton(""); activity.flatButton(mediaMute); setMuteIcon(false); volumeRow.addView(mediaMute, new LayoutParams(activity.dp(32), activity.dp(44)));
                 mediaMute.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send("media-volume", "", "mute", null, null); } });
                 mediaVolume = new SeekBar(activity); mediaVolume.setBackgroundColor(android.graphics.Color.TRANSPARENT); mediaVolume.setMax(100); styleMediaSeek(mediaVolume, 48); mediaVolume.setContentDescription("Volume do computador"); volumeRow.addView(mediaVolume, new LayoutParams(0, activity.dp(48), 1));
-                mediaVolumeValue = pageText("--", 12, 0xff91a8be, false); mediaVolumeValue.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL); LayoutParams valueParams = new LayoutParams(activity.dp(32), -2); valueParams.leftMargin = activity.dp(6); volumeRow.addView(mediaVolumeValue, valueParams);
+                mediaVolumeValue = pageText("--", 12, 0xff91a8be, false); mediaVolumeValue.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL); LayoutParams valueParams = new LayoutParams(activity.dp(28), -2); valueParams.leftMargin = activity.dp(4); volumeRow.addView(mediaVolumeValue, valueParams);
                 mediaVolume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int n, boolean user) { if (user) mediaVolumeValue.setText(String.valueOf(n)); } public void onStartTrackingTouch(SeekBar b) { mediaVolumeDragging = true; } public void onStopTrackingTouch(SeekBar b) { mediaVolumeDragging = false; activity.send("media-volume", "", "set", b.getProgress(), null); } });
             }
         }
@@ -657,7 +657,7 @@ final class LayoutPanel extends LinearLayout {
             if (pc != null) {
                 if (metric.equals("cpu")) { if (!pc.isNull("cpu")) value = String.valueOf(Math.round(pc.optDouble("cpu"))); unit = "%";
                     String parts = join(pc.isNull("cpuTemp") ? null : Math.round(pc.optDouble("cpuTemp")) + "°C", pc.isNull("cpuPower") ? null : Math.round(pc.optDouble("cpuPower")) + " W");
-                    sub = parts.length() > 0 ? parts : pc.optString("cpuName", "").replaceFirst("^(AMD|Intel\\(R\\))\\s*", ""); }
+                    sub = parts.length() > 0 ? parts : shortCpu(pc.optString("cpuName", "")); }
                 else if (metric.equals("gpu")) { unit = "%"; if (gpu == null) sub = "Sem dados da GPU"; else { if (!gpu.isNull("util")) value = String.valueOf(Math.round(gpu.optDouble("util")));
                     String parts = join(gpu.isNull("temp") ? null : Math.round(gpu.optDouble("temp")) + "°C", !gpu.isNull("power") ? Math.round(gpu.optDouble("power")) + " W" : !gpu.isNull("powerPct") ? Math.round(gpu.optDouble("powerPct")) + "% energia" : null);
                     sub = parts.length() > 0 ? parts : gpu.optString("name", "GPU"); } }
@@ -674,6 +674,8 @@ final class LayoutPanel extends LinearLayout {
             body.setText(text); statSub.setText(sub); spark.set(history, top);
         }
         private String join(String a, String b) { return a == null ? (b == null ? "" : b) : b == null ? a : a + " · " + b; }
+        /** Same as the original's shortCpu: vendor prefix dropped, first four words kept. */
+        private String shortCpu(String name) { String[] words = name.replaceFirst("^(AMD|Intel\\(R\\))\\s*", "").split(" "); StringBuilder b = new StringBuilder(); for (int i = 0; i < Math.min(4, words.length); i++) b.append(i == 0 ? "" : " ").append(words[i]); return b.toString(); }
         void refresh(JSONObject data) {
             if (type.equals("stack")) { if (stackChild != null) stackChild.refresh(data); return; }
             if (type.equals("html")) { if (html != null) html.refresh(data); return; }
