@@ -927,7 +927,7 @@ final class LayoutPanel extends LinearLayout {
             for (int i = 0; i < Math.min(12, count); i++) { String z = listed != null && listed.length() > 0 ? listed.optString(i, "") : defaults[i]; int eq = z.indexOf('=');
                 zones.add(eq > 0 ? new String[] { z.substring(0, eq).trim(), z.substring(eq + 1).trim() } : new String[] { z.substring(z.lastIndexOf('/') + 1).replace('_', ' '), z.trim() }); }
             long now = nowMillis(); boolean vertical = box.getHeight() > box.getWidth() * 1.1f;
-            String key = (now / 60000) + ":" + vertical + ":" + box.getWidth() + (payload == null ? "" : String.valueOf(payload.optJSONObject("timezoneOffsets"))); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            String key = (now / 60000) + ":" + hostZone().getRawOffset() + ":" + vertical + ":" + box.getWidth() + (payload == null ? "" : String.valueOf(payload.optJSONObject("timezoneOffsets"))); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
             if (caption.getContentDescription() == null) caption.setVisibility(GONE);
             LinearLayout row = new LinearLayout(activity); row.setOrientation(vertical ? VERTICAL : HORIZONTAL); content.addView(row, new LayoutParams(-1, 0, 1));
             java.util.TimeZone home = hostZone(); java.util.Calendar here = java.util.Calendar.getInstance(home); here.setTimeInMillis(now);
@@ -1085,7 +1085,7 @@ final class LayoutPanel extends LinearLayout {
         void renderProgress() {
             JSONObject layout = payload == null ? null : payload.optJSONObject("layout"), display = layout == null ? null : layout.optJSONObject("display"); String start = display == null ? "" : display.optString("weekStart", "");
             int first = start.equals("sunday") ? java.util.Calendar.SUNDAY : start.equals("auto") ? java.util.Calendar.getInstance(java.util.Locale.getDefault()).getFirstDayOfWeek() : java.util.Calendar.MONDAY;
-            long now = nowMillis(); String key = (now / 60000) + ":" + first; if (key.equals(contentKey)) return; contentKey = key;
+            long now = nowMillis(); String key = (now / 60000) + ":" + hostZone().getRawOffset() + ":" + first; if (key.equals(contentKey)) return; contentKey = key;
             java.util.Calendar c = java.util.Calendar.getInstance(hostZone()); c.setTimeInMillis(now); long day0 = dayStartOf(now);
             java.util.Calendar w = java.util.Calendar.getInstance(hostZone()); w.setTimeInMillis(day0); w.add(java.util.Calendar.DAY_OF_MONTH, -((w.get(java.util.Calendar.DAY_OF_WEEK) - first + 7) % 7)); long wk0 = w.getTimeInMillis(); w.add(java.util.Calendar.DAY_OF_MONTH, 7); long wk1 = w.getTimeInMillis();
             java.util.Calendar m0 = (java.util.Calendar)c.clone(); m0.setTimeInMillis(day0); m0.set(java.util.Calendar.DAY_OF_MONTH, 1); java.util.Calendar m1 = (java.util.Calendar)m0.clone(); m1.add(java.util.Calendar.MONTH, 1);
