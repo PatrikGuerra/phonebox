@@ -19,6 +19,7 @@ Este documento explica como o cliente Android 2.3 copia o visual do app PhoneBox
 3. **Relógio.** Sem cartão e sem título, como o `bare: true` do original. Linha de status com ponto verde e nome do PC (e a versão nova, quando houver). Hora em fonte fina e grande, ajustada ao tamanho do cartão, com os dois-pontos mais apagados. Clima com ícone e temperatura grandes e duas linhas de detalhe à direita.
 4. **Mídia.** Capa grande e quadrada. Rótulo `MÍDIA` pequeno acima do título. Barra fina branca com tempos embaixo. Anterior, próxima e volume como ícones sem fundo. Reproduzir como círculo branco.
 5. **Métricas (CPU, GPU, RAM, rede).** Rótulo com a cor de cada métrica e sem ícone. Valor grande com unidade pequena. Linha de detalhe (modelo, °C, W, ms). Gráfico pequeno no pé do cartão, a 50 % de opacidade.
+6. **Clima e céu** (`widgets/sky.js`, `W.weather`, `W.forecast`, `W.sun`, `W.air`, `W.moon`). Clima com ícone e temperatura grandes. Previsão em colunas (hora, ícone, temperatura, chuva a partir de 20 %), por hora ou 7 dias. Sol com o arco do dia, nascer, pôr, luz restante e fase da lua. Qualidade do ar com o número na cor da faixa europeia e os poluentes em etiquetas. Lua desenhada na fase do dia, com a próxima lua cheia ou nova. A ponte agora busca as próximas 24 horas e os 7 dias no Open-Meteo (`parse_weather` em `bridge.py`).
 
 ## O que não muda
 
