@@ -237,6 +237,36 @@ class BridgeTest(unittest.TestCase):
             controls["docker"]["control"] = False
             with self.assertRaises(ValueError): bridge.execute('action:{"kind":"docker","id":"abc123","op":"stop"}', [], controls, [])
 
+    def test_vikunja_done_requires_control_option_and_a_listed_task(self):
+        layout = {"pages":[{"id":"home", "widgets":[{"type":"vikunja", "options":{"control":True}}]}]}
+        controls = {"vikunja":{"canDone":True, "ids":[7]}}
+        with patch("bridge.api", return_value={"ok":True}) as api:
+            bridge.execute('action:{"kind":"vikunja","id":"7","op":"done"}', [], controls, [], layout=layout)
+            api.assert_called_once_with("/api/vikunja/done?id=7", post=True)
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"vikunja","id":"8","op":"done"}', [], controls, [], layout=layout)
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"vikunja","id":"7&x=1","op":"done"}', [], controls, [], layout=layout)
+            off = {"pages":[{"id":"home", "widgets":[{"type":"vikunja"}]}]}
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"vikunja","id":"7","op":"done"}', [], controls, [], layout=off)
+
+    def test_vikunja_is_fetched_only_with_the_widget_and_cut_to_40_tasks(self):
+        config = {"pages":[{"id":"home", "widgets":[{"type":"stat"}]}, {"id":"tasks", "widgets":[{"type":"vikunja"}]}], "shortcuts":[]}
+        raw = {"tasks":[{"id":i, "title":"T" * 300, "due":1700000000000, "priority":9, "project":"Casa"} for i in range(60)] + [{"id":"x", "title":"bad"}], "configured":True, "canDone":True}
+        calls = []
+        def fake(path, post=False):
+            calls.append(path)
+            if path == "/api/state": return {"pc": {}}
+            if path == "/api/config": return {"config":config, "version":"1"}
+            if path == "/api/vikunja": return raw
+            return {}
+        collector = bridge.SnapshotCollector()
+        with patch("bridge.api", side_effect=fake):
+            collector.collect("home"); self.assertNotIn("/api/vikunja", calls)
+            snapshot = collector.collect("tasks")
+        tasks = snapshot["payload"]["vikunja"]["tasks"]
+        self.assertEqual(len(tasks), 40)
+        self.assertEqual((len(tasks[0]["title"]), tasks[0]["priority"], tasks[0]["project"]), (160, 0, "Casa"))
+        self.assertEqual(snapshot["controls"]["vikunja"], {"canDone": True, "ids": list(range(40))})
+
     def test_safety_commands_require_widget_and_known_restore_state(self):
         layout = {"pages":[{"id":"home", "widgets":[{"type":"panic-mute"}]}]}
         with patch("bridge.api", return_value={"ok":True}) as api:

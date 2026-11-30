@@ -71,6 +71,23 @@ def quota_provider(p):
     return out
 
 
+def vikunja_tasks(raw, limit=40):
+    """Open Vikunja tasks for the tablet: the fields the widget draws, cut like the calendar events."""
+    tasks = []
+    for task in (raw.get("tasks") or [])[:limit]:
+        if not isinstance(task, dict) or type(task.get("id")) is not int or not isinstance(task.get("title"), str):
+            continue
+        due, project, done = task.get("due"), task.get("project"), task.get("percentDone")
+        tasks.append({"id": task["id"], "title": task["title"][:160], "project": project[:60] if isinstance(project, str) else "",
+                      "projectId": task.get("projectId") if type(task.get("projectId")) is int else None,
+                      "due": due if type(due) in (int, float) and 0 <= due <= 4102444800000 else None,
+                      "priority": task.get("priority") if type(task.get("priority")) is int and 0 <= task["priority"] <= 5 else 0,
+                      "percentDone": done if type(done) in (int, float) and 0 <= done <= 1 else 0})
+    error = raw.get("error")
+    return {"tasks": tasks, "updated": raw.get("updated"), "error": error[:200] if isinstance(error, str) else None,
+            "configured": raw.get("configured") is True, "canDone": raw.get("canDone") is True}
+
+
 def calendar_events(calendar, limit=40):
     """Upcoming events for the agenda widgets: the fields W.agenda draws, cut to a size the USB link carries easily."""
     events = []
@@ -297,6 +314,12 @@ def execute(command, shortcuts, controls, processes, obs=None, layout=None, onli
         path = "/api/controls/command/brightness?" + urllib.parse.urlencode({"id": ident, "value": value})
     elif kind == "ha" and layout and any(ident == entity and can for w in visible_widgets(layout, None, "ha") for entity, can in ha_items(w.get("options") or {})):
         path = "/api/ha/toggle/" + urllib.parse.quote(ident, safe="")
+    elif kind == "vikunja" and op == "done":
+        vikunja = controls.get("vikunja") or {}
+        if not layout or not vikunja.get("canDone") or not any((w.get("options") or {}).get("control") is True for w in visible_widgets(layout, None, "vikunja")) \
+                or not re.fullmatch(r"[0-9]{1,18}", ident) or int(ident) not in vikunja.get("ids", []):
+            raise ValueError("Marcar tarefa indisponível")
+        path = "/api/vikunja/done?" + urllib.parse.urlencode({"id": ident})
     elif kind == "mqtt" and layout:
         page_id, widget_id = action.get("page"), action.get("widget")
         widget = next((w for p in layout.get("pages", []) if p.get("enabled", True) and p.get("id") == page_id for w in (p.get("widgets") or []) if w.get("id") == widget_id and w.get("type") == "mqtt"), None)
@@ -591,6 +614,8 @@ class SnapshotCollector:
         mqtt = optional("/api/mqtt/status", {}) if wants({"mqtt"}) else {}
         raw_calendar = optional("/api/calendar", {}) if wants({"calendar", "agenda", "nextup"}) else {}
         calendar = {"events": calendar_events(raw_calendar), "updated": raw_calendar.get("updated"), "errors": len(raw_calendar.get("errors") or [])} if raw_calendar else {}
+        vikunja = vikunja_tasks(self.panel_data.get("vikunja", "/api/vikunja", 10)) if wants({"vikunja"}) else {}
+        if vikunja: controls["vikunja"] = {"canDone": vikunja["canDone"], "ids": [t["id"] for t in vikunja["tasks"]]}
         raw_obs = optional("/api/controls/obs", {}) if wants({"obs", "obs-recording", "obs-scenes"}) else {}
         obs = {"connected": bool(raw_obs.get("connected")), "scenes": [s for s in raw_obs.get("scenes", [])[:50] if isinstance(s, str) and len(s) <= 256]}
         quotas = {}
@@ -617,7 +642,7 @@ class SnapshotCollector:
         sun = self.environment.update(config, "sun") if wants({"sun"}) else None
         air = self.environment.update(config, "air") if wants({"air"}) else None
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "host": state.get("host"), "update": state.get("update"), "media": media, "mediaArt": art, "shortcuts": shortcuts,
-                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media", "volume"}) else None, "processes": processes, "procsSummary": procs_summary, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "obs": obs, "weather": self.weather.value,
+                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media", "volume"}) else None, "processes": processes, "procsSummary": procs_summary, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "vikunja": vikunja, "obs": obs, "weather": self.weather.value,
                    "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:], "batteries": batteries, "sun": sun, "air": air,
                    "htmlPush": html_push, "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,
                    "meetingObs": state.get("obs") if wants({"meeting-status", "onair"}) else None,

@@ -373,6 +373,7 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("forecast")) allowed = ",mode,";
         else if (type.equals("gauge")) allowed = ",metric,";
         else if (type.equals("topprocs")) allowed = ",sort,";
+        else if (type.equals("vikunja")) allowed = ",title,project,due,limit,control,";
         else if (type.equals("quotas") || type.equals("codexbar")) allowed = ",providers,rotate,pageSize,rotateInterval,"; // showOverview is not drawn yet
         else if (type.equals("quotaring")) allowed = ",provider,limit,";
         else if (type.equals("gpu")) allowed = ",adapter,";
@@ -1052,6 +1053,56 @@ final class LayoutPanel extends LinearLayout {
                 row.addView(pageText(byMem ? memText(p.optDouble("memMb", 0)) : String.format(java.util.Locale.US, "%.1f%%", p.optDouble("cpu", 0)), 13, 0xffedf5ff, true));
                 row.setClickable(true); row.setOnClickListener(new OnClickListener() { public void onClick(View v) { showProcessDetail(p); } }); }
         }
+        // ---- Vikunja tasks, after the web W.vikunja: priority dot, title, then project, due date and progress; overdue in red
+        long vkArmed = -1, vkArmedAt; final java.util.HashMap<Long, Long> vkDone = new java.util.HashMap<Long, Long>(); // id -> when it was sent
+        static final String VK_PRIORITY = "0,0xff94a3b8,0xff60a5fa,0xfff59e0b,0xfff97316,0xffef4444";
+        void renderVikunja(JSONObject data) {
+            JSONObject vk = data.optJSONObject("vikunja"); JSONArray all = vk == null ? null : vk.optJSONArray("tasks"); long now = nowMillis();
+            if (vkArmed >= 0 && android.os.SystemClock.elapsedRealtime() - vkArmedAt > 4000) vkArmed = -1; // like the web: a second tap within 4 s
+            final boolean canDone = options.optBoolean("control") && vk != null && vk.optBoolean("canDone");
+            String project = options.optString("project", "").trim().toLowerCase(java.util.Locale.getDefault()), due = options.optString("due", "all");
+            long until = due.equals("overdue") ? now : due.equals("today") ? dayStartOf(now) + 86400000L : due.equals("week") ? now + 7 * 86400000L : Long.MAX_VALUE;
+            float d = activity.getResources().getDisplayMetrics().density; int fit = Math.max(1, (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d - 30) / 40);
+            int limit = Math.min(fit, Math.max(1, Math.min(100, options.optInt("limit", 20))));
+            ArrayList<JSONObject> list = new ArrayList<JSONObject>();
+            if (all != null) for (int i = 0; i < all.length() && list.size() < limit; i++) { JSONObject t = all.optJSONObject(i); if (t == null) continue;
+                Long sent = vkDone.get(t.optLong("id")); if (sent != null && android.os.SystemClock.elapsedRealtime() - sent < 30000) continue; // shows again if it failed
+                if (project.length() > 0 && !t.optString("project").toLowerCase(java.util.Locale.getDefault()).equals(project) && !String.valueOf(t.opt("projectId")).equals(project)) continue;
+                if (until != Long.MAX_VALUE && (t.isNull("due") || t.optLong("due") >= until)) continue;
+                list.add(t); }
+            String key = list.toString() + canDone + vkArmed + now / 60000 + (vk == null ? "-" : vk.optString("error") + vk.optBoolean("configured")) + box.getHeight(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            String title = options.has("title") && !options.isNull("title") ? options.optString("title") : "Vikunja"; if (title.length() > 0) skyHeader(title, 0xff818cf8);
+            if (vk == null || vk.length() == 0) { content.addView(pageText("Carregando...", 13, 0xff91a8be, false)); return; }
+            if (list.isEmpty()) { String err = vk.isNull("error") ? "" : vk.optString("error"); content.addView(pageText(!vk.optBoolean("configured") ? "Configure o Vikunja em Configurações › Geral" : err.length() > 0 && vk.isNull("updated") ? err : "Nenhuma tarefa aberta", 13, 0xff91a8be, false)); return; }
+            String[] dots = VK_PRIORITY.split(",");
+            for (final JSONObject t : list) {
+                final long id = t.optLong("id"); boolean late = !t.isNull("due") && t.optLong("due") < now; int priority = Math.max(0, Math.min(5, t.optInt("priority")));
+                LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(activity.dp(6), 0, activity.dp(6), 0); LayoutParams rs = new LayoutParams(-1, activity.dp(38)); rs.topMargin = activity.dp(2); content.addView(row, rs);
+                if (id == vkArmed) activity.background(row, activity.shape(0x296366f1, 0));
+                View dot = new View(activity); if (priority > 0) { android.graphics.drawable.GradientDrawable c = new android.graphics.drawable.GradientDrawable(); c.setShape(android.graphics.drawable.GradientDrawable.OVAL); c.setColor((int)Long.parseLong(dots[priority].substring(2), 16)); activity.background(dot, c); }
+                LayoutParams ds = new LayoutParams(activity.dp(8), activity.dp(8)); ds.rightMargin = activity.dp(8); row.addView(dot, ds);
+                LinearLayout text = new LinearLayout(activity); text.setOrientation(VERTICAL); row.addView(text, new LayoutParams(0, -2, 1));
+                TextView name = pageText(t.optString("title"), 14, 0xffedf5ff, false); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END); text.addView(name);
+                String meta = id == vkArmed ? "Toque de novo para marcar como feita" : vkMeta(t, now);
+                if (meta.length() > 0) { TextView m = pageText(meta, 11, late && id != vkArmed ? 0xfff87171 : 0xff91a8be, false); m.setSingleLine(true); m.setEllipsize(android.text.TextUtils.TruncateAt.END); text.addView(m); }
+                row.setClickable(true); row.setOnClickListener(new OnClickListener() { public void onClick(View v) {
+                    if (!canDone) { Toast.makeText(activity, "Marcar tarefas está desativado: ative \"Marcar tarefas como feitas pelo telefone\" no widget", Toast.LENGTH_LONG).show(); return; }
+                    if (vkArmed != id) { vkArmed = id; vkArmedAt = android.os.SystemClock.elapsedRealtime(); }
+                    else { vkArmed = -1; vkDone.put(id, android.os.SystemClock.elapsedRealtime()); activity.send("vikunja", String.valueOf(id), "done", null, null); } // hidden here at once; the bridge's next list agrees
+                    contentKey = ""; if (payload != null) refresh(payload); } });
+            }
+        }
+        String vkMeta(JSONObject t, long now) {
+            StringBuilder b = new StringBuilder();
+            for (String part : new String[] { t.optString("project", ""), t.isNull("due") ? "" : relDue(t.optLong("due"), now), t.optDouble("percentDone", 0) > 0 ? Math.round(t.optDouble("percentDone") * 100) + "%" : "" })
+                if (part.length() > 0) b.append(b.length() > 0 ? " · " : "").append(part);
+            return b.toString();
+        }
+        String relDue(long due, long now) {
+            long ms = Math.abs(due - now); if (ms < 60000) return "agora";
+            String dur = ms < 3600000 ? ms / 60000 + " min" : ms < 86400000 ? ms / 3600000 + " h" : ms / 86400000 + " d";
+            return due > now ? "em " + dur : "há " + dur;
+        }
         // ---- volume, after the original's W.volume (widgets/pc.js): title, the bar with its value, then mute, − and +
         VolumeBar volBar; TextView volValue; LinearLayout volRow; Button volMute, volDown, volUp; Boolean volVertical;
         void initVolume() {
@@ -1275,7 +1326,7 @@ final class LayoutPanel extends LinearLayout {
         void tick() {
             if (type.equals("clock")) { updateClock(); return; }
             if (type.equals("countdown")) { renderCountdown(); return; }
-            if ((type.equals("worldclock") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar")) && payload != null) { refresh(payload); return; }
+            if ((type.equals("worldclock") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar") || type.equals("vikunja")) && payload != null) { refresh(payload); return; }
             if (type.equals("stack")) { int interval = Math.max(0, Math.min(600, options.optInt("interval", 10))); if (!stackPaused && interval > 0 && stackItems != null && stackItems.length() > 1 && android.os.SystemClock.elapsedRealtime() - stackLast >= interval * 1000L) rotateStack(1); if (stackChild != null) stackChild.tick(); return; }
             if (type.equals("stopwatch")) {
                 long seconds = (stopwatchElapsed + (stopwatchStart == 0 ? 0 : android.os.SystemClock.elapsedRealtime() - stopwatchStart)) / 1000;
@@ -1452,6 +1503,7 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("progress")) { renderProgress(); return; }
             else if (type.equals("batteries")) { renderBatteries(data); return; }
             else if (type.equals("topprocs")) { renderTopProcs(data); return; }
+            else if (type.equals("vikunja")) { renderVikunja(data); return; }
             else if (type.equals("stat") || type.equals("gauge") || type.equals("chart")) {
                 String metric = options.optString("metric", "cpu"); if (type.equals("chart")) metric = chartMetrics.optString(0, "");
                 if (!type.equals("chart")) caption.setText(metric.toUpperCase(java.util.Locale.US)); value = metric.length() == 0 ? "Métricas indisponíveis" : metric(pc, gpu, data, metric);
