@@ -428,20 +428,30 @@ final class LayoutPanel extends LinearLayout {
     private final class AnalogClock extends View {
         final JSONObject options; final Paint paint = new Paint(1);
         AnalogClock(JSONObject options) { super(activity); this.options = options; }
+        /** Drawn in the original's 100 × 100 viewBox (widgets/time.js W.analog, style.css .analog), scaled to the cell. */
         @Override protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas); float x = getWidth() / 2f, y = getHeight() / 2f, radius = Math.max(1, Math.min(x, y) - activity.dp(8));
-            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(activity.dp(2)); paint.setColor(accent); canvas.drawCircle(x, y, radius, paint);
-            paint.setStyle(Paint.Style.FILL); paint.setTextSize(activity.dp(12)); paint.setTextAlign(Paint.Align.CENTER);
-            if (options.optBoolean("numbers")) { canvas.drawText("12", x, y - radius + activity.dp(16), paint); canvas.drawText("3", x + radius - activity.dp(10), y + activity.dp(4), paint); canvas.drawText("6", x, y + radius - activity.dp(5), paint); canvas.drawText("9", x - radius + activity.dp(10), y + activity.dp(4), paint); }
+            super.onDraw(canvas); float side = Math.min(getWidth(), getHeight()); if (side <= 0) return;
+            canvas.save(); canvas.translate((getWidth() - side) / 2f, (getHeight() - side) / 2f); canvas.scale(side / 100f, side / 100f);
+            int text = colors.get("text", 0xffeef2f6), ambient = colors.get("icon", accent);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStyle(Paint.Style.FILL); paint.setColor(0x09ffffff); canvas.drawCircle(50, 50, 48.5f, paint);
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(.8f); paint.setColor(colors.get("border", 0x14ffffff)); canvas.drawCircle(50, 50, 48.5f, paint);
+            for (int i = 0; i < 60; i++) { boolean big = i % 5 == 0; double a = i * Math.PI / 30; float r1 = big ? 40 : 43.5f; paint.setStrokeWidth(big ? 1.6f : .6f); paint.setColor(big ? 0xb3ffffff : 0x40ffffff);
+                canvas.drawLine(50 + r1 * (float)Math.sin(a), 50 - r1 * (float)Math.cos(a), 50 + 46.5f * (float)Math.sin(a), 50 - 46.5f * (float)Math.cos(a), paint); }
+            if (options.optBoolean("numbers")) { paint.setStyle(Paint.Style.FILL); paint.setTextSize(8); paint.setFakeBoldText(true); paint.setTextAlign(Paint.Align.CENTER); paint.setColor(colors.get("mutedText", 0xff8a94a3));
+                String[] n = { "12", "3", "6", "9" }; for (int i = 0; i < 4; i++) canvas.drawText(n[i], 50 + 33 * (float)Math.sin(i * Math.PI / 2), 50 - 33 * (float)Math.cos(i * Math.PI / 2) + 3.6f, paint); }
             String zone = options.optString("zone", ""); java.util.TimeZone timezone = zone.length() == 0 ? hostZone() : zoneFromHost(zone);
-            if (timezone == null) { paint.setTextSize(activity.dp(11)); canvas.drawText("Fuso indisponível no PC", x, y, paint); postInvalidateDelayed(5000); return; }
+            if (timezone == null) { paint.setStyle(Paint.Style.FILL); paint.setTextSize(6); paint.setTextAlign(Paint.Align.CENTER); paint.setColor(colors.get("mutedText", 0xff8a94a3)); canvas.drawText("Fuso indisponível no PC", 50, 52, paint); canvas.restore(); postInvalidateDelayed(5000); return; }
             java.util.Calendar now = java.util.Calendar.getInstance(timezone); now.setTimeInMillis(nowMillis());
             float sec = now.get(java.util.Calendar.SECOND), minute = now.get(java.util.Calendar.MINUTE) + sec / 60f, hour = now.get(java.util.Calendar.HOUR) + minute / 60f;
-            hand(canvas, x, y, radius * .5f, hour / 12f, 4, 0xffedf5ff); hand(canvas, x, y, radius * .72f, minute / 60f, 3, 0xffedf5ff);
-            if (options.optBoolean("seconds", true)) hand(canvas, x, y, radius * .8f, sec / 60f, 1, accent);
-            postInvalidateDelayed(options.optBoolean("seconds", true) ? 1000 : 15000);
+            paint.setStyle(Paint.Style.STROKE);
+            hand(canvas, hour * 30, 3, 23, 3.4f, text); hand(canvas, minute * 6, 5, 38, 2.2f, text);
+            boolean seconds = options.optBoolean("seconds", true); if (seconds) hand(canvas, sec * 6, 10, 42, .9f, ambient);
+            paint.setStyle(Paint.Style.FILL); paint.setColor(ambient); canvas.drawCircle(50, 50, 2.4f, paint);
+            canvas.restore(); postInvalidateDelayed(seconds ? 1000 : 15000);
         }
-        void hand(Canvas canvas, float x, float y, float length, float fraction, int width, int color) { double angle = fraction * Math.PI * 2 - Math.PI / 2; paint.setColor(color); paint.setStrokeWidth(activity.dp(width)); canvas.drawLine(x, y, x + (float)Math.cos(angle) * length, y + (float)Math.sin(angle) * length, paint); }
+        /** A hand from `tail` units behind the hub to `length` units ahead, at `degrees` clockwise from 12. */
+        void hand(Canvas canvas, float degrees, float tail, float length, float width, int color) { double a = Math.toRadians(degrees); float sx = (float)Math.sin(a), cy = (float)Math.cos(a); paint.setColor(color); paint.setStrokeWidth(width); canvas.drawLine(50 - tail * sx, 50 + tail * cy, 50 + length * sx, 50 - length * cy, paint); }
     }
 
     private final class HistoryChart extends View {
@@ -492,8 +502,8 @@ final class LayoutPanel extends LinearLayout {
             int fill = theme.equals("warm") ? 0xff302119 : theme.equals("graphite") ? 0xff292b30 : theme.equals("amoled") ? 0xff121212 : 0xff111316;
             fill = colors.get("surface", fill);
             if (style.equals("flat")) fill = mix(pageBackground(), colors.get("text", 0xffeef2f6), .06f); // color-mix(--bg 94%, --text)
-            if (style.equals("borderless") || type.equals("clock")) fill = android.graphics.Color.TRANSPARENT; // the original clock is bare (no card)
-            if (type.equals("clock")) border = false;
+            if (style.equals("borderless") || type.equals("clock") || type.equals("analog")) fill = android.graphics.Color.TRANSPARENT; // the original clocks are bare (no card)
+            if (type.equals("clock") || type.equals("analog")) border = false;
             android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable(); surface.setColor(fill); surface.setCornerRadius(activity.dp(radius)); if (border) surface.setStroke(activity.dp(1), colors.get("border", 0xff232528));
             if (style.equals("glass") && !type.equals("clock") && !type.equals("shortcuts") && !type.equals("processes") && !type.equals("quotas") && !type.equals("note")) {
                 // Glass from appearance.css: diagonal white sheen over the page and a light rim; no blur or shadow on Android 2.3.
@@ -547,7 +557,8 @@ final class LayoutPanel extends LinearLayout {
                 if (network) content.addView(pageText("Rede: escala compartilhada", 9, 0xffb6c7d7, false));
             }
             if (type.equals("clock")) initClock(scale);
-            if (type.equals("analog")) { content.removeView(body); content.addView(new AnalogClock(options), new LayoutParams(-1, activity.dp(130))); }
+            if (type.equals("analog")) { content.removeView(body); if (caption.getContentDescription() == null) caption.setVisibility(GONE); content.addView(new AnalogClock(options), new LayoutParams(-1, 0, 1));
+                String label = options.optString("label", "").trim(); if (label.length() > 0) { TextView l = pageText(label.toUpperCase(java.util.Locale.getDefault()), 13, 0xff91a8be, true); l.setGravity(Gravity.CENTER_HORIZONTAL); content.addView(l, new LayoutParams(-1, -2)); } }
             if (type.equals("stack")) initStack();
             if (type.equals("media") || type.equals("media-remote") || type.equals("media-seek")) initMedia();
             if (type.equals("weather") || type.equals("forecast") || type.equals("sun") || type.equals("air") || type.equals("moon") || type.equals("calendar")) initSky(scale);
