@@ -147,7 +147,7 @@ public sealed class VikunjaTests : IDisposable
     [Fact]
     public void SettingsNeverReadTheTokenAndASaveWithoutOneKeepsItForTheSameAddress()
     {
-        var settings = JsonNode.Parse($$"""{"vikunja":{"url":"http://vk.local","token":"{{Token}}"}}""")!.AsObject();
+        var settings = JsonNode.Parse($$$"""{"vikunja":{"url":"http://vk.local","token":"{{{Token}}}"}}""")!.AsObject();
         VikunjaMonitor.RedactSettings(settings);
         Assert.DoesNotContain(Token, settings.ToJsonString());
         Assert.True(settings["vikunja"]!["tokenSet"]!.GetValue<bool>());
