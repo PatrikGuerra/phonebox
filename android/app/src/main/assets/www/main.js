@@ -1898,6 +1898,7 @@ export function buildLayout() {
       photoBg.set(p.id, { id: p.id, layer: imgs, front: 0, inflight: null, order: [], pos: 0, listAt: 0, nextAt: 0, every: 60_000, urls: new Set(), alive: true });
     }
     PhoneBoxAppearance.page(sec, grid, pageAppearance);
+    PhoneBoxAppearance.pagePalette(sec, p.palette);
     sec.dataset.id = p.id;
     pager.appendChild(sec);
   });
@@ -2465,6 +2466,13 @@ export function onScroll() {
   if (p === curPage) return;
   const prev = curPage;
   curPage = p;
+  const palette = pages[p]?.palette || {};
+  const safeColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : '';
+  for (const id of ['dots', 'ptitle']) {
+    const el = $(id); if (!el) continue;
+    el.style.backgroundColor = safeColor(palette.headerBackground);
+    el.style.color = safeColor(palette.text);
+  }
   if (prev >= 0 && pagePaused) setPagePaused(false, { feedback: false, resume: false });
   updateDots();
   flashTitle();

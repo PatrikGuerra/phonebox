@@ -105,5 +105,13 @@
       element.style.padding = 'max(' + n + ', env(safe-area-inset-top)) max(' + n + ', env(safe-area-inset-right)) max(' + n + ', 17px, env(safe-area-inset-bottom)) max(' + n + ', env(safe-area-inset-left))';
     } else element.style.padding = '';
   }
-  globalThis.PhoneBoxAppearance = Object.freeze({ presets, fonts, resolve, widget, page });
+  function pagePalette(element, palette = {}) {
+    const vars = { background: '--page-background', surface: '--card', border: '--line', title: '--page-title', text: '--text', mutedText: '--muted', icon: '--accent', buttonBackground: '--page-button-background', buttonText: '--page-button-text', buttonPressed: '--page-button-pressed', buttonDisabled: '--page-button-disabled' };
+    for (const [key, variable] of Object.entries(vars)) {
+      const value = palette?.[key], attr = 'palette' + key[0].toUpperCase() + key.slice(1);
+      if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) { element.style.setProperty(variable, value); element.dataset[attr] = 'true'; }
+      else { element.style.removeProperty(variable); delete element.dataset[attr]; }
+    }
+  }
+  globalThis.PhoneBoxAppearance = Object.freeze({ presets, fonts, resolve, widget, page, pagePalette });
 })();

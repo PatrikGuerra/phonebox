@@ -1774,6 +1774,7 @@ function renderPageEditor() {
           } }), h('span')), t('s.js.photoBg')),
         ...(pbEnabled ? [h('span', { class: 'spacer' }), h('label', {}, t('s.js.photoBgDim')), pbRange, pbOutput] : []))));
   $('peHead').append(appearanceEditor(p, () => [cfg.display?.appearance], t('s.js.pageAppearance')));
+  $('peHead').append(pagePaletteEditor(p));
   $('peRest').replaceChildren(
     h('p', { class: 'hint layout-hint', style: { margin: '6px 0 14px' } }, t('s.js.layoutHint')),
     h('div', { class: 'ed-cols' },
@@ -4332,6 +4333,46 @@ function renderControlSettings() {
 }
 
 let appearancePreviewFrame = null, appearancePreviewReady = false, appearancePreviewObserver = null;
+
+function pagePaletteEditor(page) {
+  const root = h('details', { class: 'appearance-editor', style: { marginTop: '12px' } });
+  const fields = [
+    ['background', 'Background', 'Fundo da página', '#0a1422'], ['headerBackground', 'Navigation bar', 'Barra superior', '#0a1422'],
+    ['surface', 'Card background', 'Fundo dos cartões', '#111e30'], ['border', 'Card border', 'Borda dos cartões', '#2a4159'],
+    ['title', 'Titles', 'Títulos', '#54dfbd'], ['text', 'Main text', 'Texto principal', '#edf5ff'], ['mutedText', 'Secondary text', 'Texto secundário', '#91a8be'],
+    ['icon', 'Icons', 'Ícones', '#54dfbd'], ['buttonBackground', 'Button background', 'Fundo dos botões', '#1a2c40'],
+    ['buttonText', 'Button text', 'Texto dos botões', '#eaf4ff'], ['buttonPressed', 'Pressed button', 'Botão pressionado', '#256451'],
+    ['buttonDisabled', 'Disabled button', 'Botão desativado', '#111d2b'], ['chart1', 'Chart line 1', 'Linha 1 do gráfico', '#54dfbd'],
+    ['chart2', 'Chart line 2', 'Linha 2 do gráfico', '#80b9ff'], ['chart3', 'Chart line 3', 'Linha 3 do gráfico', '#ffbe68'],
+  ];
+  const pt = String(window.PhoneBoxI18n?.getLang() || '').toLowerCase().startsWith('pt');
+  const tr = (en, br) => pt ? br : en;
+  const color = (value, fallback) => /^#[0-9a-f]{6}$/i.test(value || '') ? value : fallback;
+  const contrast = (a, b) => {
+    const lum = x => { const c = [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126*c[0] + .7152*c[1] + .0722*c[2]; };
+    const l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05);
+  };
+  const render = () => {
+    const palette = page.palette || {}, pairs = [
+      [color(palette.text, '#edf5ff'), color(palette.surface, '#111e30')],
+      [color(palette.buttonText, '#eaf4ff'), color(palette.buttonBackground, '#1a2c40')],
+    ];
+    const rows = fields.map(([key, en, br, fallback]) => {
+      const input = h('input', { type: 'color', value: color(palette[key], fallback), 'aria-label': tr(en, br) });
+      input.oninput = () => { page.palette = { ...(page.palette || {}), [key]: input.value }; changed(); renderCanvas(); };
+      input.onchange = render;
+      const reset = h('button', { type: 'button', class: 'btn sm', disabled: !palette[key], onclick: () => {
+        const next = { ...(page.palette || {}) }; delete next[key]; page.palette = Object.keys(next).length ? next : null; changed(); renderCanvas(); render();
+      } }, tr('Inherit', 'Herdar'));
+      return h('div', { class: 'field' }, h('label', {}, tr(en, br)), h('div', { class: 'row', style: { gap: '10px' } }, input, h('span', { class: 'hint' }, palette[key] || tr('Inherited', 'Herdado')), reset));
+    });
+    root.replaceChildren(h('summary', {}, tr('Page colors', 'Cores da página')),
+      h('p', { class: 'hint' }, tr('Unset colors inherit the current theme. The Android 2.3 panel and preview use this palette.', 'Cores não definidas seguem o tema atual. O painel Android 2.3 e a prévia usam esta paleta.')),
+      ...(pairs.some(([a,b]) => contrast(a,b) < 4.5) ? [h('p', { class: 'hint', style: { color: 'var(--warn)' } }, tr('Low text contrast: text may be hard to read.', 'Baixo contraste: o texto pode ser difícil de ler.'))] : []),
+      ...rows, h('button', { type: 'button', class: 'btn sm', onclick: () => { page.palette = null; changed(); renderCanvas(); render(); } }, tr('Inherit all', 'Herdar tudo')));
+  };
+  render(); return root;
+}
 
 function appearanceEditor(owner, parents, label, widget = false) {
   const root = h('details', { 'aria-label': label, class: 'appearance-editor', style: { marginTop: '12px' } });

@@ -123,6 +123,14 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 [dir="rtl"] :where(canvas, .bar, .times, .track, .deck-meter, .cmd-o, .fh-days) { direction: ltr; unicode-bidi: isolate; }
 .w { position: relative; min-width: 0; min-height: 0; overflow: hidden; container-type: size; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: clamp(10px, 7cqmin, 20px); }
+.page[data-palette-background] { background: var(--page-background); }
+.page[data-palette-text] { color: var(--text); }
+.page[data-palette-icon] .w-title, .page[data-palette-icon] .s-label { color: var(--accent); }
+.page[data-palette-title] .w-title, .page[data-palette-title] .s-label { color: var(--page-title); }
+.page[data-palette-button-background] .w button { background: var(--page-button-background); }
+.page[data-palette-button-text] .w button { color: var(--page-button-text); }
+.page[data-palette-button-pressed] .w button:active { background: var(--page-button-pressed); }
+.page[data-palette-button-disabled] .w button:disabled { background: var(--page-button-disabled); }
 
 .w-title { display: flex; align-items: baseline; gap: 8px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--c, var(--muted)); white-space: nowrap; overflow: hidden; }
 .w-sub { margin-inline-start: auto; font-size: 10.5px; letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
