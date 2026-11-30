@@ -59,3 +59,7 @@ O backup privado criado imediatamente antes da troca está em `%APPDATA%\PhoneBo
 Para reverter o agente, encerre o agente e a ponte, faça outro backup privado do `config.json` atual e copie `PhoneBoxAgent-before-palettes.exe` sobre `PhoneBoxAgent.exe`. Reinicie o agente e depois a ponte. O backup mais recente é importante: o arquivo de 30/11 representa apenas o estado anterior à implantação. Ao voltar para o agente novo, restaure o executável validado e, se necessário, a configuração com as paletas. A versão antiga pode descartá-las ao salvar.
 
 Foram verificados no dispositivo duas paletas diferentes, retorno ao tema herdado, cache offline, cinco legendas e cinco cores no gráfico. Também foram testados o salvamento em um agente isolado, a prévia e o aviso de contraste no navegador, além dos testes automatizados e dos dois workflows. Os dados usados nas páginas de teste eram simulados; depois, o layout real foi restaurado.
+
+## Gradiente ambiente
+
+Quando a página herda o fundo do tema, o cliente Android 2.3 desenha um brilho radial estático usando a cor de destaque configurada no PC. O tema AMOLED permanece preto e o tema graphite reduz a intensidade. Se a página definir uma cor de fundo própria, essa cor sólida prevalece, como no painel original. O efeito não usa streaming nem animação contínua. O gradiente é uma aproximação do brilho do painel: ainda não há editor de gradientes personalizados, malha do estilo glass, nem mudança da cor conforme a capa da música.
