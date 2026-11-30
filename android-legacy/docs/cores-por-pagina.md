@@ -49,3 +49,11 @@ Campos omitidos conservam as cores do tema. A paleta é separada de `appearance`
 Um aplicativo Android antigo ignora a nova propriedade e conserva sua aparência anterior. O agente antigo não conhece `palette`: uma gravação da configuração feita por ele pode apagar essas cores. Antes de voltar para uma versão antiga, faça backup privado do `config.json` completo; restaure-o ao voltar para a versão nova. Não publique esse arquivo: ele pode conter dados e credenciais do usuário.
 
 Para compilar e testar, execute os testes do agente, `node tools/test-page-palette.cjs`, os testes de aparência em `tools/ui-tests` e `python -m unittest discover -s android-legacy -p "test_*.py"`. Os workflows `legacy-agent.yml` e `legacy-android.yml` geram, respectivamente, o agente Windows e o APK assinado. Mantenha uma cópia do executável anterior e do arquivo de configuração fora do repositório antes de trocar a versão em uso.
+
+## Implantação nesta máquina
+
+Em 30/11/2026, o APK assinado com suporte a cinco linhas foi instalado no tablet conectado. O agente Windows validado está em `C:\projetos\phonebox-runtime\agent-palette-five-2c26813\PhoneBoxAgent.exe`; o executável anterior permanece em `C:\projetos\phonebox-runtime\agent\PhoneBoxAgent.exe`. A ponte usa `C:\projetos\phonebox-runtime\legacy-bridge-launch.py`.
+
+O backup privado criado imediatamente antes da troca está em `%APPDATA%\PhoneBox\config-before-palettes-20261130-061547.json`. Após a troca, o `config.json` permaneceu byte a byte igual ao backup e as nove páginas reais foram sincronizadas. Uma comparação das APIs identificou campos públicos adicionais e revisões de ícones atualizadas, sem campos públicos removidos. A comparação não registrou valores da configuração.
+
+Foram verificados no dispositivo duas paletas diferentes, retorno ao tema herdado, cache offline, cinco legendas e cinco cores no gráfico. Também foram testados o salvamento em um agente isolado, a prévia e o aviso de contraste no navegador, além dos testes automatizados e dos dois workflows. Os dados usados nas páginas de teste eram simulados; depois, o layout real foi restaurado.
