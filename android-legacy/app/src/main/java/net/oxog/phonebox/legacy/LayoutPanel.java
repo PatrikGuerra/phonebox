@@ -643,6 +643,7 @@ final class LayoutPanel extends LinearLayout {
                 if (daily) temp.setSpan(new android.text.style.ForegroundColorSpan(colors.get("mutedText", 0xff8a94a3)), temp.toString().indexOf("  "), temp.length(), 0);
                 TextView value = pageText("", 14, 0xffedf5ff, true); value.setText(temp); col.addView(value);
                 int rain = it.isNull("rain") ? 0 : it.optInt("rain"); col.addView(activity.text(rain >= 20 ? rain + "%" : " ", 11, 0xff7dd3fc, true)); // the original shows rain from 20 %
+                for (int c = 0; c < col.getChildCount(); c++) ((TextView)col.getChildAt(c)).setGravity(Gravity.CENTER_HORIZONTAL);
             }
         }
         java.util.Date parseDay(String date) { try { java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US); return f.parse(date); } catch (java.text.ParseException e) { return new java.util.Date(); } }
@@ -654,7 +655,7 @@ final class LayoutPanel extends LinearLayout {
             skyLeft.setText("↑ " + sun.optString("sunrise").substring(11, 16)); skyRight.setText(sun.optString("sunset").substring(11, 16) + " ↓");
             skyMid.setText(now < rise ? "Nasce em " + duration(rise - now) : now > set ? "Após o pôr do sol" : duration(set - now) + " de luz restante");
             long day = sun.isNull("daylight") ? (set - rise) : (long)(sun.optDouble("daylight") * 1000); skySub.setText("Dia " + duration(day) + (sun.isNull("uv") ? "" : " · UV " + Math.round(sun.optDouble("uv"))));
-            double age = MoonDisc.age(now); skyMoonIcon.setAge(age); skyMoonText.setCompoundDrawables(skyMoonIcon, null, null, null); skyMoonText.setText(MOON_NAMES[MoonDisc.phase(age)] + " · " + Math.round(MoonDisc.illumination(age) * 100) + "%");
+            double age = MoonDisc.age(now); skyMoonIcon.setAge(age); android.text.SpannableString moon = new android.text.SpannableString("\ufffc  " + MOON_NAMES[MoonDisc.phase(age)] + " · " + Math.round(MoonDisc.illumination(age) * 100) + "%"); moon.setSpan(new CenteredIconSpan(skyMoonIcon), 0, 1, 0); skyMoonText.setText(moon);
         }
         void renderAir(JSONObject air) {
             skySub.setText(air == null ? "" : air.optString("city", ""));
