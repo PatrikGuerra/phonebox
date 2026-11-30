@@ -22,6 +22,7 @@ final class PanelIcon extends Drawable {
         canvas.scale(getBounds().width() / 24f, getBounds().height() / 24f);
         paint.setStyle(Paint.Style.STROKE);
         if (kind.equals("back") || kind.equals("forward")) { boolean back = kind.equals("back"); float a = back ? 15 : 9, b = back ? 9 : 15; canvas.drawLine(a, 5, b, 12, paint); canvas.drawLine(b, 12, a, 19, paint); }
+        else if (kind.equals("warning")) { Path path = new Path(); path.moveTo(12, 3); path.lineTo(22, 21); path.lineTo(2, 21); path.close(); canvas.drawPath(path, paint); canvas.drawLine(12, 9, 12, 14, paint); canvas.drawPoint(12, 17, paint); }
         else if (kind.equals("clock")) { canvas.drawCircle(12, 12, 9, paint); canvas.drawLine(12, 6, 12, 12, paint); canvas.drawLine(12, 12, 16, 14, paint); }
         else if (kind.equals("media")) { canvas.drawLine(10, 6, 10, 18, paint); canvas.drawLine(10, 6, 19, 4, paint); canvas.drawLine(19, 4, 19, 16, paint); canvas.drawCircle(7, 18, 2.5f, paint); canvas.drawCircle(16, 16, 2.5f, paint); }
         else if (kind.equals("cpu") || kind.equals("gpu") || kind.equals("ram")) {

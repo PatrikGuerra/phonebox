@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
     private volatile boolean active;
     private volatile long lastUpdate;
     private ServerSocket server;
+    private Button clickedButton;
     private final java.util.ArrayList<String> pending = new java.util.ArrayList<String>();
     private TextView status;
     private TextView cpuValue, ramValue, diskValue, disksDetail;
@@ -117,6 +118,12 @@ public class MainActivity extends Activity {
         if (!originalVisible && (!agentOnline || lastUpdate == 0 || android.os.SystemClock.elapsedRealtime() - lastUpdate > 3000)) { Toast.makeText(this, "PC desconectado", Toast.LENGTH_SHORT).show(); return; }
         if (pending.size() >= 16) { Toast.makeText(this, "Aguarde os comandos anteriores", Toast.LENGTH_SHORT).show(); return; }
         pending.add(value);
+        if (clickedButton != null) {
+            final Button button = clickedButton;
+            button.setEnabled(false);
+            Toast.makeText(this, "Enviando comando…", Toast.LENGTH_SHORT).show();
+            handler.postDelayed(new Runnable() { public void run() { button.setEnabled(true); } }, 1500);
+        }
     }
     synchronized void send(String kind, String id, String op, Integer value, Boolean muted) {
         try {
@@ -198,8 +205,15 @@ public class MainActivity extends Activity {
         TextView heading = text(label, 13, 0xffe3edf7, true);
         LinearLayout.LayoutParams margin = new LinearLayout.LayoutParams(-1, -2); margin.setMargins(0, dp(18), 0, dp(8)); root.addView(heading, margin);
     }
+    private final class FeedbackButton extends Button {
+        FeedbackButton() { super(MainActivity.this); }
+        @Override public boolean performClick() {
+            Button previous = clickedButton; clickedButton = this;
+            try { return super.performClick(); } finally { clickedButton = previous; }
+        }
+    }
     Button actionButton(String label) {
-        Button b = new Button(this); b.setText(label); b.setTextSize(12); styleButton(b, null); return b;
+        Button b = new FeedbackButton(); b.setText(label); b.setTextSize(12); styleButton(b, null); return b;
     }
     void styleButton(Button b, PageColors colors) {
         if (colors == null) colors = new PageColors(null);
@@ -489,7 +503,7 @@ public class MainActivity extends Activity {
         if (list != null) for (int i = 0; i < list.length(); i++) {
             JSONObject item = list.optJSONObject(i); if (item == null) continue;
             if (i % columns == 0) { row = new LinearLayout(this); buttons.addView(row); }
-            final String id = item.optString("id"); Button b = new Button(this); b.setText(item.optString("label", id)); b.setTextSize(14); b.setTextColor(0xffeaf4ff); configuredIcon(b, item.optString("icon", ""));
+            final String id = item.optString("id"); Button b = actionButton(item.optString("label", id)); b.setTextSize(14); b.setTextColor(0xffeaf4ff); configuredIcon(b, item.optString("icon", ""));
             StateListDrawable states = new StateListDrawable(); states.addState(new int[] { android.R.attr.state_pressed }, shape(0xff256451, 0xff54dfbd)); states.addState(new int[] {}, shape(0xff1a2c40, 0xff2c435c)); background(b, states);
             b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { queue(id); } });
             LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, dp(58), 1); cell.setMargins(0, 0, dp(8), dp(8)); row.addView(b, cell);

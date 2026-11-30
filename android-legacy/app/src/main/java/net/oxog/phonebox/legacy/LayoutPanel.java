@@ -362,10 +362,17 @@ final class LayoutPanel extends LinearLayout {
             box = new LinearLayout(activity); box.setOrientation(VERTICAL); box.setPadding(activity.dp(padding), activity.dp(padding), activity.dp(padding), activity.dp(padding)); activity.background(box, surface);
             String details = compatibility(type, options); if (insideStack && type.equals("note")) details = details.length() == 0 ? "Edição de nota dentro do Stack ainda não é suportada pelo agente" : details + "; edição de nota dentro do Stack indisponível"; final String warning = details;
             String captionText = options.optString("title", ""); if (captionText.length() == 0) captionText = options.optString("label", ""); if (captionText.length() == 0) captionText = label(type);
-            caption = pageText(captionText + (warning.length() > 0 ? "  [!]" : ""), 12, colors.get("title", accent), true); box.addView(caption);
+            caption = pageText(captionText, 12, colors.get("title", accent), true); box.addView(caption);
             String iconKind = type.equals("clock") || type.equals("analog") ? "clock" : type.equals("media") || type.equals("media-remote") ? "media" : type.equals("stat") || type.equals("gauge") ? options.optString("metric", "cpu") : type.equals("gpu") ? "gpu" : "";
             if (iconKind.equals("clock") || iconKind.equals("media") || iconKind.equals("cpu") || iconKind.equals("gpu") || iconKind.equals("ram") || iconKind.equals("net")) { caption.setCompoundDrawablePadding(activity.dp(6)); caption.setCompoundDrawables(new PanelIcon(iconKind, colors.get("icon", accent), activity.dp(16)), null, null, null); }
-            if (warning.length() > 0) { caption.setContentDescription(captionText + ". Compatibilidade: " + warning); caption.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Compatibilidade").setMessage(warning).setPositiveButton("OK", null).show(); } }); }
+            if (warning.length() > 0) {
+                final String warningTitle = captionText;
+                caption.setCompoundDrawablePadding(activity.dp(6));
+                caption.setCompoundDrawables(caption.getCompoundDrawables()[0], null, new PanelIcon("warning", 0xffffbe68, activity.dp(20)), null);
+                caption.setMinHeight(activity.dp(48)); caption.setGravity(Gravity.CENTER_VERTICAL);
+                caption.setContentDescription(captionText + ". Aviso de compatibilidade. " + warning);
+                caption.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Compatibilidade: " + warningTitle).setMessage(warning + "\n\nAjuste as opções no editor do PC quando disponível.").setPositiveButton("OK", null).show(); } });
+            }
             ScrollView scroller = new ScrollView(activity); scroller.setFillViewport(true); box.addView(scroller, new LayoutParams(-1, 0, 1));
             content = new LinearLayout(activity); content.setOrientation(VERTICAL); scroller.addView(content);
             body = pageText("Aguardando dados...", 15, 0xffedf5ff, false); content.addView(body);
