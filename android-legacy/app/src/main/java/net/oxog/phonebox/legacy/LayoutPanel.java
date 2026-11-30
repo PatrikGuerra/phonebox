@@ -349,6 +349,7 @@ final class LayoutPanel extends LinearLayout {
         boolean adjusting;
         JSONArray stackItems; int stackIndex; boolean stackPaused; long stackLast; Card stackChild; LinearLayout stackHost; TextView stackDots;
         TextView clockTime, clockDate, clockWeather;
+        TextView mediaPlaceholder, mediaArtist, mediaVolumeValue; SeekBar mediaVolume; Button mediaMute; boolean mediaVolumeDragging;
         android.widget.ImageView mediaImage; SeekBar mediaSeek; TextView mediaTime, mediaTitle; Button mediaPlay; int mediaPlayIcon = -1; String mediaArt = "", mediaTrack = "", mediaPlayer = "", draggingTrack = ""; boolean mediaDragging; long mediaDuration;
         Card(JSONObject w) { this(w, false); }
         Card(JSONObject w, boolean nested) {
@@ -489,24 +490,42 @@ final class LayoutPanel extends LinearLayout {
             }
             JSONObject wx = payload == null ? null : payload.optJSONObject("weather");
             if (wx == null || wx.isNull("temperature")) clockWeather.setText("Clima indisponível");
-            else { int code = wx.optInt("code", -1); String condition = code == 0 ? "Céu limpo" : code <= 3 && code >= 0 ? "Parcialmente nublado" : code == 45 || code == 48 ? "Neblina" : code >= 95 ? "Tempestade" : code >= 71 && code <= 86 ? "Neve" : code >= 51 && code <= 67 || code >= 80 && code <= 82 ? "Chuva" : "Clima";
+            else { int code = wx.optInt("code", -1); String condition = code == 0 ? "Céu limpo" : code <= 3 && code >= 0 ? "Parcialmente nublado" : code == 45 || code == 48 ? "Neblina" : code >= 95 ? "Tempestade" : (code >= 71 && code <= 77 || code == 85 || code == 86) ? "Neve" : code >= 51 && code <= 67 || code >= 80 && code <= 82 ? "Chuva" : "Clima";
                 clockWeather.setText(wx.optString("temperature", "--") + "°  " + condition + " · " + wx.optString("city", "")); }
         }
         void initMedia() {
-            content.removeAllViews(); mediaTitle = pageText("Nenhuma mídia ativa", 14, 0xffedf5ff, true); content.addView(mediaTitle);
-            if (type.equals("media")) { mediaImage = new android.widget.ImageView(activity); mediaImage.setAdjustViewBounds(true); mediaImage.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER); content.addView(mediaImage, new LayoutParams(-1, activity.dp(36))); mediaImage.setVisibility(GONE); }
-            mediaTime = pageText("--:-- / --:--", 12, 0xff91a8be, false); content.addView(mediaTime); mediaSeek = new SeekBar(activity); mediaSeek.setContentDescription("Posição da faixa"); mediaSeek.setMax(1000); content.addView(mediaSeek, new LayoutParams(-1, activity.dp(48)));
+            content.removeAllViews();
+            if (type.equals("media")) {
+                LinearLayout header = new LinearLayout(activity); header.setGravity(Gravity.CENTER_VERTICAL); content.addView(header, new LayoutParams(-1, -2));
+                android.widget.FrameLayout cover = new android.widget.FrameLayout(activity); activity.background(cover, activity.shape(0xff17443e, 0)); header.addView(cover, new LayoutParams(activity.dp(76), activity.dp(76)));
+                mediaPlaceholder = pageText("♪", 36, 0xff91b8b2, true); mediaPlaceholder.setGravity(Gravity.CENTER); cover.addView(mediaPlaceholder, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                mediaImage = new android.widget.ImageView(activity); mediaImage.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP); cover.addView(mediaImage, new android.widget.FrameLayout.LayoutParams(-1, -1)); mediaImage.setVisibility(GONE);
+                LinearLayout labels = new LinearLayout(activity); labels.setOrientation(VERTICAL); labels.setPadding(activity.dp(10), 0, 0, 0); header.addView(labels, new LayoutParams(0, -2, 1));
+                mediaTitle = pageText("Nada em reprodução", 16, 0xffedf5ff, true); mediaTitle.setMaxLines(2); labels.addView(mediaTitle);
+                mediaArtist = pageText("Pressione reproduzir", 12, 0xff91a8be, false); mediaArtist.setMaxLines(2); labels.addView(mediaArtist);
+            } else { mediaTitle = pageText("Nenhuma mídia ativa", 14, 0xffedf5ff, true); content.addView(mediaTitle); }
+            mediaSeek = new SeekBar(activity); mediaSeek.setContentDescription("Posição da faixa"); mediaSeek.setMax(1000); content.addView(mediaSeek, new LayoutParams(-1, activity.dp(48)));
+            mediaTime = pageText("0:00 / 0:00", 12, 0xff91a8be, false); content.addView(mediaTime);
             mediaSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int progress, boolean fromUser) { if (fromUser) mediaTime.setText(mediaClock(mediaDuration * progress / 1000) + " / " + mediaClock(mediaDuration)); } public void onStartTrackingTouch(SeekBar b) { mediaDragging = true; draggingTrack = mediaTrack; } public void onStopTrackingTouch(SeekBar b) { mediaDragging = false; if (draggingTrack.equals(mediaTrack) && mediaDuration > 0) activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, "seek", mediaDuration * b.getProgress() / 1000, draggingTrack); } });
             if (!type.equals("media-seek")) { LinearLayout row = new LinearLayout(activity); content.addView(row); for (final String op : new String[] {"prev", "playpause", "next"}) { Button b = pageButton(""); activity.icon(b, op.equals("prev") ? "previous" : op.equals("next") ? "next" : "play", op.equals("prev") ? "Faixa anterior" : op.equals("next") ? "Próxima faixa" : "Reproduzir", colors.get("icon", 0xffeaf4ff)); if (op.equals("playpause")) mediaPlay = b; row.addView(b, new LayoutParams(0, -2, 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, op, null, null); } }); } }
+            if (type.equals("media")) {
+                LinearLayout volumeRow = new LinearLayout(activity); volumeRow.setGravity(Gravity.CENTER_VERTICAL); content.addView(volumeRow);
+                mediaMute = pageButton("Som"); mediaMute.setContentDescription("Ativar ou silenciar áudio do PC"); volumeRow.addView(mediaMute, new LayoutParams(activity.dp(64), -2));
+                mediaMute.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send("media-volume", "", "mute", null, null); } });
+                mediaVolume = new SeekBar(activity); mediaVolume.setMax(100); mediaVolume.setContentDescription("Volume do computador"); volumeRow.addView(mediaVolume, new LayoutParams(0, activity.dp(48), 1));
+                mediaVolumeValue = pageText("--", 12, 0xff91a8be, false); volumeRow.addView(mediaVolumeValue);
+                mediaVolume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int n, boolean user) { if (user) mediaVolumeValue.setText(String.valueOf(n)); } public void onStartTrackingTouch(SeekBar b) { mediaVolumeDragging = true; } public void onStopTrackingTouch(SeekBar b) { mediaVolumeDragging = false; activity.send("media-volume", "", "set", b.getProgress(), null); } });
+            }
         }
         String mediaClock(long ms) { long s = Math.max(0, ms / 1000); return String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60); }
         void setPlayingIcon(boolean playing) { int next = playing ? 1 : 0; if (mediaPlay != null && mediaPlayIcon != next) { mediaPlayIcon = next; activity.icon(mediaPlay, playing ? "pause" : "play", playing ? "Pausar" : "Reproduzir", colors.get("icon", 0xffeaf4ff)); } }
         void renderMedia(JSONObject data) {
+            if (mediaVolume != null) { JSONObject audio = data.optJSONObject("audio"); boolean available = audio != null && audio.optBoolean("canControl") && !audio.isNull("volume"); mediaVolume.setEnabled(available); mediaMute.setEnabled(available); if (available && !mediaVolumeDragging) { int volume = Math.max(0, Math.min(100, audio.optInt("volume"))); mediaVolume.setProgress(volume); mediaVolumeValue.setText(String.valueOf(volume)); mediaMute.setText(audio.optBoolean("muted") ? "Mudo" : "Som"); } else if (!available) mediaVolumeValue.setText("--"); }
             JSONObject m = data.optJSONObject("media"); boolean deck = !type.equals("media");
             if (deck) { JSONObject controls = data.optJSONObject("controls"); JSONArray players = controls == null ? null : controls.optJSONArray("media"); m = null; String chosen = options.optString("player", ""); if (players != null) for (int i = 0; i < players.length(); i++) { JSONObject candidate = players.optJSONObject(i); if (candidate != null && (chosen.length() == 0 || chosen.equals(candidate.optString("id")))) { m = candidate; break; } } }
-            if (m == null) { mediaTrack = ""; mediaPlayer = ""; mediaDuration = 0; mediaTitle.setText("Nenhuma mídia ativa"); setPlayingIcon(false); mediaSeek.setEnabled(false); mediaTime.setText("--:-- / --:--"); if (mediaImage != null) { mediaImage.setImageDrawable(null); mediaImage.setVisibility(GONE); mediaArt = ""; } return; }
+            if (m == null) { mediaTrack = ""; mediaPlayer = ""; mediaDuration = 0; mediaTitle.setText(mediaArtist == null ? "Nenhuma mídia ativa" : "Nada em reprodução"); if (mediaArtist != null) mediaArtist.setText("Pressione reproduzir"); setPlayingIcon(false); mediaSeek.setEnabled(false); mediaTime.setText("--:-- / --:--"); if (mediaImage != null) { mediaImage.setImageDrawable(null); mediaImage.setVisibility(GONE); mediaArt = ""; } return; }
             setPlayingIcon(m.optBoolean("playing"));
-            mediaPlayer = deck ? m.optString("id") : ""; mediaDuration = Math.max(0, m.optLong(deck ? "duration" : "durMs", 0)); String title = m.optString("title", "Mídia"); mediaTitle.setText(title + "\n" + m.optString(deck ? "name" : "artist", ""));
+            mediaPlayer = deck ? m.optString("id") : ""; mediaDuration = Math.max(0, m.optLong(deck ? "duration" : "durMs", 0)); String title = m.optString("title", "Mídia"); String artist = m.optString(deck ? "name" : "artist", ""); mediaTitle.setText(mediaArtist == null ? title + "\n" + artist : title); if (mediaArtist != null) mediaArtist.setText(artist);
             JSONArray identity = new JSONArray(); identity.put(deck ? mediaPlayer : m.optString("app", "")); identity.put(title); identity.put(mediaDuration); mediaTrack = identity.toString();
             long position = Math.max(0, Math.min(mediaDuration, m.optLong(deck ? "position" : "posMs", 0))); mediaSeek.setEnabled(m.optBoolean("canSeek") && mediaDuration > 0); if (!mediaDragging) { mediaSeek.setProgress(mediaDuration > 0 ? (int)(position * 1000 / mediaDuration) : 0); mediaTime.setText(mediaClock(position) + " / " + mediaClock(mediaDuration)); }
             if (mediaImage != null) { String art = data.optString("mediaArt", ""); if ("null".equals(art)) art = ""; if (!art.equals(mediaArt)) { mediaArt = art; if (art.length() == 0) { mediaImage.setImageDrawable(null); mediaImage.setVisibility(GONE); } else try { byte[] bytes = android.util.Base64.decode(art, android.util.Base64.DEFAULT); android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length); mediaImage.setImageBitmap(bitmap); mediaImage.setVisibility(bitmap == null ? GONE : VISIBLE); } catch (IllegalArgumentException e) { mediaImage.setVisibility(GONE); } } }

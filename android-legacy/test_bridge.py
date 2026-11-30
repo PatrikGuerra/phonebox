@@ -441,6 +441,20 @@ class BridgeTest(unittest.TestCase):
         controls["actions"].append({"id":"tone", "kind":"sound"})
         bridge.execute('action:{"kind":"sound-stop","id":"tone"}', [], controls, [])
 
+    def test_media_volume_requires_widget_and_valid_value(self):
+        layout = {"pages": [{"id": "home", "widgets": [{"type": "media"}]}]}
+        with patch("bridge.api", return_value={"ok": True}) as api:
+            bridge.execute('action:{"kind":"media-volume","op":"set","value":37}', [], {}, [], layout=layout)
+            api.assert_called_once_with('/api/volume?level=37', post=True)
+            for value in (-1, 101, True, 1.5):
+                with self.assertRaises(ValueError):
+                    bridge.execute('action:' + json.dumps({"kind": "media-volume", "op": "set", "value": value}), [], {}, [], layout=layout)
+            with self.assertRaises(ValueError):
+                bridge.execute('action:{"kind":"media-volume","op":"mute"}', [], {}, [], layout={"pages": []})
+            self.assertEqual(api.call_count, 1)
+            bridge.execute('action:{"kind":"media-volume","op":"mute"}', [], {}, [], layout=layout)
+            self.assertEqual(api.call_args.args[0], '/api/volume?op=mute')
+
     def test_weather_rejects_invalid_coordinates(self):
         weather = bridge.Weather()
         with patch("bridge.threading.Thread") as thread:

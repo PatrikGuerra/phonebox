@@ -201,6 +201,12 @@ def execute(command, shortcuts, controls, processes, obs=None, layout=None, onli
         current = api("/api/media").get("media")
         if not isinstance(current, dict) or not current.get("canSeek") or not same_track(track, media_identity(current)) or value > current.get("durMs", 0): raise ValueError("Faixa mudou ou busca indisponível")
         path = "/api/media/seek?" + urllib.parse.urlencode({"ms": value})
+    elif kind == "media-volume":
+        if not layout or not has_widget(layout, {"media"}): raise ValueError("Widget de mídia indisponível")
+        if op == "set" and type(action.get("value")) is int and 0 <= action["value"] <= 100:
+            path = "/api/volume?" + urllib.parse.urlencode({"level": action["value"]})
+        elif op == "mute": path = "/api/volume?op=mute"
+        else: raise ValueError("Volume inválido")
     elif kind == "deck-media" and op in {"seek", "prev", "next", "playpause"}:
         player = next((p for p in controls.get("media", []) if p.get("id") == ident), None)
         if not player: raise ValueError("Player indisponível")
@@ -516,7 +522,7 @@ class SnapshotCollector:
         sun = self.environment.update(config, "sun") if wants({"sun"}) else None
         air = self.environment.update(config, "air") if wants({"air"}) else None
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "media": media, "mediaArt": art, "shortcuts": shortcuts,
-                   "controls": controls, "processes": processes, "calendar": calendar, "obs": obs, "weather": self.weather.value,
+                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media"}) else None, "processes": processes, "calendar": calendar, "obs": obs, "weather": self.weather.value,
                    "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:], "batteries": batteries, "sun": sun, "air": air,
                    "htmlPush": html_push, "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,
                    "meetingObs": state.get("obs") if wants({"meeting-status", "onair"}) else None,
