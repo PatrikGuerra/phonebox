@@ -491,7 +491,7 @@ final class LayoutPanel extends LinearLayout {
                 caption.setContentDescription(captionText + ". Aviso de compatibilidade. " + warning);
                 caption.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Compatibilidade: " + warningTitle).setMessage(warning + "\n\nAjuste as opções no editor do PC quando disponível.").setPositiveButton("OK", null).show(); } });
             }
-            ScrollView scroller = new ScrollView(activity); scroller.setFillViewport(true); box.addView(scroller, new LayoutParams(-1, 0, 1));
+            ScrollView scroller = new ScrollView(activity); scroller.setFillViewport(true); scroller.setVerticalScrollBarEnabled(false); box.addView(scroller, new LayoutParams(-1, 0, 1));
             content = new LinearLayout(activity); content.setOrientation(VERTICAL); scroller.addView(content);
             body = pageText("Aguardando dados...", 15, 0xffedf5ff, false); content.addView(body);
             if (type.equals("html") && options.optString("url", "").trim().length() == 0) {
@@ -587,7 +587,9 @@ final class LayoutPanel extends LinearLayout {
                 if (caption.getContentDescription() == null) caption.setVisibility(GONE);
                 content.setGravity(Gravity.CENTER_VERTICAL); LinearLayout wx = new LinearLayout(activity); wx.setGravity(Gravity.CENTER_VERTICAL); content.addView(wx, new LayoutParams(-1, -2));
                 skyTemp = pageText("", 40, 0xffedf5ff, false); skyTemp.setTextSize(40 * scale); skyTemp.setTypeface(activity.light()); skyTemp.setCompoundDrawablePadding(activity.dp(10)); wx.addView(skyTemp);
-                skyMeta = pageText("", 15, 0xffedf5ff, false); skyMeta.setTextSize(15 * scale); skyMeta.setPadding(activity.dp(12), 0, 0, 0); skyMeta.setMaxLines(2); skyMeta.setEllipsize(android.text.TextUtils.TruncateAt.END); wx.addView(skyMeta, new LayoutParams(0, -2, 1));
+                LinearLayout lines = new LinearLayout(activity); lines.setOrientation(VERTICAL); lines.setPadding(activity.dp(12), 0, 0, 0); wx.addView(lines, new LayoutParams(0, -2, 1));
+                skyMeta = pageText("", 15, 0xffedf5ff, false); skyMeta.setTextSize(15 * scale); skyMeta.setSingleLine(true); skyMeta.setEllipsize(android.text.TextUtils.TruncateAt.END); lines.addView(skyMeta);
+                skyNote = pageText("", 14, 0xff91a8be, false); skyNote.setTextSize(14 * scale); skyNote.setSingleLine(true); skyNote.setEllipsize(android.text.TextUtils.TruncateAt.END); lines.addView(skyNote);
             } else if (type.equals("forecast")) {
                 skySub = skyHeader(options.optString("mode").equals("daily") ? "Próximos 7 dias" : "Próximas horas", 0xff8a94a3);
                 skyRow = new LinearLayout(activity); skyRow.setGravity(Gravity.CENTER_VERTICAL); content.addView(skyRow, new LayoutParams(-1, 0, 1));
@@ -595,7 +597,7 @@ final class LayoutPanel extends LinearLayout {
                 skySub = skyHeader("Sol e lua", 0xfffbbf24);
                 skyArc = new SunArc(activity, colors.get("title", 0xfffbbf24)); content.addView(skyArc, new LayoutParams(-1, 0, 1));
                 LinearLayout row = new LinearLayout(activity); content.addView(row, new LayoutParams(-1, -2));
-                skyLeft = pageText("", 13, 0xffedf5ff, true); skyMid = pageText("", 12, 0xff91a8be, false); skyMid.setGravity(Gravity.CENTER); skyMid.setSingleLine(true); skyRight = pageText("", 13, 0xffedf5ff, true);
+                skyLeft = pageText("", 13, 0xffedf5ff, true); skyMid = pageText("", 12, 0xff91a8be, false); skyMid.setGravity(Gravity.CENTER); skyMid.setSingleLine(true); skyMid.setEllipsize(android.text.TextUtils.TruncateAt.END); skyMid.setPadding(activity.dp(6), 0, activity.dp(6), 0); skyRight = pageText("", 13, 0xffedf5ff, true);
                 row.addView(skyLeft); row.addView(skyMid, new LayoutParams(0, -2, 1)); row.addView(skyRight);
                 skyMoonText = pageText("", 12, 0xff91a8be, false); skyMoonText.setGravity(Gravity.CENTER); skyMoonText.setCompoundDrawablePadding(activity.dp(5)); content.addView(skyMoonText, new LayoutParams(-1, -2));
                 skyMoonIcon = new MoonDisc(colors.get("mutedText", 0xff8a94a3), 0, colors.get("mutedText", 0xff8a94a3), activity.dp(1)); skyMoonIcon.setBounds(0, 0, activity.dp(14), activity.dp(14));
@@ -610,15 +612,15 @@ final class LayoutPanel extends LinearLayout {
                 LinearLayout main = new LinearLayout(activity); main.setGravity(Gravity.CENTER_VERTICAL); content.addView(main, new LayoutParams(-1, 0, 1));
                 skyMoon = new MoonDisc(0xffece7d8, 0xff1a1d24, 0x1fffffff, activity.dp(1)); View disc = new View(activity); disc.setBackgroundDrawable(skyMoon); skyMoonView = disc; main.addView(disc, new LayoutParams(activity.dp(110), activity.dp(110)));
                 LinearLayout text = new LinearLayout(activity); text.setOrientation(VERTICAL); text.setPadding(activity.dp(16), 0, 0, 0); main.addView(text, new LayoutParams(0, -2, 1));
-                skyMeta = pageText("", 17, 0xffedf5ff, true); skyMeta.setTextSize(17 * scale); text.addView(skyMeta); skyNote = pageText("", 13, 0xff91a8be, false); text.addView(skyNote); skyMoonText = pageText("", 13, 0xff8a94a3, false); text.addView(skyMoonText);
+                skyMeta = pageText("", 15, 0xffedf5ff, true); skyMeta.setTextSize(15 * scale); text.addView(skyMeta); skyNote = pageText("", 13, 0xff91a8be, false); text.addView(skyNote); skyMoonText = pageText("", 13, 0xff8a94a3, false); text.addView(skyMoonText);
             }
         }
         TextView skyHeaderTitle; View skyMoonView;
         void renderSky(JSONObject data) {
             JSONObject wx = data.optJSONObject("weather"); long now = nowMillis();
-            if (type.equals("weather")) { fillWeather(wx, skyTemp, skyMeta, activity.dp(44), true); return; }
+            if (type.equals("weather")) { fillWeather(wx, skyTemp, skyMeta, activity.dp(44), true); CharSequence t = skyMeta.getText(); int cut = t.toString().indexOf('\n'); skyNote.setText(cut < 0 ? "" : t.subSequence(cut + 1, t.length())); if (cut >= 0) skyMeta.setText(t.subSequence(0, cut)); return; }
             if (type.equals("forecast")) { renderForecast(wx); return; }
-            if (type.equals("moon")) { int dp = Math.max(60, Math.min(box.getHeight() - box.getPaddingTop() - box.getPaddingBottom() - activity.dp(30), (box.getWidth() - box.getPaddingLeft() - box.getPaddingRight()) / 2)); if (dp > 0 && skyMoonView.getLayoutParams().width != dp) { skyMoonView.getLayoutParams().width = dp; skyMoonView.getLayoutParams().height = dp; skyMoonView.requestLayout(); }
+            if (type.equals("moon")) { int dp = Math.max(activity.dp(60), Math.min(box.getHeight() - box.getPaddingTop() - box.getPaddingBottom() - activity.dp(30), (int)((box.getWidth() - box.getPaddingLeft() - box.getPaddingRight()) * .42f))); if (dp > 0 && skyMoonView.getLayoutParams().width != dp) { skyMoonView.getLayoutParams().width = dp; skyMoonView.getLayoutParams().height = dp; skyMoonView.requestLayout(); }
                 double age = MoonDisc.age(now); skyMoon.setAge(age); skyMeta.setText(MOON_NAMES[MoonDisc.phase(age)]); skyNote.setText(Math.round(MoonDisc.illumination(age) * 100) + "% iluminada");
                 boolean waxing = age < MoonDisc.SYNODIC / 2; double days = ((waxing ? MoonDisc.SYNODIC / 2 : MoonDisc.SYNODIC) - age + MoonDisc.SYNODIC) % MoonDisc.SYNODIC; String which = waxing ? "Lua cheia" : "Lua nova";
                 skyMoonText.setText(days < .5 ? which + " esta noite" : days < 1.5 ? which + " amanhã" : which + " em " + Math.round(days) + " dias"); return; }
@@ -666,8 +668,8 @@ final class LayoutPanel extends LinearLayout {
             skyValue.setTextColor(aqi >= 0 ? color : colors.get("text", 0xffeef2f6)); skyValue.setText(aqi >= 0 ? String.valueOf(Math.round(aqi)) : "—"); skyNote.setText(aqi >= 0 ? band + " · Índice europeu" : air == null ? "Carregando..." : "Indisponível");
             String key = air == null ? "" : air.toString(); if (key.equals(skyKey)) return; skyKey = key; skyRow.removeAllViews();
             if (air != null) for (String[] p : new String[][] {{"pm2_5", "PM2.5"}, {"pm10", "PM10"}, {"ozone", "O₃"}, {"nitrogen_dioxide", "NO₂"}}) if (!air.isNull(p[0])) {
-                TextView chip = pageText(p[1] + " " + Math.round(air.optDouble(p[0])), 12, 0xffedf5ff, false); chip.setPadding(activity.dp(8), activity.dp(4), activity.dp(8), activity.dp(4)); activity.background(chip, activity.shape(0x14ffffff, 0x1fffffff));
-                LayoutParams space = new LayoutParams(-2, -2); space.rightMargin = activity.dp(6); skyRow.addView(chip, space); }
+                TextView chip = pageText(p[1] + " " + Math.round(air.optDouble(p[0])), 11, 0xffedf5ff, false); chip.setSingleLine(true); chip.setPadding(activity.dp(6), activity.dp(3), activity.dp(6), activity.dp(3)); activity.background(chip, activity.shape(0x14ffffff, 0x1fffffff));
+                LayoutParams space = new LayoutParams(-2, -2); space.rightMargin = activity.dp(4); skyRow.addView(chip, space); }
         }
         String duration(long ms) { long m = Math.max(0, ms / 60000); return m >= 60 ? m / 60 + " h " + m % 60 + " min" : m + " min"; }
         /** Big icon and temperature plus a two-line summary, shared by the clock and the weather widget. */
