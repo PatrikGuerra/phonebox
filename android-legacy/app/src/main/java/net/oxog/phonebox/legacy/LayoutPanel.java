@@ -1132,16 +1132,22 @@ final class LayoutPanel extends LinearLayout {
             box.setClickable(true); box.setContentDescription((byCpu ? "Processador" : "Memória") + ". Toque para ver os processos");
             box.setOnClickListener(new OnClickListener() { public void onClick(View v) { showProcesses(byCpu); } });
         }
+        AlertDialog procDialog; boolean procByCpu;
         void showProcesses(boolean byCpu) {
+            procByCpu = byCpu; activity.queue("action:{\"kind\":\"procs\"}"); // the bridge sends the list for the next 30 s
+            procDialog = new AlertDialog.Builder(activity).setTitle(byCpu ? "Processos por CPU" : "Processos por memória").setMessage(processText()).setPositiveButton("OK", null).show();
+        }
+        String processText() {
             JSONArray list = payload == null ? null : payload.optJSONArray("processes"); ArrayList<JSONObject> rows = new ArrayList<JSONObject>();
             if (list != null) for (int i = 0; i < list.length(); i++) if (list.optJSONObject(i) != null) rows.add(list.optJSONObject(i));
-            final String field = byCpu ? "cpu" : "memMb";
+            final String field = procByCpu ? "cpu" : "memMb";
             Collections.sort(rows, new Comparator<JSONObject>() { public int compare(JSONObject a, JSONObject b) { return Double.compare(b.optDouble(field, 0), a.optDouble(field, 0)); } });
             StringBuilder text = new StringBuilder();
             for (JSONObject p : rows) text.append(p.optString("title", p.optString("name"))).append("   ").append(p.optString("cpu", "--")).append("% CPU   ").append(p.optString("memMb", "--")).append(" MB\n");
-            new AlertDialog.Builder(activity).setTitle(byCpu ? "Processos por CPU" : "Processos por memória").setMessage(text.length() == 0 ? "Sem processos" : text.toString().trim()).setPositiveButton("OK", null).show();
+            return text.length() == 0 ? "Carregando..." : text.toString().trim();
         }
         void refresh(JSONObject data) {
+            if (procDialog != null) { if (procDialog.isShowing()) procDialog.setMessage(processText()); else procDialog = null; }
             bindProcessLink();
             if (type.equals("stack")) { if (stackChild != null) stackChild.refresh(data); return; }
             if (type.equals("html")) { if (html != null) html.refresh(data); return; }

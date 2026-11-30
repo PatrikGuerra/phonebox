@@ -446,6 +446,7 @@ class SnapshotCollector:
         self.generation = 0
         self.event_seq = None
         self.notifications = []
+        self.procs_until = 0  # a tap on a CPU/RAM widget asks for the process list for a while (monotonic deadline)
         self.stopped = False
         self.thread = threading.Thread(target=self._run, daemon=True)
 
@@ -515,7 +516,7 @@ class SnapshotCollector:
                         "micsToUnmute": raw.get("micsToUnmute", 0), "media": [{k: item.get(k) for k in ("id", "name", "title", "playing", "position", "duration", "canSeek")} for item in raw.get("media", [])[:20]],
                         "monitors": [{k: item.get(k) for k in ("id", "name", "brightness")} for item in raw.get("monitors", [])[:20]],
                         "powerPlans": [{k: item.get(k) for k in ("id", "name", "state", "available")} for item in raw.get("powerPlans", [])[:20]]}
-        processes = optional("/api/procs?top=10", {}).get("groups", []) if wants({"processes", "topprocs", "stat", "chart", "meters"}) else []  # stat/chart/meters open the list on a tap
+        processes = optional("/api/procs?top=10", {}).get("groups", []) if wants({"processes", "topprocs"}) or time.monotonic() < self.procs_until else []  # stat/chart/meters ask for it on a tap
         if wants({"docker"}):
             raw = optional("/api/docker", {}); snap = raw.get("snapshot") or {}
             controls["docker"] = {"control": bool(raw.get("control")), "snapshot": {
@@ -706,7 +707,10 @@ def main():
                 if command:
                     try:
                         action = json.loads(command[7:]) if isinstance(command, str) and command.startswith("action:") else {}
-                        if isinstance(action, dict) and action.get("kind") == "inbox-clear":
+                        if isinstance(action, dict) and action.get("kind") == "procs":
+                            collector.procs_until = time.monotonic() + 30
+                            result = None
+                        elif isinstance(action, dict) and action.get("kind") == "inbox-clear":
                             collector.notifications.clear()  # the history lives only in the bridge, like the original's session list
                             result = "Notificações limpas"
                         elif isinstance(action, dict) and action.get("kind") == "screen":
