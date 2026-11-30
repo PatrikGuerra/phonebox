@@ -47,16 +47,16 @@ final class LayoutPanel extends LinearLayout {
     LayoutPanel(MainActivity a) {
         super(a); activity = a; setOrientation(VERTICAL); setPadding(a.dp(12), a.dp(10), a.dp(12), a.dp(8)); setBackgroundColor(0xff0a1422);
         LinearLayout bar = new LinearLayout(a); bar.setGravity(Gravity.CENTER_VERTICAL); addView(bar, new LayoutParams(-1, a.dp(48)));
-        Button previous = a.actionButton("‹"); bar.addView(previous, new LayoutParams(a.dp(54), -1));
+        Button previous = a.actionButton("‹"); LayoutParams previousSpace = new LayoutParams(a.dp(54), -1); previousSpace.rightMargin = a.dp(6); bar.addView(previous, previousSpace);
         a.icon(previous, "back", "Página anterior");
         title = a.text("PhoneBox", 17, 0xfff1f7ff, true); title.setGravity(Gravity.CENTER); bar.addView(title, new LayoutParams(0, -1, 1));
-        Button next = a.actionButton("›"); bar.addView(next, new LayoutParams(a.dp(54), -1));
+        Button next = a.actionButton("›"); LayoutParams nextSpace = new LayoutParams(a.dp(54), -1); nextSpace.leftMargin = a.dp(6); nextSpace.rightMargin = a.dp(6); bar.addView(next, nextSpace);
         a.icon(next, "forward", "Próxima página");
         Button dashboard = a.actionButton("Painel completo"); bar.addView(dashboard, new LayoutParams(a.dp(130), -1));
         previous.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(pageIndex - 1); } });
         next.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(pageIndex + 1); } });
         dashboard.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.showDashboard(); } });
-        grid = new Grid(a); addView(grid, new LayoutParams(-1, 0, 1));
+        grid = new Grid(a); LayoutParams gridSpace = new LayoutParams(-1, 0, 1); gridSpace.topMargin = a.dp(6); addView(grid, gridSpace);
         indicator = a.text("", 11, accent, true); indicator.setGravity(Gravity.CENTER); addView(indicator, new LayoutParams(-1, a.dp(22)));
     }
 
