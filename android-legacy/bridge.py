@@ -468,7 +468,7 @@ class SnapshotCollector:
                     item = optional("/api/push/" + urllib.parse.quote(key, safe=""), None)
                     if isinstance(item, dict) and len(json.dumps(item, ensure_ascii=True)) <= 1024:
                         pushed[key] = item
-        shortcuts = [{"id": s["id"], "label": s["label"]} for s in config.get("shortcuts", [])]
+        shortcuts = [{"id": s["id"], "label": s["label"], "icon": s.get("icon", "")[:128] if isinstance(s.get("icon", ""), str) else ""} for s in config.get("shortcuts", [])]
         controls = {}
         if wants({"volume", "audio-mixer", "app-volume", "device-volume", "microphone", "audio-inputs", "audio-outputs", "panic-mute", "mics-camera-off", "brightness", "power-plans", "media-remote", "media-seek"} | DECK_WIDGETS):
             raw = optional("/api/controls/state", {}); audio = raw.get("audio") or {}

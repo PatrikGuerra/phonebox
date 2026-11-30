@@ -4,11 +4,38 @@ import socket
 import threading
 import datetime
 import io
+from pathlib import Path
 from unittest.mock import patch
 import bridge
 
 
 class BridgeTest(unittest.TestCase):
+    def test_lucide_maps_reference_valid_offline_font_glyphs(self):
+        root = Path(__file__).parent / 'app' / 'src' / 'main' / 'assets' / 'lucide'
+        names = json.loads((root / 'codepoints.json').read_text(encoding='utf-8'))
+        emoji = json.loads((root / 'emoji.json').read_text(encoding='utf-8'))
+        self.assertGreaterEqual(len(names), 2000)
+        self.assertEqual(emoji['🎵'], 'music')
+        self.assertEqual(emoji['⚠'], 'triangle-alert')
+        self.assertTrue(all(name in names for name in emoji.values()))
+        self.assertTrue(all(0xe000 <= value <= 0xf8ff for value in names.values()))
+        self.assertGreater((root / 'lucide.ttf').stat().st_size, 1000)
+        self.assertIn('ISC License', (root / 'LICENSE.txt').read_text(encoding='utf-8'))
+
+    def test_shortcut_icons_are_forwarded_and_bounded(self):
+        config = {'pages':[{'id':'home','widgets':[]}], 'shortcuts':[
+            {'id':'emoji', 'label':'Música', 'icon':'🎵'},
+            {'id':'name', 'label':'Casa', 'icon':'lucide:house'},
+            {'id':'invalid', 'label':'Inválido', 'icon':{}},
+            {'id':'long', 'label':'Longo', 'icon':'a'*200}]}
+        def fake(path, post=False):
+            if path.startswith('/api/state'): return {'pc':{}}
+            if path == '/api/config': return {'config':config}
+            return {}
+        with patch('bridge.api', side_effect=fake):
+            result = bridge.SnapshotCollector().collect('home')['payload']['shortcuts']
+        self.assertEqual([s['icon'] for s in result], ['🎵', 'lucide:house', '', 'a'*128])
+
     def test_html_value_shortcut_requires_configured_id_and_finite_number(self):
         def cmd(ident, value): return 'action:' + json.dumps({'kind':'html-run', 'id':ident, 'value':value})
         with patch('bridge.api', return_value={}) as api:

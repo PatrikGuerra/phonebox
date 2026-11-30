@@ -56,6 +56,8 @@ public class MainActivity extends Activity {
     private long timerUntil;
     private int timerSeconds = 25 * 60;
     private String shownShortcuts = "";
+    private LucideIcons lucideIcons;
+    private boolean lucideUnavailable;
     private final Handler handler = new Handler();
     private final Runnable checkConnection = new Runnable() {
         public void run() {
@@ -206,6 +208,12 @@ public class MainActivity extends Activity {
         image.setBounds(0, 0, dp(20), dp(20)); android.text.SpannableString icon = new android.text.SpannableString(" ");
         icon.setSpan(new android.text.style.ImageSpan(image, android.text.style.ImageSpan.ALIGN_BASELINE), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); button.setText(icon);
         button.setGravity(Gravity.CENTER);
+    }
+    void configuredIcon(Button button, String configured) {
+        if (configured == null || configured.length() == 0 || lucideUnavailable) return;
+        if (lucideIcons == null) try { lucideIcons = new LucideIcons(this); } catch (Exception e) { lucideUnavailable = true; return; }
+        android.graphics.drawable.Drawable drawable = lucideIcons.icon(configured, dp(20), 0xffeaf4ff);
+        if (drawable != null) { button.setCompoundDrawablePadding(dp(6)); button.setCompoundDrawables(drawable, null, null, null); }
     }
     private void button(LinearLayout row, String label, final String kind, final String id, final String op) {
         Button b = actionButton(label); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1); p.setMargins(0, 0, dp(6), dp(6)); row.addView(b, p);
@@ -471,7 +479,7 @@ public class MainActivity extends Activity {
         if (list != null) for (int i = 0; i < list.length(); i++) {
             JSONObject item = list.optJSONObject(i); if (item == null) continue;
             if (i % columns == 0) { row = new LinearLayout(this); buttons.addView(row); }
-            final String id = item.optString("id"); Button b = new Button(this); b.setText(item.optString("label", id)); b.setTextSize(14); b.setTextColor(0xffeaf4ff);
+            final String id = item.optString("id"); Button b = new Button(this); b.setText(item.optString("label", id)); b.setTextSize(14); b.setTextColor(0xffeaf4ff); configuredIcon(b, item.optString("icon", ""));
             StateListDrawable states = new StateListDrawable(); states.addState(new int[] { android.R.attr.state_pressed }, shape(0xff256451, 0xff54dfbd)); states.addState(new int[] {}, shape(0xff1a2c40, 0xff2c435c)); background(b, states);
             b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { queue(id); } });
             LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, dp(58), 1); cell.setMargins(0, 0, dp(8), dp(8)); row.addView(b, cell);

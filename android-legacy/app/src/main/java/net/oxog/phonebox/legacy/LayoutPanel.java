@@ -633,7 +633,7 @@ final class LayoutPanel extends LinearLayout {
         void renderPageButtons() {
             String key = pages.toString() + options.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews(); JSONArray ids = options.optJSONArray("ids");
             for (int i = 0; i < pages.size(); i++) { final int index = i; JSONObject p = pages.get(i); boolean visible = ids == null || ids.length() == 0; if (ids != null) for (int j = 0; j < ids.length(); j++) if (p.optString("id").equals(ids.optString(j))) visible = true; if (!visible) continue;
-                Button b = activity.actionButton(p.optString("title")); content.addView(b, new LayoutParams(-1, activity.dp(44))); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(index); } }); }
+                Button b = activity.actionButton(p.optString("title")); activity.configuredIcon(b, p.optString("icon", "")); content.addView(b, new LayoutParams(-1, activity.dp(44))); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(index); } }); }
         }
         void renderShortcuts(JSONObject data) {
             JSONArray all = data.optJSONArray("shortcuts"); String key = (all == null ? "[]" : all.toString()) + options.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
@@ -646,7 +646,7 @@ final class LayoutPanel extends LinearLayout {
             }
             for (JSONObject s : chosen) { final String id = s.optString("id");
                 if (count % columns == 0) { row = new LinearLayout(activity); content.addView(row); }
-                Button b = activity.actionButton(s.optString("label", id)); row.addView(b, new LayoutParams(0, activity.dp(48), 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.queue(id); } }); count++;
+                Button b = activity.actionButton(s.optString("label", id)); activity.configuredIcon(b, s.optString("icon", "")); row.addView(b, new LayoutParams(0, activity.dp(48), 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.queue(id); } }); count++;
             }
             if (count == 0) content.addView(activity.text("Nenhum atalho configurado", 12, 0xff91a8be, false));
         }
