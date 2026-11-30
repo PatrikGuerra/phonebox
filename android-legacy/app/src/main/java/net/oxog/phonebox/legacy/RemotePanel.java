@@ -52,7 +52,7 @@ final class RemotePanel extends LinearLayout {
         if (result.startsWith("Falha:") && !result.equals(previousResult)) android.widget.Toast.makeText(activity, result, android.widget.Toast.LENGTH_LONG).show(); previousResult = result;
         String error = payload.optString("originalError", ""); if ("null".equals(error)) error = "";
         String frame = payload.optString("originalFrame", ""); if ("null".equals(frame)) frame = "";
-        if (error.length() > 0) { status.setText(error); status.setTextColor(0xffffbe68); return; }
+        if (error.length() > 0) { status.setText(error.startsWith("Falha:") ? error : "Falha: " + error); status.setTextColor(0xffff8a80); return; }
         if (frame.length() == 0) { status.setText("Conectando ao painel original..."); status.setTextColor(0xffffbe68); return; }
         status.setTextColor(0xff54dfbd);
         status.setText("PAINEL ORIGINAL • USB");
