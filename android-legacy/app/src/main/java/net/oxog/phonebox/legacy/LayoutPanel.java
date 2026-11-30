@@ -120,7 +120,10 @@ final class LayoutPanel extends LinearLayout {
             sample(down, pc.optDouble("netDownBps", Double.NaN) / 1024); sample(up, pc.optDouble("netUpBps", Double.NaN) / 1024);
             double[] mem = gpuMem(graphics); sample(vram, mem == null || mem[1] <= 0 ? Double.NaN : mem[0] * 100 / mem[1]);
             JSONObject p = data.optJSONObject("ping"); sample(ping, p == null || p.isNull("ms") ? Double.NaN : p.optDouble("ms"));
-            sample(gputemp, graphics == null || graphics.isNull("temp") ? Double.NaN : graphics.optDouble("temp")); }
+            sample(gputemp, graphics == null || graphics.isNull("temp") ? Double.NaN : graphics.optDouble("temp"));
+            sample(cputemp, pc.optDouble("cpuTemp", Double.NaN)); sample(cpupower, pc.optDouble("cpuPower", Double.NaN));
+            sample(hotspot, graphics == null ? Double.NaN : graphics.optDouble("hotSpot", Double.NaN)); sample(gpuclock, graphics == null ? Double.NaN : graphics.optDouble("clock", Double.NaN));
+            sample(gpupower, graphics == null ? Double.NaN : !graphics.isNull("power") ? graphics.optDouble("power") : graphics.optDouble("powerPct", Double.NaN)); }
         JSONObject layout = data.optJSONObject("layout");
         if (layout != null) {
             String incoming = layout.optString("revision", "");
@@ -364,7 +367,7 @@ final class LayoutPanel extends LinearLayout {
     }
     /** The original's metric colors (style.css :root --cpu, --gpu, --ram, --net, --up). */
     private static int metricColor(String metric) {
-        return metric.equals("gpu") || metric.equals("vram") ? 0xff84cc16 : metric.equals("ram") ? 0xffa78bfa : metric.equals("net") || metric.equals("down") ? 0xfff59e0b : metric.equals("up") ? 0xff60a5fa : metric.equals("ping") ? 0xff38bdf8 : metric.equals("gputemp") ? 0xfff97316 : 0xff2dd4bf;
+        return metric.equals("gpu") || metric.equals("vram") ? 0xff84cc16 : metric.equals("ram") ? 0xffa78bfa : metric.equals("net") || metric.equals("down") ? 0xfff59e0b : metric.equals("up") ? 0xff60a5fa : metric.equals("ping") ? 0xff38bdf8 : metric.equals("gputemp") ? 0xfff97316 : metric.equals("cputemp") ? 0xfffb7185 : metric.equals("hotspot") ? 0xffef4444 : metric.equals("gpupower") ? 0xfffacc15 : metric.equals("gpuclock") ? 0xffa78bfa : metric.equals("cpupower") ? 0xffa3e635 : 0xff2dd4bf;
     }
     private TextView pageText(String value, int size, int color, boolean bold) {
         if (color == 0xffedf5ff) color = colors.get("text", 0xffeef2f6);
@@ -401,6 +404,8 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("batteries")) allowed = ",title,phone,low,";
         else if (type.equals("sun") || type.equals("air") || type.equals("moon") || type.equals("weather") || type.equals("calendar")) allowed = ",";
         else if (type.equals("forecast")) allowed = ",mode,";
+        else if (type.equals("agenda")) allowed = ",title,days,calendars,location,";
+        else if (type.equals("nextup")) allowed = ",title,calendars,";
         else if (type.equals("stack")) allowed = ",widgets,interval,showDots,";
         else if (type.equals("onair")) allowed = ",source,key,text,title,";
         else if (type.equals("media-remote") || type.equals("media-seek")) allowed = ",title,player,";
@@ -424,8 +429,7 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("mqtt")) limitation = "controles deslizantes usam entrada numérica";
         else if (type.equals("ha")) limitation = "ícones e algumas opções visuais";
         else if (type.equals("push")) limitation = "estilos gráficos e valores grandes";
-        else if (type.equals("inbox")) limitation = "histórico limitado à sessão da ponte e sem botão limpar";
-        else if (type.equals("stopwatch")) limitation = "marcação de voltas";
+        else if (type.equals("inbox")) limitation = "histórico só enquanto a ponte estiver aberta";
         else if (type.equals("gauge")) limitation = "medidor gráfico";
         else if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); int supported = 0; if (metrics != null) for (int i = 0; i < metrics.length(); i++) { String name = metrics.optString(i, ""); if (CHART_METRICS.contains("," + name + ",") && name.length() > 0) supported++; else { if (limitation.length() > 0) limitation += ", "; limitation += name; } } if (limitation.length() > 0) limitation = "métricas indisponíveis: " + limitation; if (supported > 5) limitation += (limitation.length() > 0 ? "; " : "") + "máximo de cinco métricas"; }
         else if (type.equals("media-remote") || type.equals("media-seek")) limitation = "sem seletor de player no tablet; configure no PC";
@@ -433,7 +437,6 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("sessions")) limitation = "aprovações e detalhes interativos";
         else if (type.equals("github")) limitation = "detalhes e ações do GitHub";
         else if (type.equals("obs") || type.equals("obs-recording") || type.equals("obs-scenes")) limitation = "controles avançados do OBS";
-        else if (type.equals("agenda")) limitation = "mais de três eventos";
         else if (type.equals("processes") || type.equals("topprocs")) limitation = "mais de dez processos";
         else if (type.equals("shortcuts") || type.equals("button")) limitation = "pressão longa e estados";
         else if (type.equals("timer") || type.equals("pomodoro")) limitation = "alarme em outras páginas";
@@ -498,20 +501,27 @@ final class LayoutPanel extends LinearLayout {
     }
     /** Points kept per metric, like the original's HIST. */
     private static final int HIST = 90;
-    private final ArrayList<Float> vram = new ArrayList<Float>(), ping = new ArrayList<Float>(), gputemp = new ArrayList<Float>();
+    private final ArrayList<Float> vram = new ArrayList<Float>(), ping = new ArrayList<Float>(), gputemp = new ArrayList<Float>(), cputemp = new ArrayList<Float>(), hotspot = new ArrayList<Float>(), gpupower = new ArrayList<Float>(), gpuclock = new ArrayList<Float>(), cpupower = new ArrayList<Float>();
     /** Metrics the tablet can chart, a subset of the original's METRICS (main.js). */
-    static final String CHART_METRICS = ",cpu,gpu,ram,vram,net,down,up,ping,gputemp,";
+    static final String CHART_METRICS = ",cpu,gpu,ram,vram,net,down,up,ping,gputemp,cputemp,hotspot,gpupower,gpuclock,cpupower,";
     ArrayList<Float> history(String metric) {
-        return metric.equals("gpu") ? gpu : metric.equals("ram") ? ram : metric.equals("vram") ? vram : metric.equals("net") || metric.equals("down") ? down : metric.equals("up") ? up : metric.equals("ping") ? ping : metric.equals("gputemp") ? gputemp : cpu;
+        return metric.equals("gpu") ? gpu : metric.equals("ram") ? ram : metric.equals("vram") ? vram : metric.equals("net") || metric.equals("down") ? down : metric.equals("up") ? up : metric.equals("ping") ? ping : metric.equals("gputemp") ? gputemp
+            : metric.equals("cputemp") ? cputemp : metric.equals("hotspot") ? hotspot : metric.equals("gpupower") ? gpupower : metric.equals("gpuclock") ? gpuclock : metric.equals("cpupower") ? cpupower : cpu;
     }
-    /** Chart top for a metric: percentages and temperature at 100, network shared by download and upload, ping with headroom. */
+    private static float top(ArrayList<Float> values, float floor) { float t = floor; for (Float v : values) if (v != null && !v.isNaN()) t = Math.max(t, v); return t; }
+    /** Chart top for a metric, as each METRICS[...].max() in the original. */
     float metricMax(String metric) {
-        if (metric.equals("net") || metric.equals("down") || metric.equals("up")) { float top = 1; for (Float v : down) if (v != null && !v.isNaN()) top = Math.max(top, v); for (Float v : up) if (v != null && !v.isNaN()) top = Math.max(top, v); return top * 1.15f; }
-        if (metric.equals("ping")) { float top = 50; for (Float v : ping) if (v != null && !v.isNaN()) top = Math.max(top, v); return top * 1.2f; }
+        if (metric.equals("net") || metric.equals("down") || metric.equals("up")) return Math.max(top(down, 1), top(up, 1)) * 1.15f;
+        if (metric.equals("ping")) return top(ping, 50) * 1.2f;
+        if (metric.equals("hotspot")) return 110;
+        if (metric.equals("gpuclock")) return top(gpuclock, 1000) * 1.1f;
+        if (metric.equals("cpupower")) return top(cpupower, 50);
+        if (metric.equals("gpupower")) { JSONObject pc = payload == null ? null : payload.optJSONObject("pc"), g = pc == null ? null : pc.optJSONObject("gpu"); return g != null && !g.isNull("power") ? Math.max((float)g.optDouble("powerLimit", 0), top(gpupower, 50)) : 100; }
         return 100;
     }
-    private String chartLabel(String metric) { return metric.equals("cpu") ? "Processador" : metric.equals("gpu") ? "Gráficos" : metric.equals("ram") ? "Memória" : metric.equals("vram") ? "Memória de vídeo" : metric.equals("net") ? "Rede" : metric.equals("down") ? "Download" : metric.equals("up") ? "Upload" : metric.equals("ping") ? "Ping" : metric.equals("gputemp") ? "Temperatura da GPU" : metric; }
-    private String chartShort(String metric) { return metric.equals("net") ? "REDE" : metric.equals("gputemp") ? "GPU TEMP" : metric.toUpperCase(java.util.Locale.US); }
+    private String chartLabel(String metric) { return metric.equals("cpu") ? "Processador" : metric.equals("gpu") ? "Gráficos" : metric.equals("ram") ? "Memória" : metric.equals("vram") ? "Memória de vídeo" : metric.equals("net") ? "Rede" : metric.equals("down") ? "Download" : metric.equals("up") ? "Upload" : metric.equals("ping") ? "Ping" : metric.equals("gputemp") ? "Temperatura da GPU"
+        : metric.equals("cputemp") ? "Temperatura do CPU" : metric.equals("hotspot") ? "Hot spot da GPU" : metric.equals("gpupower") ? "Energia da GPU" : metric.equals("gpuclock") ? "Clock da GPU" : metric.equals("cpupower") ? "Energia do CPU" : metric; }
+    private String chartShort(String metric) { return metric.equals("net") ? "REDE" : metric.equals("gputemp") ? "GPU TEMP" : metric.equals("cputemp") ? "CPU TEMP" : metric.equals("hotspot") ? "HOT SPOT" : metric.equals("gpupower") ? "GPU W" : metric.equals("gpuclock") ? "GPU MHz" : metric.equals("cpupower") ? "CPU W" : metric.toUpperCase(java.util.Locale.US); }
     /** Video memory share, like the original's gpuMem(): an integrated GPU counts its shared memory too. */
     private static double[] gpuMem(JSONObject g) {
         if (g == null) return null;
@@ -529,6 +539,11 @@ final class LayoutPanel extends LinearLayout {
         else if (metric.equals("net") || metric.equals("down") || metric.equals("up")) { String[] r = rate(pc.optDouble(metric.equals("up") ? "netUpBps" : "netDownBps", Double.NaN)); v = r[0]; u = r[1]; if (metric.equals("net")) { String[] up = rate(pc.optDouble("netUpBps", Double.NaN)); sub = "↑ " + up[0] + " " + up[1] + (p == null || p.isNull("ms") ? "" : " · " + Math.round(p.optDouble("ms")) + " ms"); } }
         else if (metric.equals("ping")) { u = "ms"; if (p != null && !p.isNull("ms")) v = String.valueOf(Math.round(p.optDouble("ms"))); if (p != null) sub = "média " + (p.isNull("avgMs") ? "—" : String.valueOf(Math.round(p.optDouble("avgMs")))) + " ms · perda " + p.optString("lossPct", "0") + "%"; }
         else if (metric.equals("gputemp")) { u = "°C"; if (g != null && !g.isNull("temp")) v = String.valueOf(Math.round(g.optDouble("temp"))); }
+        else if (metric.equals("cputemp")) { u = "°C"; if (!pc.isNull("cpuTemp")) { v = String.valueOf(Math.round(pc.optDouble("cpuTemp"))); sub = shortCpuName(pc.optString("cpuName", "")); } else sub = "precisa do LibreHardwareMonitor"; }
+        else if (metric.equals("hotspot")) { u = "°C"; if (g == null || g.isNull("hotSpot")) sub = "precisa do LibreHardwareMonitor"; else { v = String.valueOf(Math.round(g.optDouble("hotSpot"))); sub = joinParts(g.isNull("temp") ? null : "Borda " + Math.round(g.optDouble("temp")) + "°", g.isNull("memTemp") ? null : "Memória " + Math.round(g.optDouble("memTemp")) + "°"); } }
+        else if (metric.equals("gpupower")) { boolean watts = g != null && !g.isNull("power"); u = watts ? "W" : "%"; if (g == null || (!watts && g.isNull("powerPct"))) sub = "Sem dados de energia"; else { v = String.valueOf(Math.round(watts ? g.optDouble("power") : g.optDouble("powerPct"))); sub = watts && g.optDouble("powerLimit", 0) > 0 ? "de " + Math.round(g.optDouble("powerLimit")) + " W de limite" : watts ? g.optString("name", "") : "do limite de energia"; } }
+        else if (metric.equals("gpuclock")) { u = "MHz"; if (g == null || g.isNull("clock")) sub = "Sem dados de clock"; else { v = String.valueOf(Math.round(g.optDouble("clock"))); if (!g.isNull("memClock")) sub = "Memória " + Math.round(g.optDouble("memClock")) + " MHz"; } }
+        else if (metric.equals("cpupower")) { u = "W"; if (!pc.isNull("cpuPower")) { v = String.valueOf(Math.round(pc.optDouble("cpuPower"))); sub = shortCpuName(pc.optString("cpuName", "")); } else sub = "precisa do LibreHardwareMonitor"; }
         return new String[] { v, u, sub };
     }
     private static String joinParts(String a, String b) { return a == null ? (b == null ? "" : b) : b == null ? a : a + " · " + b; }
@@ -630,6 +645,9 @@ final class LayoutPanel extends LinearLayout {
             if (type.equals("stack")) initStack();
             if (type.equals("media") || type.equals("media-remote") || type.equals("media-seek")) initMedia();
             if (type.equals("weather") || type.equals("forecast") || type.equals("sun") || type.equals("air") || type.equals("moon") || type.equals("calendar")) initSky(scale);
+            if (type.equals("agenda") || type.equals("nextup")) initAgenda();
+            if (type.equals("inbox")) { Button clear = pageButton("Limpar"); clear.setContentDescription("Limpar notificações"); LayoutParams space = new LayoutParams(-1, -2); space.topMargin = activity.dp(6); box.addView(clear, space);
+                clear.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.queue("action:{\"kind\":\"inbox-clear\"}"); } }); }
             if (type.equals("trackpad")) { body.setText(options.optBoolean("control") ? "Arraste para mover\nToque para clicar\nDois dedos ou borda: rolar" : "Ative o controle no PC"); body.setGravity(Gravity.CENTER); body.setMinHeight(activity.dp(100)); if (options.optBoolean("control")) body.setOnTouchListener(new View.OnTouchListener() {
                 float x, y; boolean moved, two, edge;
                 public boolean onTouch(View v, android.view.MotionEvent e) { int a = e.getAction() & android.view.MotionEvent.ACTION_MASK;
@@ -657,9 +675,21 @@ final class LayoutPanel extends LinearLayout {
                 LinearLayout row = new ButtonRow(activity); content.addView(row);
                 Button start = pageButton("Iniciar / pausar"); row.addView(start, new LayoutParams(0, -2, 1));
                 start.setOnClickListener(new OnClickListener() { public void onClick(View v) { if (stopwatchStart == 0) stopwatchStart = android.os.SystemClock.elapsedRealtime(); else { stopwatchElapsed += android.os.SystemClock.elapsedRealtime() - stopwatchStart; stopwatchStart = 0; } saveStopwatch(); tick(); } });
-                Button reset = pageButton("Zerar"); row.addView(reset, new LayoutParams(0, -2, 1));
-                reset.setOnClickListener(new OnClickListener() { public void onClick(View v) { stopwatchStart = 0; stopwatchElapsed = 0; saveStopwatch(); tick(); } }); tick();
+                final Button reset = pageButton("Zerar"); row.addView(reset, new LayoutParams(0, -2, 1));
+                swLaps = new LinearLayout(activity); swLaps.setOrientation(VERTICAL); content.addView(swLaps, new LayoutParams(-1, -2)); swReset = reset;
+                // Like the original: while running the second button marks a lap, while stopped it resets.
+                reset.setOnClickListener(new OnClickListener() { public void onClick(View v) { android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); String laps = prefs.getString(timerKey() + ":laps", "");
+                    if (stopwatchStart != 0) laps = (laps.length() == 0 ? "" : laps + ",") + (stopwatchElapsed + android.os.SystemClock.elapsedRealtime() - stopwatchStart); else { stopwatchElapsed = 0; laps = ""; }
+                    prefs.edit().putString(timerKey() + ":laps", laps).commit(); saveStopwatch(); tick(); } }); tick();
             }
+        }
+        LinearLayout swLaps; Button swReset; String swShown = "";
+        void renderLaps() {
+            if (swLaps == null) return; swReset.setText(stopwatchStart != 0 ? "Volta" : "Zerar");
+            String laps = activity.getSharedPreferences("widgets", 0).getString(timerKey() + ":laps", ""); if (laps.equals(swShown)) return; swShown = laps; swLaps.removeAllViews();
+            String[] all = laps.length() == 0 ? new String[0] : laps.split(",");
+            for (int i = all.length - 1; i >= Math.max(0, all.length - 6); i--) { long ms; try { ms = Long.parseLong(all[i]); } catch (NumberFormatException e) { continue; } long s = ms / 1000;
+                LinearLayout row = new LinearLayout(activity); row.addView(pageText("#" + (i + 1), 12, 0xff91a8be, false), new LayoutParams(0, -2, 1)); row.addView(pageText(String.format(java.util.Locale.US, "%d:%02d.%d", s / 60, s % 60, ms % 1000 / 100), 12, 0xffedf5ff, false)); swLaps.addView(row); }
         }
         String timerKey() { return "layout-timer:" + pageId + ":" + widget.optString("id"); }
         void dispose() { if (stackChild != null) stackChild.dispose(); if (html != null) { box.removeView(html); html.destroy(); html = null; } }
@@ -733,7 +763,7 @@ final class LayoutPanel extends LinearLayout {
             else { java.util.Calendar jan = (java.util.Calendar)c.clone(); jan.set(java.util.Calendar.DAY_OF_YEAR, 1); int leading = (jan.get(java.util.Calendar.DAY_OF_WEEK) - first + 7) % 7; week = 1 + (c.get(java.util.Calendar.DAY_OF_YEAR) - 1 + leading) / 7; }
             java.text.SimpleDateFormat month = new java.text.SimpleDateFormat("MMMM yyyy", java.util.Locale.getDefault()); month.setTimeZone(hostZone());
             if (skyHeaderTitle != null) skyHeaderTitle.setText(month.format(new java.util.Date(now)).toUpperCase(java.util.Locale.getDefault()));
-            skySub.setText("Semana " + week); skyCalendar.show(now, first, hostZone());
+            skySub.setText((box.getWidth() > 0 && box.getWidth() < activity.dp(260) ? "Sem. " : "Semana ") + week); skyCalendar.show(now, first, hostZone()); // short label so narrow cards keep it whole
         }
         void renderSky(JSONObject data) {
             JSONObject wx = data.optJSONObject("weather"); long now = nowMillis();
@@ -811,6 +841,75 @@ final class LayoutPanel extends LinearLayout {
             if (boldFirstLine) text.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, summary.length(), 0);
             if (details.length() > 0) text.setSpan(new android.text.style.ForegroundColorSpan(colors.get("mutedText", 0xff8a94a3)), text.length() - details.length(), text.length(), 0);
             meta.setText(text);
+        }
+        // ---- agenda and next up, after the original's W.agenda and W.nextup (widgets/pc.js)
+        LinearLayout agendaList; TextView nuWhen, nuTitle, nuMeta; Bar nuBar; LayoutParams nuSpace;
+        void initAgenda() {
+            content.removeAllViews();
+            String title = options.optString("title", "");
+            if (type.equals("agenda")) { chartSub = skyHeader(title.length() > 0 ? title : "Agenda", 0xff60a5fa); agendaList = new LinearLayout(activity); agendaList.setOrientation(VERTICAL); content.addView(agendaList, new LayoutParams(-1, -2)); return; }
+            chartSub = skyHeader(title.length() > 0 ? title : "A seguir", 0xff8a94a3);
+            nuWhen = pageText("", 13, 0xffedf5ff, true); content.addView(nuWhen);
+            nuTitle = pageText("", 22, 0xffedf5ff, true); nuTitle.setMaxLines(2); nuTitle.setEllipsize(android.text.TextUtils.TruncateAt.END); content.addView(nuTitle, new LayoutParams(-1, 0, 1));
+            nuMeta = pageText("", 12, 0xff91a8be, false); nuMeta.setSingleLine(true); nuMeta.setEllipsize(android.text.TextUtils.TruncateAt.END); content.addView(nuMeta);
+            nuSpace = new LayoutParams(-1, activity.dp(6)); nuSpace.topMargin = activity.dp(6);
+        }
+        String hm(long ms) { java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()); f.setTimeZone(hostZone()); return f.format(new java.util.Date(ms)); }
+        long dayStart(long ms) { java.util.Calendar c = java.util.Calendar.getInstance(hostZone()); c.setTimeInMillis(ms); c.set(java.util.Calendar.HOUR_OF_DAY, 0); c.set(java.util.Calendar.MINUTE, 0); c.set(java.util.Calendar.SECOND, 0); c.set(java.util.Calendar.MILLISECOND, 0); return c.getTimeInMillis(); }
+        String dayName(long ms, long now) { long diff = Math.round((dayStart(ms) - dayStart(now)) / 86400000.0); if (diff == 0) return "Hoje"; if (diff == 1) return "Amanhã"; java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("EEE, d MMM", java.util.Locale.getDefault()); f.setTimeZone(hostZone()); return f.format(new java.util.Date(ms)); }
+        String until(long ms, long now) { long m = Math.round((ms - now) / 60000.0); return m < 1 ? "agora" : m < 60 ? "em " + m + " min" : m < 1440 ? "em " + (m / 60) + " h " + (m % 60) + " min" : ""; }
+        int eventColor(JSONObject e) { String c = e.optString("color", ""); try { return c.length() == 7 ? android.graphics.Color.parseColor(c) : 0xff60a5fa; } catch (IllegalArgumentException ex) { return 0xff60a5fa; } }
+        /** Events still running or ahead, from the selected calendars (option `calendars`, comma separated). */
+        ArrayList<JSONObject> events(JSONObject data, long now, long until, boolean timedOnly) {
+            JSONObject cal = data.optJSONObject("calendar"); JSONArray all = cal == null ? null : cal.optJSONArray("events"); ArrayList<JSONObject> out = new ArrayList<JSONObject>();
+            String only = "," + options.optString("calendars", "").toLowerCase(java.util.Locale.ROOT).replace(" ", "") + ",";
+            if (all != null) for (int i = 0; i < all.length(); i++) { JSONObject e = all.optJSONObject(i); if (e == null || e.optLong("end") <= now || e.optLong("start") >= until || (timedOnly && e.optBoolean("allDay"))) continue;
+                if (only.length() > 2 && !only.contains("," + e.optString("calendar").toLowerCase(java.util.Locale.ROOT).replace(" ", "") + ",")) continue; out.add(e); }
+            Collections.sort(out, new Comparator<JSONObject>() { public int compare(JSONObject a, JSONObject b) { return Long.valueOf(a.optLong("start")).compareTo(b.optLong("start")); } });
+            return out;
+        }
+        void renderAgenda(JSONObject data) {
+            long now = nowMillis(); JSONObject cal = data.optJSONObject("calendar");
+            if (type.equals("nextup")) { renderNextUp(data, now); return; }
+            double days = Math.max(1, Math.min(14, options.optDouble("days", 7)));
+            ArrayList<JSONObject> list = events(data, now, dayStart(now) + (long)(days * 86400000L), false);
+            JSONObject cur = null, next = null; for (JSONObject e : list) if (!e.optBoolean("allDay")) { if (cur == null && e.optLong("start") <= now) cur = e; if (next == null && e.optLong("start") > now) next = e; }
+            String key = list.toString() + now / 30000; if (key.equals(contentKey)) return; contentKey = key; agendaList.removeAllViews();
+            chartSub.setText(cal != null && cal.optInt("errors") > 0 ? "erro em um calendário" : "");
+            if (cal == null || cal.length() == 0) { agendaList.addView(pageText("Carregando...", 13, 0xff91a8be, false)); return; }
+            if (list.isEmpty()) { agendaList.addView(pageText(cal.isNull("updated") ? "Adicione um calendário em Configurações › Geral" : "Nada nos próximos " + (int)days + " dias", 13, 0xff91a8be, false)); return; }
+            String lastDay = "";
+            for (JSONObject e : list) {
+                long at = Math.max(now, e.optLong("start")); String day = dayName(at, now);
+                if (!day.equals(lastDay)) { TextView h = pageText(day.toUpperCase(java.util.Locale.getDefault()), 11, 0xff91a8be, true); LayoutParams hs = new LayoutParams(-1, -2); hs.topMargin = lastDay.length() == 0 ? 0 : activity.dp(6); agendaList.addView(h, hs); lastDay = day; }
+                boolean isNow = e == cur; int color = eventColor(e);
+                LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(activity.dp(6), activity.dp(4), activity.dp(6), activity.dp(4));
+                if (isNow) activity.background(row, activity.shape(color & 0x00ffffff | 0x2e000000, 0));
+                View dot = new View(activity); android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable(); circle.setShape(android.graphics.drawable.GradientDrawable.OVAL); circle.setColor(color); activity.background(dot, circle); LayoutParams dotSpace = new LayoutParams(activity.dp(8), activity.dp(8)); dotSpace.rightMargin = activity.dp(8); row.addView(dot, dotSpace);
+                TextView time = pageText(e.optBoolean("allDay") ? "dia todo" : hm(e.optLong("start")), 13, 0xff91a8be, false); row.addView(time, new LayoutParams(activity.dp(58), -2));
+                String loc = options.optBoolean("location", true) ? e.optString("location", "") : ""; android.text.SpannableString t = new android.text.SpannableString(e.optString("title") + (loc.length() > 0 ? " · " + loc : ""));
+                if (loc.length() > 0) { t.setSpan(new android.text.style.ForegroundColorSpan(colors.get("mutedText", 0xff8a94a3)), t.length() - loc.length() - 3, t.length(), 0); t.setSpan(new android.text.style.RelativeSizeSpan(.86f), t.length() - loc.length() - 3, t.length(), 0); }
+                TextView title = pageText("", 14, 0xffedf5ff, false); title.setText(t); title.setSingleLine(true); title.setEllipsize(android.text.TextUtils.TruncateAt.END); row.addView(title, new LayoutParams(0, -2, 1));
+                String whenText = isNow ? "até " + hm(e.optLong("end")) : e == next ? until(e.optLong("start"), now) : "";
+                if (whenText.length() > 0) { TextView when = activity.text(whenText, 12, color, true); when.setPadding(activity.dp(8), 0, 0, 0); row.addView(when); }
+                agendaList.addView(row, new LayoutParams(-1, -2));
+            }
+        }
+        void renderNextUp(JSONObject data, long now) {
+            JSONObject cal = data.optJSONObject("calendar"); ArrayList<JSONObject> list = events(data, now, Long.MAX_VALUE, true);
+            JSONObject cur = null, next = null; for (JSONObject e : list) { if (cur == null && e.optLong("start") <= now) cur = e; if (next == null && e.optLong("start") > now) next = e; }
+            JSONObject ev = cur != null ? cur : next;
+            if (nuBar != null) { content.removeView(nuBar); nuBar = null; }
+            if (ev == null) { nuWhen.setText(""); nuMeta.setText(""); nuTitle.setText(cal == null || cal.length() == 0 ? "Carregando..." : cal.isNull("updated") && list.isEmpty() ? "Adicione um calendário em Configurações › Geral" : "Nenhum evento"); return; }
+            int color = eventColor(ev); long target = cur != null ? ev.optLong("end") : ev.optLong("start"); long left = Math.round((target - now) / 60000.0);
+            String dur = left < 60 ? Math.max(1, left) + " min" : (left / 60) + " h " + (left % 60) + " min";
+            boolean sameDay = dayStart(ev.optLong("start")) == dayStart(now);
+            java.text.SimpleDateFormat weekday = new java.text.SimpleDateFormat("EEEE", java.util.Locale.getDefault()); weekday.setTimeZone(hostZone());
+            nuWhen.setTextColor(color); nuWhen.setText((cur != null ? "agora · faltam " + dur : sameDay || left < 720 ? "em " + dur : weekday.format(new java.util.Date(ev.optLong("start")))).toUpperCase(java.util.Locale.getDefault()));
+            nuTitle.setText(ev.optString("title"));
+            String meta = hm(ev.optLong("start")) + "–" + hm(ev.optLong("end")); if (ev.optString("location", "").length() > 0) meta += " · " + ev.optString("location"); if (cur != null && next != null) meta += " · depois " + next.optString("title") + " às " + hm(next.optLong("start"));
+            nuMeta.setText(meta);
+            if (cur != null) { float share = Math.min(1, (now - ev.optLong("start")) / (float)Math.max(1, ev.optLong("end") - ev.optLong("start"))); nuBar = new Bar(activity, share, color); content.addView(nuBar, nuSpace); }
         }
         TextView clockStatus, clockTemp; boolean clockWarning;
         void initClock(float scale) {
@@ -941,7 +1040,7 @@ final class LayoutPanel extends LinearLayout {
             if (type.equals("stack")) { int interval = Math.max(0, Math.min(600, options.optInt("interval", 10))); if (!stackPaused && interval > 0 && stackItems != null && stackItems.length() > 1 && android.os.SystemClock.elapsedRealtime() - stackLast >= interval * 1000L) rotateStack(1); if (stackChild != null) stackChild.tick(); return; }
             if (type.equals("stopwatch")) {
                 long seconds = (stopwatchElapsed + (stopwatchStart == 0 ? 0 : android.os.SystemClock.elapsedRealtime() - stopwatchStart)) / 1000;
-                body.setText(String.format(java.util.Locale.US, "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)); return;
+                body.setText(String.format(java.util.Locale.US, "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)); renderLaps(); return;
             }
             if (!type.equals("timer") && !type.equals("pomodoro")) return;
             if (timerUntil > 0) { timerSeconds = (int)Math.max(0, (timerUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000); if (timerSeconds == 0) { timerUntil = 0; saveTimer(); Toast.makeText(activity, "Temporizador concluído", Toast.LENGTH_LONG).show(); } }
@@ -1020,7 +1119,30 @@ final class LayoutPanel extends LinearLayout {
             Bar bar = new Bar(activity, (float)Math.max(0, Math.min(1, share)), color); LayoutParams track = new LayoutParams(-1, activity.dp(6)); track.topMargin = activity.dp(3); box.addView(bar, track);
             return box;
         }
+        boolean processLinked;
+        /** Like the original's bindProcessLink(): tapping a CPU or RAM tile, chart or the memory meters lists the busiest processes. */
+        void bindProcessLink() {
+            if (processLinked || insideStack) return; processLinked = true;
+            String sort = null;
+            if (type.equals("stat")) { String m = options.optString("metric", "cpu"); sort = m.equals("cpu") ? "cpu" : m.equals("ram") ? "mem" : null; }
+            else if (type.equals("chart") && chartMetrics != null) { String all = chartMetrics.toString(); sort = all.contains("\"cpu\"") ? "cpu" : all.contains("\"ram\"") ? "mem" : null; }
+            else if (type.equals("meters")) sort = "mem";
+            if (sort == null) return;
+            final boolean byCpu = sort.equals("cpu");
+            box.setClickable(true); box.setContentDescription((byCpu ? "Processador" : "Memória") + ". Toque para ver os processos");
+            box.setOnClickListener(new OnClickListener() { public void onClick(View v) { showProcesses(byCpu); } });
+        }
+        void showProcesses(boolean byCpu) {
+            JSONArray list = payload == null ? null : payload.optJSONArray("processes"); ArrayList<JSONObject> rows = new ArrayList<JSONObject>();
+            if (list != null) for (int i = 0; i < list.length(); i++) if (list.optJSONObject(i) != null) rows.add(list.optJSONObject(i));
+            final String field = byCpu ? "cpu" : "memMb";
+            Collections.sort(rows, new Comparator<JSONObject>() { public int compare(JSONObject a, JSONObject b) { return Double.compare(b.optDouble(field, 0), a.optDouble(field, 0)); } });
+            StringBuilder text = new StringBuilder();
+            for (JSONObject p : rows) text.append(p.optString("title", p.optString("name"))).append("   ").append(p.optString("cpu", "--")).append("% CPU   ").append(p.optString("memMb", "--")).append(" MB\n");
+            new AlertDialog.Builder(activity).setTitle(byCpu ? "Processos por CPU" : "Processos por memória").setMessage(text.length() == 0 ? "Sem processos" : text.toString().trim()).setPositiveButton("OK", null).show();
+        }
         void refresh(JSONObject data) {
+            bindProcessLink();
             if (type.equals("stack")) { if (stackChild != null) stackChild.refresh(data); return; }
             if (type.equals("html")) { if (html != null) html.refresh(data); return; }
             if (chart != null) { renderChart(data); return; }
@@ -1030,6 +1152,7 @@ final class LayoutPanel extends LinearLayout {
             if (type.equals("clock")) { updateClock(); return; }
             else if (type.equals("stat")) { renderStat(data); return; }
             else if (type.equals("weather") || type.equals("forecast") || type.equals("sun") || type.equals("air") || type.equals("moon") || type.equals("calendar")) { renderSky(data); return; }
+            else if (type.equals("agenda") || type.equals("nextup")) { renderAgenda(data); return; }
             else if (type.equals("stat") || type.equals("gauge") || type.equals("chart")) {
                 String metric = options.optString("metric", "cpu"); if (type.equals("chart")) metric = chartMetrics.optString(0, "");
                 if (!type.equals("chart")) caption.setText(metric.toUpperCase(java.util.Locale.US)); value = metric.length() == 0 ? "Métricas indisponíveis" : metric(pc, gpu, data, metric);

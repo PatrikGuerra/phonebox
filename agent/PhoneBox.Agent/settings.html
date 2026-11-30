@@ -2047,6 +2047,7 @@ function startDrag(e, w, i, mode) {
       Object.assign(at, { x, y, w: ww, h: hh });
       el.style.gridArea = `${y + 1} / ${x + 1} / span ${Math.max(1, Math.min(hh, rows - y))} / span ${Math.max(1, Math.min(ww, cols - x))}`;
       moved = true;
+      queuePreview(); // in Both mode the live preview follows the drag, not only the drop
     }
   };
   const onUp = () => {

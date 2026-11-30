@@ -55,13 +55,18 @@ def optional(path, fallback):
         return fallback
 
 
-def calendar_events(calendar):
+def calendar_events(calendar, limit=40):
+    """Upcoming events for the agenda widgets: the fields W.agenda draws, cut to a size the USB link carries easily."""
     events = []
-    for event in calendar.get("events", [])[:3]:
-        timestamp = event.get("start")
+    for event in calendar.get("events", [])[:limit]:
+        timestamp, end = event.get("start"), event.get("end")
         if type(timestamp) in (int, float) and 0 <= timestamp <= 4102444800000:
+            color = str(event.get("color") or "")
             events.append({"title": str(event.get("title", ""))[:160],
-                           "date": datetime.datetime.fromtimestamp(timestamp / 1000).strftime("%d/%m %H:%M")})
+                           "date": datetime.datetime.fromtimestamp(timestamp / 1000).strftime("%d/%m %H:%M"),  # older tablet builds show this
+                           "start": timestamp, "end": end if type(end) in (int, float) and end >= timestamp else timestamp,
+                           "allDay": event.get("allDay") is True, "location": str(event.get("location") or "")[:80],
+                           "calendar": str(event.get("calendar") or "")[:60], "color": color if re.fullmatch(r"#[0-9a-fA-F]{6}", color) else ""})
     return events
 
 
@@ -510,7 +515,7 @@ class SnapshotCollector:
                         "micsToUnmute": raw.get("micsToUnmute", 0), "media": [{k: item.get(k) for k in ("id", "name", "title", "playing", "position", "duration", "canSeek")} for item in raw.get("media", [])[:20]],
                         "monitors": [{k: item.get(k) for k in ("id", "name", "brightness")} for item in raw.get("monitors", [])[:20]],
                         "powerPlans": [{k: item.get(k) for k in ("id", "name", "state", "available")} for item in raw.get("powerPlans", [])[:20]]}
-        processes = optional("/api/procs?top=10", {}).get("groups", []) if wants({"processes", "topprocs"}) else []
+        processes = optional("/api/procs?top=10", {}).get("groups", []) if wants({"processes", "topprocs", "stat", "chart", "meters"}) else []  # stat/chart/meters open the list on a tap
         if wants({"docker"}):
             raw = optional("/api/docker", {}); snap = raw.get("snapshot") or {}
             controls["docker"] = {"control": bool(raw.get("control")), "snapshot": {
@@ -519,7 +524,8 @@ class SnapshotCollector:
         ha_ids = list(dict.fromkeys(entity for w in visible_widgets(active, page, "ha") for entity, _ in ha_items(w.get("options") or {}) if isinstance(entity, str) and "." in entity and len(entity) <= 200))[:40]
         ha = optional("/api/ha/states?" + urllib.parse.urlencode({"ids": ",".join(ha_ids)}), {}) if ha_ids else {}
         mqtt = optional("/api/mqtt/status", {}) if wants({"mqtt"}) else {}
-        calendar = {"events": calendar_events(optional("/api/calendar", {}))} if wants({"calendar", "agenda", "nextup"}) else {}
+        raw_calendar = optional("/api/calendar", {}) if wants({"calendar", "agenda", "nextup"}) else {}
+        calendar = {"events": calendar_events(raw_calendar), "updated": raw_calendar.get("updated"), "errors": len(raw_calendar.get("errors") or [])} if raw_calendar else {}
         raw_obs = optional("/api/controls/obs", {}) if wants({"obs", "obs-recording", "obs-scenes"}) else {}
         obs = {"connected": bool(raw_obs.get("connected")), "scenes": [s for s in raw_obs.get("scenes", [])[:50] if isinstance(s, str) and len(s) <= 256]}
         quotas = {}
@@ -700,7 +706,10 @@ def main():
                 if command:
                     try:
                         action = json.loads(command[7:]) if isinstance(command, str) and command.startswith("action:") else {}
-                        if isinstance(action, dict) and action.get("kind") == "screen":
+                        if isinstance(action, dict) and action.get("kind") == "inbox-clear":
+                            collector.notifications.clear()  # the history lives only in the bridge, like the original's session list
+                            result = "Notificações limpas"
+                        elif isinstance(action, dict) and action.get("kind") == "screen":
                             if not viewing_original: raise ValueError("Painel original não está aberto")
                             original.input(action)
                         else:

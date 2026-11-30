@@ -485,6 +485,14 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0]["date"], bridge.datetime.datetime.fromtimestamp(1700000000).strftime("%d/%m %H:%M"))
 
+    def test_calendar_keeps_agenda_fields_and_rejects_bad_colors(self):
+        raw = {"events": [{"title": "Dia todo", "start": 1700000000000, "end": 1700086400000, "allDay": True, "location": "Casa", "calendar": "Pessoal", "color": "#22c55e"},
+                          {"title": "Fim antes", "start": 1700000000000, "end": 5, "color": "red; x"}] + [{"title": str(i), "start": 1700000000000 + i} for i in range(60)]}
+        events = bridge.calendar_events(raw)
+        self.assertEqual(len(events), 40)
+        self.assertEqual({k: events[0][k] for k in ("end", "allDay", "location", "calendar", "color")}, {"end": 1700086400000, "allDay": True, "location": "Casa", "calendar": "Pessoal", "color": "#22c55e"})
+        self.assertEqual((events[1]["end"], events[1]["color"]), (1700000000000, ""))
+
     def test_layout_preserves_pages_and_public_widget_options(self):
         pages = [{"id":"home", "enabled":True, "widgets":[{"type":"stat", "x":3, "y":1, "w":4, "h":2, "options":{"metric":"gpu"}}]}, {"id":"hidden", "enabled":False}]
         layout = bridge.panel_layout({"pages":pages, "homePage":"home", "display":{"accent":"#123456", "secret":"private"}, "secret":"private"})
