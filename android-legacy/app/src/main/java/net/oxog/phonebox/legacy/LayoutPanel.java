@@ -178,6 +178,7 @@ final class LayoutPanel extends LinearLayout {
         if (colors.has("background") || theme.equals("amoled")) setBackgroundColor(colors.get("background", background));
         else activity.background(this, new PageBackground(background, accent, theme.equals("graphite")));
         navigation.setBackgroundColor(colors.get("headerBackground", android.graphics.Color.TRANSPARENT));
+        Object pagePadding = appearance(page, null, "pagePadding"); int side = activity.dp(pagePadding instanceof Number ? ((Number)pagePadding).intValue() : 12); setPadding(side, activity.dp(10), side, activity.dp(4));
         int navIcon = colors.get("icon", 0x99ffffff);
         activity.icon(previousButton, "back", "Página anterior", navIcon); activity.icon(nextButton, "forward", "Próxima página", navIcon); activity.configuredIcon(dashboardButton, "lucide:layout-grid", navIcon); dashboardButton.setContentDescription("Painel completo");
         dots.show(pages.size(), pageIndex); dots.setContentDescription("Página " + (pageIndex + 1) + " de " + pages.size() + ": " + page.optString("title", selectedId) + ". Toque para escolher outra página"); updateIndicator();
@@ -230,13 +231,29 @@ final class LayoutPanel extends LinearLayout {
         }
     }
 
+    // Same presets and rules as the editor's appearance.js resolve(): a style sets radius, gap, padding and border, later layers win.
+    private static final String PRESETS = "{\"default\":{},\"cards\":{\"radius\":18,\"gap\":12,\"padding\":12,\"border\":true,\"shadow\":false},\"flat\":{\"radius\":12,\"gap\":12,\"padding\":12,\"border\":false,\"shadow\":false},\"borderless\":{\"radius\":0,\"gap\":12,\"padding\":12,\"border\":false,\"shadow\":false},\"seamless\":{\"radius\":0,\"gap\":0,\"padding\":12,\"border\":true,\"shadow\":false},\"glass\":{\"radius\":20,\"gap\":10,\"padding\":12}}";
     private Object appearance(JSONObject page, JSONObject widget, String key) {
         JSONObject layout = payload == null ? null : payload.optJSONObject("layout"), display = layout == null ? null : layout.optJSONObject("display");
-        JSONObject global = display == null ? null : display.optJSONObject("appearance");
-        Object value = global == null ? null : global.opt(key);
-        JSONObject local = page == null ? null : page.optJSONObject("appearance"); if (local != null && !local.isNull(key)) value = local.opt(key);
-        local = widget == null ? null : widget.optJSONObject("appearance"); if (local != null && !local.isNull(key)) value = local.opt(key);
-        return value == JSONObject.NULL ? null : value;
+        JSONObject[] layers = { display == null ? null : display.optJSONObject("appearance"), page == null ? null : page.optJSONObject("appearance"), widget == null ? null : widget.optJSONObject("appearance") };
+        JSONObject result = new JSONObject();
+        try {
+            JSONObject presets = new JSONObject(PRESETS);
+            for (JSONObject layer : layers) {
+                if (layer == null) continue;
+                Object style = layer.opt("style");
+                if (style instanceof String && presets.has((String)style)) {
+                    if (style.equals("default")) result = new JSONObject();
+                    JSONObject preset = presets.getJSONObject((String)style); java.util.Iterator<String> names = preset.keys(); while (names.hasNext()) { String name = names.next(); result.put(name, preset.get(name)); }
+                    result.put("style", style); if (style.equals("glass")) { result.remove("border"); result.remove("shadow"); }
+                }
+                Object font = layer.opt("font"); if (font instanceof String && ",default,sans,rounded,condensed,serif,mono,".contains("," + font + ",")) result.put("font", font);
+                Object scale = layer.opt("fontScale"); if (scale instanceof Number) result.put("fontScale", Math.max(50, Math.min(200, Math.round(((Number)scale).doubleValue()))));
+                for (String limit : new String[] { "radius:32", "gap:24", "padding:24", "pagePadding:32" }) { String name = limit.substring(0, limit.indexOf(':')); Object v = layer.opt(name); if (v instanceof Number) result.put(name, Math.max(0, Math.min(Integer.parseInt(limit.substring(limit.indexOf(':') + 1)), (int)Math.round(((Number)v).doubleValue())))); }
+                for (String flag : new String[] { "border", "shadow" }) { Object v = layer.opt(flag); if (v instanceof Boolean) result.put(flag, v); }
+            }
+        } catch (org.json.JSONException ignored) { }
+        return result.opt(key);
     }
 
     /** Sparkline under a metric tile, like the original's canvas: bottom 52 % of the card at half opacity. */
@@ -259,6 +276,10 @@ final class LayoutPanel extends LinearLayout {
         if (bps < 1024) return new String[] { String.valueOf(Math.round(bps)), "B/s" };
         double k = bps / 1024; if (k < 1024) return new String[] { k < 10 ? String.format(java.util.Locale.US, "%.1f", k) : String.valueOf(Math.round(k)), "KB/s" };
         return new String[] { String.format(java.util.Locale.US, "%.1f", k / 1024), "MB/s" };
+    }
+    private int pageBackground() { return colors.get("background", theme.equals("amoled") ? 0xff000000 : theme.equals("warm") ? 0xff0e0907 : theme.equals("graphite") ? 0xff16181c : theme.equals("midnight") ? 0xff060a17 : 0xff06080b); }
+    private static int mix(int a, int b, float t) {
+        return 0xff000000 | Math.round(((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t) << 16 | Math.round(((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t) << 8 | Math.round((a & 255) * (1 - t) + (b & 255) * t);
     }
     /** The original's metric colors (style.css :root --cpu, --gpu, --ram, --net, --up). */
     private static int metricColor(String metric) {
@@ -402,12 +423,18 @@ final class LayoutPanel extends LinearLayout {
             int padding = paddingValue instanceof Number ? Math.max(0, Math.min(24, ((Number)paddingValue).intValue())) : 10;
             int radius = radiusValue instanceof Number ? Math.max(0, Math.min(32, ((Number)radiusValue).intValue())) : 12;
             String style = styleValue instanceof String ? (String)styleValue : "default";
-            boolean border = borderValue instanceof Boolean ? (Boolean)borderValue : !style.equals("flat") && !style.equals("borderless");
+            boolean border = borderValue instanceof Boolean ? (Boolean)borderValue : true; // presets already set border; default cards keep the 1 px line
             int fill = theme.equals("warm") ? 0xff302119 : theme.equals("graphite") ? 0xff292b30 : theme.equals("amoled") ? 0xff121212 : 0xff111316;
             fill = colors.get("surface", fill);
-            if (style.equals("seamless") || type.equals("clock")) fill = android.graphics.Color.TRANSPARENT; // the original clock is bare (no card)
+            if (style.equals("flat")) fill = mix(pageBackground(), colors.get("text", 0xffeef2f6), .06f); // color-mix(--bg 94%, --text)
+            if (style.equals("borderless") || type.equals("clock")) fill = android.graphics.Color.TRANSPARENT; // the original clock is bare (no card)
             if (type.equals("clock")) border = false;
             android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable(); surface.setColor(fill); surface.setCornerRadius(activity.dp(radius)); if (border) surface.setStroke(activity.dp(1), colors.get("border", 0xff232528));
+            if (style.equals("glass") && !type.equals("clock") && !type.equals("shortcuts") && !type.equals("processes") && !type.equals("quotas") && !type.equals("note")) {
+                // Glass from appearance.css: diagonal white sheen over the page and a light rim; no blur or shadow on Android 2.3.
+                surface = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[] { 0x29ffffff, 0x0dffffff, 0x14ffffff }); surface.setCornerRadius(activity.dp(radius));
+                if (!(borderValue instanceof Boolean) || (Boolean)borderValue) surface.setStroke(activity.dp(1), 0x42ffffff);
+            }
             box = new LinearLayout(activity); box.setOrientation(VERTICAL); box.setPadding(activity.dp(padding), activity.dp(padding), activity.dp(padding), activity.dp(padding)); activity.background(box, surface);
             if (type.equals("stat")) { spark = new Spark(colors.get("title", metricColor(options.optString("metric", "cpu"))), activity.dp(radius), activity.getResources().getDisplayMetrics().density); activity.background(box, new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] { surface, spark })); box.setPadding(activity.dp(padding), activity.dp(padding), activity.dp(padding), activity.dp(padding)); } // a LayerDrawable background resets the padding
             String details = compatibility(type, options); if (insideStack && type.equals("note")) details = details.length() == 0 ? "Edição de nota dentro do Stack ainda não é suportada pelo agente" : details + "; edição de nota dentro do Stack indisponível"; final String warning = details;

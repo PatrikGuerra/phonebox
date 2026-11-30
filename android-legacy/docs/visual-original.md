@@ -26,6 +26,19 @@ Este documento explica como o cliente Android 2.3 copia o visual do app PhoneBox
 - As cores por página (`docs/cores-por-pagina.md`) continuam valendo por cima do tema.
 - O aviso de compatibilidade (⚠) continua nos cartões que têm opções sem suporte. No relógio ele fica no fim da linha de status.
 
+## Estilo de superfície
+
+O campo **Surface style** do editor (global, por página e por widget) vale também no tablet. O cliente segue as mesmas regras do `appearance.js`: cada estilo define canto, espaço entre cards, preenchimento e borda, e a camada mais específica vence.
+
+| Estilo | Tablet |
+|---|---|
+| Padrão / Cards / Seamless | cartão escuro com borda de 1 px (Seamless sem espaço e sem canto) |
+| Flat | cartão um pouco mais claro que o fundo, sem borda |
+| Borderless | sem cartão |
+| Glass | brilho branco na diagonal e borda clara, sem desfoque |
+
+Como no original, o Glass não muda Atalhos, Processos, Cotas e Notas. A sombra não é desenhada.
+
 ## Limites
 
 - O Android 2.3 não tem fonte fina. O app inclui a Roboto Light (Apache 2.0) em `app/src/main/assets/fonts/`.
