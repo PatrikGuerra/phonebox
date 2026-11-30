@@ -160,7 +160,7 @@ Um widget ainda não adaptado cai no `else` final do `refresh` e mostra "Widget 
 | `media`, `mediaArt`, `audio` | `/api/media`, `/api/state` | `media` | media |
 | `controls` | `/api/controls/*` | widgets de áudio, brilho, energia | volume, mixer |
 | `processes` | `/api/procs?top=10` | `processes`, `topprocs` | processes |
-| `calendar.events` | `/api/calendar` | `calendar`, `agenda`, `nextup` | **só 3 eventos** (`calendar_events`) |
+| `calendar.events`, `updated`, `errors` | `/api/calendar` | `calendar`, `agenda`, `nextup` | até 40 eventos com início, fim, dia todo, local, calendário e cor |
 | `quotas` | `/api/quotas` | `quotas`, `codexbar`, `quotaring`, `html` | quotas |
 | `work` | `/api/work` | `sessions`, `github`, `html` | sessions, github |
 | `weather` | Open-Meteo pela ponte (`Weather`, `parse_weather`) | `clock`, `weather`, `forecast`, `html` | atual, 24 h, 7 dias |
@@ -173,6 +173,8 @@ Um widget ainda não adaptado cai no `else` final do `refresh` e mostra "Widget 
 | `layout` | `/api/config` filtrado | sempre | páginas, `display.*` |
 
 Ainda **não** chega ao tablet: `/api/llamaswap`, `/api/procs` completo (150), espectro de áudio, Discord, Steam, apps, console, fotos, feeds, cotações.
+
+A lista de processos (`/api/procs?top=10`) também chega por 30 s depois que o tablet manda a ação `procs` (toque em CPU ou RAM). A ação `inbox-clear` limpa as notificações guardadas na ponte.
 
 Para adicionar um dado:
 
@@ -188,8 +190,8 @@ O original tem 81 widgets (`grep "^W\." widgets/*.js`; `codexbar` é `W.quotas`)
 
 | Grupo | Quantos | Significado |
 |---|---|---|
-| Igual ao original | 18 | desenho nativo conferido com o preview |
-| Só texto | 32 | o tablet mostra os dados, mas como texto simples |
+| Igual ao original | 20 | desenho nativo conferido com o preview |
+| Só texto | 30 | o tablet mostra os dados, mas como texto simples |
 | Não existe | 31 | o tablet mostra "Widget ainda não adaptado" |
 
 ### 5.1 Igual ao original
@@ -199,11 +201,12 @@ O original tem 81 widgets (`grep "^W\." widgets/*.js`; `codexbar` é `W.quotas`)
 | `clock` | `7ef08ca` | — |
 | `analog` | `13777e4` | — |
 | `media` | `7ef08ca` | — |
-| `stat` | `7ef08ca` | toque em CPU/RAM abrir processos |
+| `stat` | `7ef08ca`, `fa05d22` | — (tocar em CPU/RAM abre os processos) |
 | `weather`, `forecast`, `sun`, `air`, `moon` | `2e7e747`…`cf47c63` | — |
 | `calendar` | `1737445` | — |
-| `chart` | `71ae704` | toque em CPU/RAM; métricas `cputemp`, `hotspot`, `gpupower`, `gpuclock`, `cpupower` |
-| `meters` | `71ae704` | toque abrir processos |
+| `chart` | `71ae704`, `3e38269` | — (14 métricas; toque abre os processos) |
+| `meters` | `71ae704`, `e4aeaeb` | — |
+| `agenda`, `nextup` | `3e38269` | conferir com eventos reais (o PC de teste não tem calendário) |
 | `shortcuts`, `html`, `processes`, `trackpad`, `stack`, `pagebuttons` | antes desta revisão | revisar o desenho (onda 4) |
 
 ## 6. Roteiro por widget
@@ -217,8 +220,6 @@ Colunas: **Fonte** é o arquivo e a linha do `W.<nome>` em `android/app/src/main
 | Widget | Fonte | Dados | Ponte | O que fazer |
 |---|---|---|---|---|
 | `worldclock` | `basic.js:1157` | `tick`, opção `zones` | `timezoneOffsets` sim | Faixa de colunas como no print do usuário: cidade em maiúsculas pequena, hora grande em fonte fina, "Hoje, +5h" embaixo, divisórias verticais. Hoje mostra "Configure fusos no PC". |
-| `agenda` | `pc.js:1718` | `calendar`, opções `days` (1–14), `calendars` | só 3 eventos | Ponte: subir o limite de `calendar_events` para cerca de 40 e mandar `end`, `allDay`, `calendar`. Tablet: lista agrupada por dia ("Hoje", "Amanhã", "seg 3 dez"), hora, título e "em 12 min". Filtrar por `calendars`. Tirar o aviso "mais de três eventos". |
-| `nextup` | `pc.js:2052` | `calendar` | igual à agenda | Próximo evento grande, contagem até ele, o seguinte embaixo. |
 | `countdown` | `basic.js:1553` | `tick`, opções `label`, `target` | local | Número grande dos dias, horas e minutos até o alvo, rótulo e data. |
 | `progress` | `time.js:50` | `tick` | local | Quatro linhas: Dia, Semana, Mês, Ano, cada uma com rótulo, % e `Bar`. A semana usa `display.weekStart`. |
 
@@ -231,8 +232,6 @@ Colunas: **Fonte** é o arquivo e a linha do `W.<nome>` em `android/app/src/main
 | `topprocs` | `pc.js:1873` | `procs` | top 10 | Lista compacta: nome, CPU %, memória, com barra fina. |
 | `battery` | `pc.js:1823` | `tick` + bateria do aparelho | não | Bateria do **tablet**: ler `Intent.ACTION_BATTERY_CHANGED` no app. Mostrar % grande e "carregando". |
 | `batteries` | `pc.js:189` | `/api/batteries` | sim | Lista de dispositivos com ícone, nome, % e `Bar`; opção `low` destaca em vermelho. |
-| toque em `stat`, `chart`, `meters` | `bindProcessLink` em `basic.js` | `procs` | top 10 | Tocar abre uma lista de processos (diálogo ou página). `MainActivity` já tem uma lista de processos no Painel completo. |
-| métricas extras do `chart` | `main.js:599` (`METRICS`) | `state.pc` | sim | Somar `cputemp`, `hotspot`, `gpupower`, `gpuclock`, `cpupower` a `CHART_METRICS`, `history()`, `metricMax()`, `metricParts()`, `metricColor()` e ao `update()`. |
 
 ### Onda 3: IA e trabalho (dados já chegam)
 
@@ -251,7 +250,7 @@ Antes desta onda, dividir o `LayoutPanel.java` (veja a seção 8).
 |---|---|---|---|
 | `timer` | `time.js:100` | `tick` | Número grande, botões redondos de iniciar, pausar e zerar, anel de progresso. |
 | `pomodoro` | `basic.js:1319` | `tick`, opção `focus` | Anel de fases (foco, pausa), sequência de texto como "25 focus, 5 break". |
-| `stopwatch` | `time.js:80` | `fast` | Tempo com centésimos e lista de voltas (hoje falta "voltas"). |
+| `stopwatch` | `time.js:80` | `fast` | Voltas já funcionam (`3e38269`). Falta o desenho: tempo com décimos, botões redondos de ícone. |
 | `counter` | `time.js:150` | `tick`, `label`, `step`, `daily` | Número grande e botões − e +. |
 | `checklist` | `time.js:330` | `items`, `daily` | Caixas de marcar desenhadas, riscado quando feito, zera por dia. |
 | `note`, `label` | `basic.js:1588`, `1723` | local | Note: fundo amarelado do original, editar ao tocar. Label: texto grande alinhado. |
@@ -261,7 +260,7 @@ Antes desta onda, dividir o `LayoutPanel.java` (veja a seção 8).
 
 | Widget | Fonte | Dados | Ponte | O que fazer |
 |---|---|---|---|---|
-| `inbox` | `basic.js:1981` | `notes` | `notifications` | Lista de notificações com app, título, hora e botão limpar (hoje falta). |
+| `inbox` | `basic.js:1981` | `notes` | `notifications` | Botão Limpar já existe (`3e38269`). Falta o desenho: lista com app, título e hora. |
 | `push` | `basic.js:1762` | `push` | sim | Estilos do original: valor grande, unidade, `sub`, barra, lista `items`. |
 | `onair` | `pc.js:1793` | `state`, `push` | sim | Placa "NO AR" vermelha quando câmera ou microfone em uso. |
 | `meeting-status` | `controls.js:710` | `state.privacy` | sim | Ícones de câmera e microfone com estado. |
