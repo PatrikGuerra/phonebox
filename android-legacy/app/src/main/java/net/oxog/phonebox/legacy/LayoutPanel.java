@@ -240,6 +240,7 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("stopwatch")) limitation = "marcação de voltas";
         else if (type.equals("gauge")) limitation = "medidor gráfico";
         else if (type.equals("forecast")) limitation = "previsão horária e diária";
+        else if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); if (metrics != null) for (int i = 0; i < metrics.length(); i++) { String name = metrics.optString(i, ""); if (!(",cpu,gpu,ram,down,up,").contains("," + name + ",")) { if (limitation.length() > 0) limitation += ", "; limitation += name; } } if (limitation.length() > 0) limitation = "métricas indisponíveis: " + limitation; if (metrics != null && metrics.length() > 3) limitation += (limitation.length() > 0 ? "; " : "") + "máximo de três métricas"; }
         else if (type.equals("media-remote") || type.equals("media-seek")) limitation = "sem seletor de player no tablet; configure no PC";
         else if (type.equals("quotas") || type.equals("codexbar") || type.equals("quotaring")) limitation = "gráficos e informações detalhadas";
         else if (type.equals("sessions")) limitation = "aprovações e detalhes interativos";
@@ -295,6 +296,7 @@ final class LayoutPanel extends LinearLayout {
         final TextView caption, body;
         String contentKey = "";
         HistoryChart chart;
+        JSONArray chartMetrics;
         LegacyHtmlWidget html;
         long timerUntil;
         int timerSeconds;
@@ -334,7 +336,7 @@ final class LayoutPanel extends LinearLayout {
             float scale = scaleValue instanceof Number ? Math.max(50, Math.min(200, ((Number)scaleValue).intValue())) / 100f : 1f; caption.setTextSize(11 * scale); body.setTextSize(15 * scale);
             if (type.equals("stat") || type.equals("gauge")) body.setTextSize(20 * scale); else if (type.equals("clock")) body.setTextSize(18 * scale);
             if (fontValue instanceof String) { String font = (String)fontValue; android.graphics.Typeface face = font.equals("mono") ? android.graphics.Typeface.MONOSPACE : font.equals("serif") ? android.graphics.Typeface.SERIF : font.equals("condensed") ? android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL) : android.graphics.Typeface.SANS_SERIF; body.setTypeface(face); caption.setTypeface(face, android.graphics.Typeface.BOLD); }
-            if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); if (metrics == null || metrics.length() == 0) { metrics = new JSONArray(); metrics.put("cpu"); } chart = new HistoryChart(metrics); content.addView(chart, new LayoutParams(-1, activity.dp(60))); LinearLayout legend = new LinearLayout(activity); content.addView(legend); boolean network = false; for (int i = 0; i < Math.min(3, metrics.length()); i++) { String metric = metrics.optString(i, "cpu"); boolean isNetwork = metric.equals("up") || metric.equals("down"); network |= isNetwork; TextView item = activity.text("● " + metric.toUpperCase(java.util.Locale.US) + (isNetwork ? " KiB/s" : " %"), 10, i == 0 ? accent : i == 1 ? 0xff80b9ff : 0xffffbe68, true); legend.addView(item, new LayoutParams(0, -2, 1)); } if (network) content.addView(activity.text("Rede: escala por linha", 9, 0xffb6c7d7, false)); }
+            if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); chartMetrics = new JSONArray(); if (metrics == null || metrics.length() == 0) chartMetrics.put("cpu"); else for (int i = 0; i < metrics.length() && chartMetrics.length() < 3; i++) { String metric = metrics.optString(i, ""); if ((",cpu,gpu,ram,down,up,").contains("," + metric + ",")) chartMetrics.put(metric); } chart = new HistoryChart(chartMetrics); content.addView(chart, new LayoutParams(-1, activity.dp(60))); LinearLayout legend = new LinearLayout(activity); content.addView(legend); boolean network = false; for (int i = 0; i < chartMetrics.length(); i++) { String metric = chartMetrics.optString(i, "cpu"); boolean isNetwork = metric.equals("up") || metric.equals("down"); network |= isNetwork; TextView item = activity.text("● " + metric.toUpperCase(java.util.Locale.US) + (isNetwork ? " KiB/s" : " %"), 10, i == 0 ? accent : i == 1 ? 0xff80b9ff : 0xffffbe68, true); legend.addView(item, new LayoutParams(0, -2, 1)); } if (network) content.addView(activity.text("Rede: escala por linha", 9, 0xffb6c7d7, false)); }
             if (type.equals("analog")) { content.removeView(body); content.addView(new AnalogClock(options), new LayoutParams(-1, activity.dp(130))); }
             if (type.equals("stack")) initStack();
             if (type.equals("media") || type.equals("media-remote") || type.equals("media-seek")) initMedia();
@@ -423,8 +425,8 @@ final class LayoutPanel extends LinearLayout {
             String value = null;
             if (type.equals("clock")) { value = data.optString("clock", "--:--"); if (options.optBoolean("weather", false)) { JSONObject wx = data.optJSONObject("weather"); if (wx != null) value += "\n" + wx.optString("city") + "  " + wx.optString("temperature") + " °C"; } }
             else if (type.equals("stat") || type.equals("gauge") || type.equals("chart")) {
-                String metric = options.optString("metric", "cpu"); JSONArray metrics = options.optJSONArray("metrics"); if (type.equals("chart") && metrics != null && metrics.length() > 0) metric = metrics.optString(0, "cpu");
-                if (!type.equals("chart")) caption.setText(metric.toUpperCase(java.util.Locale.US)); value = metric(pc, gpu, data, metric);
+                String metric = options.optString("metric", "cpu"); if (type.equals("chart")) metric = chartMetrics.optString(0, "");
+                if (!type.equals("chart")) caption.setText(metric.toUpperCase(java.util.Locale.US)); value = metric.length() == 0 ? "Métricas indisponíveis" : metric(pc, gpu, data, metric);
             }
             else if (type.equals("meters")) value = "CPU  " + metric(pc,gpu,data,"cpu") + "\nGPU  " + metric(pc,gpu,data,"gpu") + "\nRAM  " + metric(pc,gpu,data,"ram") + "\nRede  " + metric(pc,gpu,data,"net");
             else if (type.equals("gpu")) value = gpu == null ? "GPU indisponível" : gpu.optString("name") + "\n" + metric(pc,gpu,data,"gpu") + "  •  " + gpu.optString("temp", "--") + " °C";
