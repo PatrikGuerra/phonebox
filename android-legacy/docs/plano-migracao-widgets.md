@@ -90,5 +90,5 @@ As ondas vão do mais usado e mais barato para o mais caro.
 - `spectrum` precisa de dados de áudio contínuos. A ponte manda poucos valores por segundo, sem streaming.
 - `image` e `photos` mandam imagens pequenas e só quando mudam, para não pesar no USB.
 - `camera` e `dictate` ficam fora: o Android 2.3 não tem as APIs que o original usa.
-- O `LayoutPanel.java` já passa de 1.100 linhas. Antes da onda 3, mover cada família para um arquivo próprio (`SkyWidgets.java`, `PcWidgets.java`, ...).
+- O `LayoutPanel.java` já tem cerca de 1.300 linhas. Antes da onda 3, mover cada família para um arquivo próprio (`SkyWidgets.java`, `PcWidgets.java`, ...).
 - A escolha de linhas ou colunas no `forecast` usa a forma da célula do preview (68 × 56 px). Se o preview mudar de tamanho, a regra pode errar perto do limite.
