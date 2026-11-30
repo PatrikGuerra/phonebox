@@ -4348,17 +4348,24 @@ function pagePaletteEditor(page) {
   const pt = String(window.PhoneBoxI18n?.getLang() || '').toLowerCase().startsWith('pt');
   const tr = (en, br) => pt ? br : en;
   const color = (value, fallback) => /^#[0-9a-f]{6}$/i.test(value || '') ? value : fallback;
+  const theme = cfg.display?.theme || 'default';
+  const themeBackground = { amoled:'#000000', warm:'#0e0907', graphite:'#16181c', midnight:'#060a17' }[theme] || '#0a1422';
+  const themeSurface = { amoled:'#121212', warm:'#302119', graphite:'#292b30' }[theme] || '#111e30';
+  const fallbackFor = (key, fallback) => key === 'background' || key === 'headerBackground' ? themeBackground : key === 'surface' ? themeSurface : ['title','icon','chart1'].includes(key) ? color(cfg.display?.accent, fallback) : fallback;
   const contrast = (a, b) => {
     const lum = x => { const c = [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126*c[0] + .7152*c[1] + .0722*c[2]; };
     const l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05);
   };
   const render = () => {
-    const palette = page.palette || {}, pairs = [
-      [color(palette.text, '#edf5ff'), color(palette.surface, '#111e30')],
+    const palette = page.palette || {}, surface = color(palette.surface, themeSurface), accent = color(cfg.display?.accent, '#54dfbd');
+    const pairs = [
+      [color(palette.title, accent), surface], [color(palette.text, '#edf5ff'), surface],
+      [color(palette.mutedText, '#91a8be'), surface], [color(palette.icon, accent), surface],
       [color(palette.buttonText, '#eaf4ff'), color(palette.buttonBackground, '#1a2c40')],
+      [color(palette.buttonText, '#eaf4ff'), color(palette.buttonPressed, '#256451')],
     ];
     const rows = fields.map(([key, en, br, fallback]) => {
-      const input = h('input', { type: 'color', value: color(palette[key], fallback), 'aria-label': tr(en, br) });
+      const input = h('input', { type: 'color', value: color(palette[key], fallbackFor(key, fallback)), 'aria-label': tr(en, br) });
       input.oninput = () => { page.palette = { ...(page.palette || {}), [key]: input.value }; changed(); renderCanvas(); };
       input.onchange = render;
       const reset = h('button', { type: 'button', class: 'btn sm', disabled: !palette[key], onclick: () => {

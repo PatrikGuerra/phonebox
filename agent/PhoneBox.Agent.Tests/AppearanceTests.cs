@@ -35,6 +35,20 @@ public sealed class AppearanceTests
     });
 
     [Fact]
+    public void PagePalettesSurviveSaveAndStayIndependent() => WithConfig("{}", store =>
+    {
+        const string input = """
+            {"pages":[{"id":"a","title":"A","palette":{"background":"#123456","buttonText":"#ABCDEF"},"widgets":[]},
+                      {"id":"b","title":"B","palette":{"background":"#654321"},"widgets":[]}]}
+            """;
+        Assert.Null(store.Save(input));
+        var reloaded = new ConfigStore(store.Path).Get();
+        Assert.Equal("#123456", reloaded.Pages.Single(p => p.Id == "a").Palette!.Background);
+        Assert.Equal("#ABCDEF", reloaded.Pages.Single(p => p.Id == "a").Palette!.ButtonText);
+        Assert.Equal("#654321", reloaded.Pages.Single(p => p.Id == "b").Palette!.Background);
+    });
+
+    [Fact]
     public void ImportedAppearanceValuesAreBoundedAndOnlyKnownStylesAreAccepted() => WithConfig("""
         {"display":{"appearance":{"style":"url(private)","font":"url(evil)","fontScale":999,"radius":999,"gap":-5,"padding":99,"pagePadding":99}},
          "pages":[{"id":"p","title":"P","appearance":{"style":"flat","font":"serif","fontScale":10,"border":false},"widgets":[
