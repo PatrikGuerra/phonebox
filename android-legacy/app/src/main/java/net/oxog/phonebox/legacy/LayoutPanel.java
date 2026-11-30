@@ -103,7 +103,8 @@ final class LayoutPanel extends LinearLayout {
     }
     @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); handler.post(tick); }
     @Override protected void onDetachedFromWindow() { handler.removeCallbacks(tick); super.onDetachedFromWindow(); }
-    private void sample(ArrayList<Float> history, double value) { if (history.size() == 60) history.remove(0); history.add(Double.isNaN(value) ? Float.NaN : (float)value); }
+    private String lastSeq = null;
+    private void sample(ArrayList<Float> history, double value) { if (history.size() >= HIST) history.remove(0); history.add(Double.isNaN(value) ? 0f : (float)value); } // the original pushes 0 for a missing value
     private long nowMillis() { return hostEpoch > 0 ? hostEpoch + android.os.SystemClock.elapsedRealtime() - hostElapsed : System.currentTimeMillis(); }
     private java.util.TimeZone hostZone() { return hostEpoch > 0 ? new java.util.SimpleTimeZone(hostOffset, "PhoneBox-PC") : java.util.TimeZone.getDefault(); }
     private java.util.TimeZone zoneFromHost(String zone) { JSONObject offsets = payload == null ? null : payload.optJSONObject("timezoneOffsets"); return offsets == null || offsets.isNull(zone) ? null : new java.util.SimpleTimeZone(offsets.optInt(zone), zone); }
@@ -112,9 +113,14 @@ final class LayoutPanel extends LinearLayout {
         payload = data;
         long epoch = data.optLong("epochMs", 0); if (epoch > 0 && epoch != hostEpoch) { hostEpoch = epoch; hostElapsed = android.os.SystemClock.elapsedRealtime(); hostOffset = data.optInt("utcOffsetMs", 0); if (!data.optBoolean("agentOffline") && !data.isNull("pc")) lastTelemetry = hostElapsed; }
         JSONObject pc = data.optJSONObject("pc"), graphics = pc == null ? null : pc.optJSONObject("gpu");
-        if (pc != null) { sample(cpu, pc.optDouble("cpu", Double.NaN)); sample(gpu, graphics == null ? Double.NaN : graphics.optDouble("util", Double.NaN));
+        // One point per agent sample (pc.seq), like the original: a state resent for a media change adds none.
+        String seq = pc == null ? "" : pc.optString("seq", ""); boolean fresh = pc != null && (seq.length() == 0 || !seq.equals(lastSeq)); if (pc != null) lastSeq = seq;
+        if (fresh) { sample(cpu, pc.optDouble("cpu", Double.NaN)); sample(gpu, graphics == null ? Double.NaN : graphics.optDouble("util", Double.NaN));
             double total = pc.optDouble("ramTotalGb", Double.NaN); sample(ram, total > 0 ? pc.optDouble("ramUsedGb", Double.NaN) * 100 / total : Double.NaN);
-            sample(down, pc.optDouble("netDownBps", Double.NaN) / 1024); sample(up, pc.optDouble("netUpBps", Double.NaN) / 1024); }
+            sample(down, pc.optDouble("netDownBps", Double.NaN) / 1024); sample(up, pc.optDouble("netUpBps", Double.NaN) / 1024);
+            double[] mem = gpuMem(graphics); sample(vram, mem == null || mem[1] <= 0 ? Double.NaN : mem[0] * 100 / mem[1]);
+            JSONObject p = data.optJSONObject("ping"); sample(ping, p == null || p.isNull("ms") ? Double.NaN : p.optDouble("ms"));
+            sample(gputemp, graphics == null || graphics.isNull("temp") ? Double.NaN : graphics.optDouble("temp")); }
         JSONObject layout = data.optJSONObject("layout");
         if (layout != null) {
             String incoming = layout.optString("revision", "");
@@ -256,6 +262,16 @@ final class LayoutPanel extends LinearLayout {
         return result.opt(key);
     }
 
+    /** A meter's track: 6 dp, rounded, filled to the share in the meter's color (style.css .track). */
+    private static final class Bar extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG); private final float share; private final int color;
+        Bar(android.content.Context c, float share, int color) { super(c); this.share = share; this.color = color; }
+        @Override protected void onDraw(Canvas canvas) {
+            float r = getHeight() / 2f; android.graphics.RectF track = new android.graphics.RectF(0, 0, getWidth(), getHeight());
+            paint.setColor(0x14ffffff); canvas.drawRoundRect(track, r, r, paint);
+            if (share > 0) { track.right = Math.max(getHeight(), getWidth() * share); paint.setColor(color); canvas.drawRoundRect(track, r, r, paint); }
+        }
+    }
     /** Sparkline under a metric tile, like the original's canvas: bottom 52 % of the card at half opacity. */
     private static final class Spark extends android.graphics.drawable.Drawable {
         private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG); private final float radius;
@@ -348,7 +364,7 @@ final class LayoutPanel extends LinearLayout {
     }
     /** The original's metric colors (style.css :root --cpu, --gpu, --ram, --net, --up). */
     private static int metricColor(String metric) {
-        return metric.equals("gpu") || metric.equals("vram") ? 0xff84cc16 : metric.equals("ram") ? 0xffa78bfa : metric.equals("net") || metric.equals("down") ? 0xfff59e0b : metric.equals("up") ? 0xff60a5fa : 0xff2dd4bf;
+        return metric.equals("gpu") || metric.equals("vram") ? 0xff84cc16 : metric.equals("ram") ? 0xffa78bfa : metric.equals("net") || metric.equals("down") ? 0xfff59e0b : metric.equals("up") ? 0xff60a5fa : metric.equals("ping") ? 0xff38bdf8 : metric.equals("gputemp") ? 0xfff97316 : 0xff2dd4bf;
     }
     private TextView pageText(String value, int size, int color, boolean bold) {
         if (color == 0xffedf5ff) color = colors.get("text", 0xffeef2f6);
@@ -356,7 +372,8 @@ final class LayoutPanel extends LinearLayout {
         return activity.text(value, size, color, bold);
     }
     private Button pageButton(String value) { Button button = activity.actionButton(value); activity.styleButton(button, colors); button.setMinHeight(activity.dp(48)); button.setSingleLine(false); return button; }
-    private int chartColor(int index) { int fallback = index == 0 ? accent : index == 1 ? 0xff80b9ff : index == 2 ? 0xffffbe68 : index == 3 ? 0xffc084fc : 0xfffb7185; return colors.get("chart" + (index + 1), fallback); }
+    /** A page palette's chartN color wins; otherwise each metric keeps its original color, like the original's chartColor(). */
+    private int chartColor(int index, String metric) { return colors.get("chart" + (index + 1), metricColor(metric)); }
 
     private String compatibility(String type, JSONObject options) {
         String allowed;
@@ -410,7 +427,7 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("inbox")) limitation = "histórico limitado à sessão da ponte e sem botão limpar";
         else if (type.equals("stopwatch")) limitation = "marcação de voltas";
         else if (type.equals("gauge")) limitation = "medidor gráfico";
-        else if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); int supported = 0; if (metrics != null) for (int i = 0; i < metrics.length(); i++) { String name = metrics.optString(i, ""); if ((",cpu,gpu,ram,down,up,").contains("," + name + ",")) supported++; else { if (limitation.length() > 0) limitation += ", "; limitation += name; } } if (limitation.length() > 0) limitation = "métricas indisponíveis: " + limitation; if (supported > 5) limitation += (limitation.length() > 0 ? "; " : "") + "máximo de cinco métricas"; }
+        else if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); int supported = 0; if (metrics != null) for (int i = 0; i < metrics.length(); i++) { String name = metrics.optString(i, ""); if (CHART_METRICS.contains("," + name + ",") && name.length() > 0) supported++; else { if (limitation.length() > 0) limitation += ", "; limitation += name; } } if (limitation.length() > 0) limitation = "métricas indisponíveis: " + limitation; if (supported > 5) limitation += (limitation.length() > 0 ? "; " : "") + "máximo de cinco métricas"; }
         else if (type.equals("media-remote") || type.equals("media-seek")) limitation = "sem seletor de player no tablet; configure no PC";
         else if (type.equals("quotas") || type.equals("codexbar") || type.equals("quotaring")) limitation = "gráficos e informações detalhadas";
         else if (type.equals("sessions")) limitation = "aprovações e detalhes interativos";
@@ -455,21 +472,67 @@ final class LayoutPanel extends LinearLayout {
     }
 
     private final class HistoryChart extends View {
-        private final JSONArray metrics; private final Paint paint = new Paint(1);
+        private final JSONArray metrics; private final Paint paint = new Paint(1); float radius;
         private final android.graphics.PathEffect[] patterns;
         HistoryChart(JSONArray m) { super(activity); metrics = m; float d = activity.getResources().getDisplayMetrics().density; patterns = new android.graphics.PathEffect[] { null, new android.graphics.DashPathEffect(new float[] {8*d, 4*d}, 0), new android.graphics.DashPathEffect(new float[] {2*d, 3*d}, 0), new android.graphics.DashPathEffect(new float[] {8*d, 3*d, 2*d, 3*d}, 0), new android.graphics.DashPathEffect(new float[] {2*d, 3*d, 2*d, 3*d, 8*d, 3*d}, 0) }; }
-        private ArrayList<Float> values(String metric) { return metric.equals("gpu") ? gpu : metric.equals("ram") ? ram : metric.equals("down") ? down : metric.equals("up") ? up : cpu; }
+        ArrayList<Float> values(String metric) { return history(metric); }
+        /** Same drawing as the original's chart() (main.js): faint grid, newest point on the right, shading first, then 1.6 dp lines. */
         @Override protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas); paint.setPathEffect(null); paint.setStyle(Paint.Style.STROKE); paint.setColor(0xff34495d); paint.setStrokeWidth(activity.dp(1)); canvas.drawLine(0, getHeight() / 2, getWidth(), getHeight() / 2, paint);
-            float networkScale = 1;
-            for (int k = 0; k < Math.min(5, metrics.length()); k++) { String metric = metrics.optString(k, "cpu"); if (metric.equals("down") || metric.equals("up")) for (float v : values(metric)) if (!Float.isNaN(v) && !Float.isInfinite(v)) networkScale = Math.max(networkScale, v); }
-            for (int k = 0; k < Math.min(5, metrics.length()); k++) { String metric = metrics.optString(k, "cpu"); ArrayList<Float> history = values(metric); float scale = metric.equals("down") || metric.equals("up") ? networkScale : 100;
-                paint.setColor(chartColor(k)); paint.setStrokeWidth(activity.dp(2)); paint.setPathEffect(patterns[k]); android.graphics.Path line = new android.graphics.Path(); boolean connected = false;
-                for (int i = 0; i < history.size(); i++) { float v = history.get(i); if (Float.isNaN(v) || Float.isInfinite(v)) { connected = false; continue; } float x = i * getWidth() / 59f, y = getHeight() * (1 - Math.max(0, Math.min(1, v / scale))); if (connected) line.lineTo(x, y); else { line.moveTo(x, y); connected = true; } } canvas.drawPath(line, paint);
+            super.onDraw(canvas); int w = getWidth(), hh = getHeight(); if (w <= 0 || hh <= 0) return; float d = activity.getResources().getDisplayMetrics().density;
+            if (radius > 0) { android.graphics.Path clip = new android.graphics.Path(); clip.addRoundRect(new android.graphics.RectF(0, -radius, w, hh), radius, radius, android.graphics.Path.Direction.CW); canvas.clipPath(clip); } // follow the card's rounded bottom corners
+            paint.setPathEffect(null); paint.setShader(null); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1); paint.setColor(0x0fffffff);
+            for (int i = 1; i < 4; i++) { float y = Math.round(hh * i / 4f) + .5f; canvas.drawLine(0, y, w, y, paint); }
+            float top = 4 * d, step = w / (float)(HIST - 1); int n = Math.min(5, metrics.length());
+            android.graphics.Path[] lines = new android.graphics.Path[n];
+            for (int k = 0; k < n; k++) {
+                String metric = metrics.optString(k, "cpu"); ArrayList<Float> data = values(metric); if (data.size() < 2) continue; float max = metricMax(metric);
+                android.graphics.Path line = new android.graphics.Path(); float x0 = w - (data.size() - 1) * step;
+                for (int i = 0; i < data.size(); i++) { float v = data.get(i); if (Float.isNaN(v) || Float.isInfinite(v)) v = 0; float x = x0 + i * step, y = hh - Math.min(v, max) / max * (hh - top); if (i == 0) line.moveTo(x, y); else line.lineTo(x, y); }
+                lines[k] = line;
+                android.graphics.Path shade = new android.graphics.Path(line); shade.lineTo(w, hh); shade.lineTo(x0, hh); shade.close();
+                int c = chartColor(k, metric) & 0x00ffffff; paint.setStyle(Paint.Style.FILL); paint.setShader(new android.graphics.LinearGradient(0, 0, 0, hh, c | 0x55000000, c, android.graphics.Shader.TileMode.CLAMP)); canvas.drawPath(shade, paint); paint.setShader(null);
             }
-            paint.setPathEffect(null);
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.6f * d); paint.setStrokeJoin(Paint.Join.ROUND);
+            for (int k = 0; k < n; k++) if (lines[k] != null) { paint.setColor(chartColor(k, metrics.optString(k, "cpu"))); canvas.drawPath(lines[k], paint); }
         }
     }
+    /** Points kept per metric, like the original's HIST. */
+    private static final int HIST = 90;
+    private final ArrayList<Float> vram = new ArrayList<Float>(), ping = new ArrayList<Float>(), gputemp = new ArrayList<Float>();
+    /** Metrics the tablet can chart, a subset of the original's METRICS (main.js). */
+    static final String CHART_METRICS = ",cpu,gpu,ram,vram,net,down,up,ping,gputemp,";
+    ArrayList<Float> history(String metric) {
+        return metric.equals("gpu") ? gpu : metric.equals("ram") ? ram : metric.equals("vram") ? vram : metric.equals("net") || metric.equals("down") ? down : metric.equals("up") ? up : metric.equals("ping") ? ping : metric.equals("gputemp") ? gputemp : cpu;
+    }
+    /** Chart top for a metric: percentages and temperature at 100, network shared by download and upload, ping with headroom. */
+    float metricMax(String metric) {
+        if (metric.equals("net") || metric.equals("down") || metric.equals("up")) { float top = 1; for (Float v : down) if (v != null && !v.isNaN()) top = Math.max(top, v); for (Float v : up) if (v != null && !v.isNaN()) top = Math.max(top, v); return top * 1.15f; }
+        if (metric.equals("ping")) { float top = 50; for (Float v : ping) if (v != null && !v.isNaN()) top = Math.max(top, v); return top * 1.2f; }
+        return 100;
+    }
+    private String chartLabel(String metric) { return metric.equals("cpu") ? "Processador" : metric.equals("gpu") ? "Gráficos" : metric.equals("ram") ? "Memória" : metric.equals("vram") ? "Memória de vídeo" : metric.equals("net") ? "Rede" : metric.equals("down") ? "Download" : metric.equals("up") ? "Upload" : metric.equals("ping") ? "Ping" : metric.equals("gputemp") ? "Temperatura da GPU" : metric; }
+    private String chartShort(String metric) { return metric.equals("net") ? "REDE" : metric.equals("gputemp") ? "GPU TEMP" : metric.toUpperCase(java.util.Locale.US); }
+    /** Video memory share, like the original's gpuMem(): an integrated GPU counts its shared memory too. */
+    private static double[] gpuMem(JSONObject g) {
+        if (g == null) return null;
+        if (g.optBoolean("integrated") && g.optDouble("sharedTotal", 0) > 0) return new double[] { g.optDouble("vramUsed", 0) + g.optDouble("sharedUsed", 0), g.optDouble("vramTotal", 0) + g.optDouble("sharedTotal", 0) };
+        return g.optDouble("vramTotal", 0) > 0 ? new double[] { g.optDouble("vramUsed", 0), g.optDouble("vramTotal") } : null;
+    }
+    /** Value, unit and detail of one metric, as the original's metricText() and METRICS[...].sub(). */
+    String[] metricParts(String metric, JSONObject data) {
+        JSONObject pc = data.optJSONObject("pc"), g = pc == null ? null : pc.optJSONObject("gpu"), p = data.optJSONObject("ping"); String v = "—", u = "", sub = "";
+        if (pc == null) return new String[] { v, u, sub };
+        if (metric.equals("cpu")) { if (!pc.isNull("cpu")) v = String.valueOf(Math.round(pc.optDouble("cpu"))); u = "%"; sub = joinParts(pc.isNull("cpuTemp") ? null : Math.round(pc.optDouble("cpuTemp")) + "°C", pc.isNull("cpuPower") ? null : Math.round(pc.optDouble("cpuPower")) + " W"); if (sub.length() == 0) sub = shortCpuName(pc.optString("cpuName", "")); }
+        else if (metric.equals("gpu")) { u = "%"; if (g == null) sub = "Sem dados da GPU"; else { if (!g.isNull("util")) v = String.valueOf(Math.round(g.optDouble("util"))); sub = joinParts(g.isNull("temp") ? null : Math.round(g.optDouble("temp")) + "°C", !g.isNull("power") ? Math.round(g.optDouble("power")) + " W" : null); } }
+        else if (metric.equals("ram")) { u = "GB"; double used = pc.optDouble("ramUsedGb", Double.NaN), total = pc.optDouble("ramTotalGb", 0); if (!Double.isNaN(used)) v = String.format(java.util.Locale.US, "%.1f", used); if (total > 0 && !Double.isNaN(used)) sub = String.format(java.util.Locale.US, "%.1f / %d GB", used, Math.round(total)); }
+        else if (metric.equals("vram")) { u = "%"; double[] m = gpuMem(g); if (m == null) sub = "Sem dados da GPU"; else { v = String.valueOf(Math.round(m[0] * 100 / m[1])); sub = String.format(java.util.Locale.US, "%.1f / %d GB", m[0], Math.round(m[1])); } }
+        else if (metric.equals("net") || metric.equals("down") || metric.equals("up")) { String[] r = rate(pc.optDouble(metric.equals("up") ? "netUpBps" : "netDownBps", Double.NaN)); v = r[0]; u = r[1]; if (metric.equals("net")) { String[] up = rate(pc.optDouble("netUpBps", Double.NaN)); sub = "↑ " + up[0] + " " + up[1] + (p == null || p.isNull("ms") ? "" : " · " + Math.round(p.optDouble("ms")) + " ms"); } }
+        else if (metric.equals("ping")) { u = "ms"; if (p != null && !p.isNull("ms")) v = String.valueOf(Math.round(p.optDouble("ms"))); if (p != null) sub = "média " + (p.isNull("avgMs") ? "—" : String.valueOf(Math.round(p.optDouble("avgMs")))) + " ms · perda " + p.optString("lossPct", "0") + "%"; }
+        else if (metric.equals("gputemp")) { u = "°C"; if (g != null && !g.isNull("temp")) v = String.valueOf(Math.round(g.optDouble("temp"))); }
+        return new String[] { v, u, sub };
+    }
+    private static String joinParts(String a, String b) { return a == null ? (b == null ? "" : b) : b == null ? a : a + " · " + b; }
+    private static String shortCpuName(String name) { String[] words = name.replaceFirst("^(AMD|Intel\\(R\\))\\s*", "").split(" "); StringBuilder b = new StringBuilder(); for (int i = 0; i < Math.min(4, words.length); i++) b.append(i == 0 ? "" : " ").append(words[i]); return b.toString(); }
 
     private final class Card {
         final JSONObject widget, options;
@@ -481,7 +544,7 @@ final class LayoutPanel extends LinearLayout {
         String contentKey = "";
         HistoryChart chart;
         JSONArray chartMetrics;
-        final ArrayList<TextView> chartLegend = new ArrayList<TextView>();
+        TextView chartSub; LinearLayout chartMain, metersList;
         LegacyHtmlWidget html;
         long timerUntil;
         int timerSeconds;
@@ -543,18 +606,23 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("gauge")) { String metric = options.optString("metric", "cpu"); body.setTextSize((metric.equals("net") || metric.equals("down") || metric.equals("up") ? 15 : 20) * scale); } else if (type.equals("clock")) body.setTextSize(18 * scale);
             if (fontValue instanceof String) { String font = (String)fontValue; android.graphics.Typeface face = font.equals("mono") ? android.graphics.Typeface.MONOSPACE : font.equals("serif") ? android.graphics.Typeface.SERIF : font.equals("condensed") ? android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL) : android.graphics.Typeface.SANS_SERIF; body.setTypeface(face); caption.setTypeface(face, android.graphics.Typeface.BOLD); }
             if (type.equals("chart")) {
+                // After the original's W.chart: colored name and detail on top, the value(s), then the history filling the rest.
                 JSONArray metrics = options.optJSONArray("metrics"); chartMetrics = new JSONArray();
-                if (metrics == null || metrics.length() == 0) chartMetrics.put("cpu");
-                else for (int i = 0; i < metrics.length() && chartMetrics.length() < 5; i++) { String metric = metrics.optString(i, ""); if ((",cpu,gpu,ram,down,up,").contains("," + metric + ",")) chartMetrics.put(metric); }
-                chart = new HistoryChart(chartMetrics); content.addView(chart, new LayoutParams(-1, activity.dp(60)));
-                if (chartMetrics.length() > 2) content.addView(pageText("Role para ver todas as legendas", 11, 0xff91a8be, false));
-                LinearLayout legend = new LinearLayout(activity); legend.setOrientation(VERTICAL); content.addView(legend); boolean network = false;
-                for (int i = 0; i < chartMetrics.length(); i++) {
-                    String metric = chartMetrics.optString(i, "cpu"); boolean isNetwork = metric.equals("up") || metric.equals("down"); network |= isNetwork;
-                    String label = metric.equals("down") ? "DOWNLOAD" : metric.equals("up") ? "UPLOAD" : metric.toUpperCase(java.util.Locale.US);
-                    TextView item = activity.text("", 12, chartColor(i), true); item.setTag(label); chartLegend.add(item); legend.addView(item, new LayoutParams(-1, -2));
-                }
-                if (network) content.addView(pageText("Rede: escala compartilhada", 9, 0xffb6c7d7, false));
+                if (metrics != null) for (int i = 0; i < metrics.length() && chartMetrics.length() < 5; i++) { String metric = metrics.optString(i, ""); if (CHART_METRICS.contains("," + metric + ",") && metric.length() > 0) chartMetrics.put(metric); }
+                if (chartMetrics.length() == 0) chartMetrics.put("cpu");
+                content.removeView(body); boolean net = true; StringBuilder names = new StringBuilder();
+                for (int i = 0; i < chartMetrics.length(); i++) { String m = chartMetrics.optString(i); net &= m.equals("down") || m.equals("up"); names.append(i == 0 ? "" : " · ").append(chartLabel(m)); }
+                String first = chartMetrics.optString(0);
+                chartSub = skyHeader(chartMetrics.length() == 1 ? chartLabel(first) : net ? "Rede" : names.toString(), chartColor(0, first));
+                chartMain = new LinearLayout(activity); chartMain.setGravity(Gravity.CENTER_VERTICAL); LayoutParams mainSpace = new LayoutParams(-1, -2); mainSpace.topMargin = activity.dp(1); content.addView(chartMain, mainSpace);
+                chart = new HistoryChart(chartMetrics); LayoutParams area = new LayoutParams(-1, 0, 1); area.topMargin = activity.dp(6); content.addView(chart, area);
+                // The history reaches the card's sides and bottom like the original's canvas: only the text keeps the padding.
+                int side = activity.dp(padding); box.setPadding(0, box.getPaddingTop(), 0, 0); caption.setPadding(side, 0, side, 0); chartMain.setPadding(side, 0, side, 0); ((View)chartSub.getParent()).setPadding(side, 0, side, 0);
+                chart.radius = activity.dp(radius);
+            }
+            if (type.equals("meters")) {
+                content.removeView(body); chartSub = skyHeader("Memória", colors.get("title", metricColor("ram")));
+                metersList = new LinearLayout(activity); metersList.setOrientation(VERTICAL); LayoutParams listSpace = new LayoutParams(-1, 0, 1); listSpace.topMargin = activity.dp(8); content.addView(metersList, listSpace);
             }
             if (type.equals("clock")) initClock(scale);
             if (type.equals("analog")) { content.removeView(body); if (caption.getContentDescription() == null) caption.setVisibility(GONE); content.addView(new AnalogClock(options), new LayoutParams(-1, 0, 1));
@@ -906,10 +974,57 @@ final class LayoutPanel extends LinearLayout {
         private String join(String a, String b) { return a == null ? (b == null ? "" : b) : b == null ? a : a + " · " + b; }
         /** Same as the original's shortCpu: vendor prefix dropped, first four words kept. */
         private String shortCpu(String name) { String[] words = name.replaceFirst("^(AMD|Intel\\(R\\))\\s*", "").split(" "); StringBuilder b = new StringBuilder(); for (int i = 0; i < Math.min(4, words.length); i++) b.append(i == 0 ? "" : " ").append(words[i]); return b.toString(); }
+        /** Values above the history, like the original W.chart: one big value and a chip, or one colored value per metric. */
+        void renderChart(JSONObject data) {
+            JSONObject pc = data.optJSONObject("pc"), g = pc == null ? null : pc.optJSONObject("gpu"), p = data.optJSONObject("ping"); chartMain.removeAllViews();
+            boolean net = true; for (int i = 0; i < chartMetrics.length(); i++) { String m = chartMetrics.optString(i); net &= m.equals("down") || m.equals("up"); }
+            if (chartMetrics.length() == 1) {
+                String metric = chartMetrics.optString(0); String[] parts = metricParts(metric, data);
+                android.text.SpannableString value = new android.text.SpannableString(parts[0] + (parts[1].length() > 0 ? " " + parts[1] : ""));
+                if (parts[1].length() > 0) { value.setSpan(new android.text.style.RelativeSizeSpan(.45f), parts[0].length(), value.length(), 0); value.setSpan(new android.text.style.ForegroundColorSpan(colors.get("mutedText", 0xff8a94a3)), parts[0].length(), value.length(), 0); }
+                TextView big = pageText("", 30, 0xffedf5ff, true); big.setText(value); chartMain.addView(big, new LayoutParams(0, -2, 1));
+                if (parts[2].length() > 0) { TextView chip = pageText(parts[2], 11, 0xffcdd5df, false); chip.setSingleLine(true); chip.setEllipsize(android.text.TextUtils.TruncateAt.END); chip.setPadding(activity.dp(7), activity.dp(3), activity.dp(7), activity.dp(3)); activity.background(chip, activity.shape(0x0fffffff, 0)); chartMain.addView(chip, new LayoutParams(-2, -2)); }
+                chartSub.setText(pc == null ? "" : metric.equals("cpu") ? pc.optString("cpuName", "") : metric.equals("gpu") && g != null ? g.optString("name", "") : "");
+            } else {
+                for (int i = 0; i < chartMetrics.length(); i++) {
+                    String metric = chartMetrics.optString(i); String[] parts = metricParts(metric, data); String prefix = metric.equals("down") ? "↓ " : metric.equals("up") ? "↑ " : chartShort(metric) + " ";
+                    android.text.SpannableString text = new android.text.SpannableString(prefix + parts[0] + " " + parts[1]); text.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), prefix.length(), text.length(), 0); text.setSpan(new android.text.style.RelativeSizeSpan(1.4f), prefix.length(), text.length(), 0);
+                    TextView item = activity.text("", 12, chartColor(i, metric), false); item.setText(text); item.setSingleLine(true); LayoutParams space = new LayoutParams(-2, -2); space.rightMargin = activity.dp(12); chartMain.addView(item, space);
+                }
+                chartSub.setText(net && p != null ? "Ping " + (p.isNull("ms") ? "—" : Math.round(p.optDouble("ms")) + " ms") + " · perda " + p.optString("lossPct", "0") + "%" : "");
+            }
+            chart.invalidate();
+        }
+        /** Memory bars like the original W.meters: RAM, each GPU's memory, then one bar per disk; uptime on the right. */
+        void renderMeters(JSONObject data) {
+            JSONObject pc = data.optJSONObject("pc"); if (pc == null) return;
+            long s = pc.optLong("uptimeSec", -1); if (s >= 0) { long d = s / 86400, h = s % 86400 / 3600, m = s % 3600 / 60; chartSub.setText("Ligado há " + (d > 0 ? d + " d " + h + " h" : h > 0 ? h + " h " + m + " min" : m + " min")); }
+            String key = pc.optString("ramUsedGb") + pc.optString("gpus") + pc.optString("gpu") + pc.optString("disks"); if (key.equals(contentKey)) return; contentKey = key; metersList.removeAllViews();
+            double used = pc.optDouble("ramUsedGb", 0), total = pc.optDouble("ramTotalGb", 0);
+            if (total > 0) metersList.addView(meter("RAM", String.format(java.util.Locale.US, "%.1f / %d GB", used, Math.round(total)), used / total, metricColor("ram")), meterSpace());
+            JSONArray gpus = pc.optJSONArray("gpus"); if (gpus == null || gpus.length() == 0) { gpus = new JSONArray(); if (pc.optJSONObject("gpu") != null) gpus.put(pc.optJSONObject("gpu")); }
+            for (int i = 0; i < gpus.length(); i++) { JSONObject g = gpus.optJSONObject(i); double[] mem = gpuMem(g); if (mem == null) continue; boolean dedicated = !(g.optBoolean("integrated") && g.optDouble("sharedTotal", 0) > 0);
+                String name = gpus.length() > 1 ? (dedicated ? "VRAM" : "GPU") + " · " + g.optString("name", "").replaceFirst("^(NVIDIA|AMD|Intel\\(R\\))\\s+", "") : dedicated ? "VRAM" : "MEMÓRIA DA GPU";
+                metersList.addView(meter(name, String.format(java.util.Locale.US, "%.1f / %d GB", mem[0], Math.round(mem[1])), mem[0] / mem[1], metricColor("gpu")), meterSpace()); }
+            JSONArray disks = pc.optJSONArray("disks");
+            if (disks != null && disks.length() > 0) { LinearLayout row = new LinearLayout(activity); metersList.addView(row, meterSpace());
+                for (int i = 0; i < disks.length(); i++) { JSONObject dk = disks.optJSONObject(i); if (dk == null || dk.optDouble("totalGb", 0) <= 0) continue; double share = dk.optDouble("usedGb") / dk.optDouble("totalGb");
+                    LayoutParams cell = new LayoutParams(0, -2, 1); if (i > 0) cell.leftMargin = activity.dp(8); row.addView(meter(dk.optString("name").equals("/") ? "DISCO" : dk.optString("name"), Math.round(share * 100) + "%", share, 0xff94a3b8), cell); } }
+        }
+        LayoutParams meterSpace() { LayoutParams space = new LayoutParams(-1, 0, 1); space.gravity = Gravity.CENTER_VERTICAL; return space; } // rows spread like justify-content: space-evenly
+        View meter(String name, String value, double share, int color) {
+            LinearLayout box = new LinearLayout(activity); box.setOrientation(VERTICAL); box.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout row = new LinearLayout(activity); box.addView(row, new LayoutParams(-1, -2));
+            TextView label = pageText(name, 12, 0xff91a8be, false); label.setSingleLine(true); label.setEllipsize(android.text.TextUtils.TruncateAt.END); row.addView(label, new LayoutParams(0, -2, 1));
+            row.addView(pageText(value, 12, 0xffd5dce5, false));
+            Bar bar = new Bar(activity, (float)Math.max(0, Math.min(1, share)), color); LayoutParams track = new LayoutParams(-1, activity.dp(6)); track.topMargin = activity.dp(3); box.addView(bar, track);
+            return box;
+        }
         void refresh(JSONObject data) {
             if (type.equals("stack")) { if (stackChild != null) stackChild.refresh(data); return; }
             if (type.equals("html")) { if (html != null) html.refresh(data); return; }
-            if (chart != null) updateChartLegend(data);
+            if (chart != null) { renderChart(data); return; }
+            if (type.equals("meters")) { renderMeters(data); return; }
             JSONObject pc = data.optJSONObject("pc"), gpu = pc == null ? null : pc.optJSONObject("gpu"), media = data.optJSONObject("media");
             String value = null;
             if (type.equals("clock")) { updateClock(); return; }
@@ -980,24 +1095,6 @@ final class LayoutPanel extends LinearLayout {
             if (chart != null) chart.invalidate();
             if ((type.equals("media") || type.equals("media-remote")) && content.getChildCount() == 1) {
                 LinearLayout row = new ButtonRow(activity); content.addView(row); addCommand(row, "‹", "media", "", "prev"); addCommand(row, "▶ / ❚❚", "media", "", "playpause"); addCommand(row, "›", "media", "", "next");
-            }
-        }
-        void updateChartLegend(JSONObject data) {
-            JSONObject pc = data.optJSONObject("pc"), graphics = pc == null ? null : pc.optJSONObject("gpu");
-            String[] patterns = {"────", "- - -", "····", "- · -", "·· — ··"};
-            for (int i = 0; i < chartLegend.size(); i++) {
-                String metric = chartMetrics.optString(i, "cpu"); double value = Double.NaN;
-                if (pc != null) {
-                    if (metric.equals("cpu")) value = pc.optDouble("cpu", Double.NaN);
-                    else if (metric.equals("gpu") && graphics != null) value = graphics.optDouble("util", Double.NaN);
-                    else if (metric.equals("ram")) { double total = pc.optDouble("ramTotalGb", Double.NaN); if (total > 0) value = pc.optDouble("ramUsedGb", Double.NaN) * 100 / total; }
-                    else if (metric.equals("down")) value = pc.optDouble("netDownBps", Double.NaN) / 1024;
-                    else if (metric.equals("up")) value = pc.optDouble("netUpBps", Double.NaN) / 1024;
-                }
-                boolean network = metric.equals("down") || metric.equals("up"); String label = String.valueOf(chartLegend.get(i).getTag());
-                String formatted = Double.isNaN(value) || Double.isInfinite(value) ? "--" : String.format(java.util.Locale.US, network ? "%.1f" : "%.0f", value);
-                chartLegend.get(i).setText(patterns[i] + "  " + label + "  " + formatted + (network ? " KiB/s" : " %"));
-                chartLegend.get(i).setContentDescription(label + ": " + formatted + (network ? " kibibytes por segundo" : " por cento") + ", linha " + (i + 1));
             }
         }
         String privacyValue(JSONObject privacy, String key) { return privacy == null || privacy.isNull(key) ? "indisponível" : privacy.optBoolean(key) ? "em uso" : "livre"; }
