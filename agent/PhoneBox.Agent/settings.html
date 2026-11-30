@@ -123,6 +123,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 @container (max-height: 52px) { .wb small { display: none; } }
 @container (max-height: 36px) { .wb b { display: none; } }
 .rz { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, var(--accent) 50%); border-bottom-right-radius: 8px; opacity: .7; }
+.wb-del { position: absolute; top: 4px; right: 4px; z-index: 3; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: rgba(239, 68, 68, .85); color: #fff; font: 600 15px/22px system-ui; cursor: pointer; opacity: 0; transition: opacity .12s; }
+.wb:hover .wb-del, .wb.sel .wb-del, .wb-del:focus-visible { opacity: 1; }
+.wb-del:hover { background: #ef4444; }
 .ed-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .palette { display: grid; grid-template-columns: 1fr; gap: 2px; max-height: 620px; overflow-y: auto; }
 .pal-cat { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin: 10px 0 2px 8px; }
@@ -1937,7 +1940,10 @@ function renderCanvas(plan = null) {
     const d = widgetDef(w.type);
     const el = h('div', { class: 'wb' + (i === selWidget ? ' sel' : ''), title: d.name, 'data-i': String(i) },
       h('div', { class: 'wb-in' }, h('span', { class: 'wb-ico' }, rich(d.icon)), h('b', {}, d.name), h('small', {}, widgetSummary(w))),
-      h('span', { class: 'rz', title: 'Resize' }));
+      h('span', { class: 'rz', title: 'Resize' }),
+      h('button', { type: 'button', class: 'wb-del', title: t('s.js.remove'), 'aria-label': t('s.js.remove') + ': ' + d.name,
+        onpointerdown: (e) => e.stopPropagation(), // a press on the delete button must not start a drag
+        onclick: (e) => { e.stopPropagation(); p.widgets.splice(i, 1); tidyUpright(p); selWidget = -1; renderCanvas(); renderInspector(); changed(); } }, '×'));
     el.style.gridArea = `${at.y + 1} / ${at.x + 1} / span ${hh} / span ${ww}`;
     el.addEventListener('pointerdown', (e) => startDrag(e, w, i, e.target.classList.contains('rz') ? 'resize' : 'move'));
 
