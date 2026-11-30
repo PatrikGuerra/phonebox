@@ -632,7 +632,7 @@ final class LayoutPanel extends LinearLayout {
             skySub.setText(wx == null ? "" : wx.optString("city", ""));
             float density = activity.getResources().getDisplayMetrics().density;
             int width = (int)((box.getWidth() - box.getPaddingLeft() - box.getPaddingRight()) / density), height = (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / density); if (width <= 0) width = 400;
-            boolean vertical = height > width * .9f; // the original switches to rows when the card is taller than wide
+            boolean vertical = widget.optInt("w", 12) <= 2; // as the editor's preview shows it: rows only when the widget is two grid columns wide
             int room = vertical ? height - 30 : width - 16, n = Math.max(3, Math.min(daily ? 7 : 12, room / (vertical ? 36 : 50))), step = n >= 10 ? 1 : daily ? 1 : 2;
             String key = n + ":" + vertical + ":" + (items == null ? "" : items.toString()); if (key.equals(skyKey)) return; skyKey = key; skyRow.removeAllViews();
             skyRow.setOrientation(vertical ? VERTICAL : HORIZONTAL);
