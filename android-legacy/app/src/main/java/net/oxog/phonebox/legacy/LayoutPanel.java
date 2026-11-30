@@ -488,6 +488,30 @@ final class LayoutPanel extends LinearLayout {
         void hand(Canvas canvas, float degrees, float tail, float length, float width, int color) { double a = Math.toRadians(degrees); float sx = (float)Math.sin(a), cy = (float)Math.cos(a); paint.setColor(color); paint.setStrokeWidth(width); canvas.drawLine(50 - tail * sx, 50 + tail * cy, 50 + length * sx, 50 - length * cy, paint); }
     }
 
+    /** The volume bar from the original's W.volume: a rounded track, filled white (grey when muted), dragged to set the level. Upright when taller than wide. */
+    private final class VolumeBar extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG); private final android.graphics.RectF r = new android.graphics.RectF(); int level; boolean muted, vertical, dragging; long lastSent; Card owner;
+        VolumeBar(Card card) { super(activity); owner = card; setClickable(true); }
+        @Override protected void onDraw(Canvas canvas) {
+            float rad = Math.min(getWidth(), getHeight()) / 2f; r.set(0, 0, getWidth(), getHeight()); paint.setColor(0x14ffffff); canvas.drawRoundRect(r, rad, rad, paint);
+            if (level <= 0) return; float f = level / 100f;
+            if (vertical) r.top = getHeight() - Math.max(2 * rad, getHeight() * f); else r.right = Math.max(2 * rad, getWidth() * f);
+            paint.setColor(muted ? 0xff5b6472 : colors.get("text", 0xffeef2f6)); canvas.drawRoundRect(r, rad, rad, paint);
+        }
+        @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+            if (!isEnabled()) return false;
+            int action = e.getAction();
+            if (action == android.view.MotionEvent.ACTION_DOWN || action == android.view.MotionEvent.ACTION_MOVE) {
+                dragging = true; getParent().requestDisallowInterceptTouchEvent(true); // the card's ScrollView must not steal the drag
+                float f = vertical ? 1 - e.getY() / getHeight() : e.getX() / getWidth(); level = Math.round(Math.max(0, Math.min(1, f)) * 100); muted = false; invalidate(); owner.volumeShown(level, false);
+                long now = android.os.SystemClock.elapsedRealtime(); if (now - lastSent > 150) { lastSent = now; activity.send("media-volume", "", "set", level, null); } // like the original's 80 ms debounce, kept light for USB
+                return true;
+            }
+            if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) { activity.send("media-volume", "", "set", level, null); dragging = false; return true; }
+            return true;
+        }
+    }
+
     private final class HistoryChart extends View {
         private final JSONArray metrics; private final Paint paint = new Paint(1); float radius;
         private final android.graphics.PathEffect[] patterns;
@@ -660,6 +684,7 @@ final class LayoutPanel extends LinearLayout {
             if (type.equals("media") || type.equals("media-remote") || type.equals("media-seek")) initMedia();
             if (type.equals("weather") || type.equals("forecast") || type.equals("sun") || type.equals("air") || type.equals("moon") || type.equals("calendar")) initSky(scale);
             if (type.equals("agenda") || type.equals("nextup")) initAgenda();
+            if (type.equals("volume")) initVolume();
             if (type.equals("inbox")) { Button clear = pageButton("Limpar"); clear.setContentDescription("Limpar notificações"); LayoutParams space = new LayoutParams(-1, -2); space.topMargin = activity.dp(6); box.addView(clear, space);
                 clear.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.queue("action:{\"kind\":\"inbox-clear\"}"); } }); }
             if (type.equals("trackpad")) { body.setText(options.optBoolean("control") ? "Arraste para mover\nToque para clicar\nDois dedos ou borda: rolar" : "Ative o controle no PC"); body.setGravity(Gravity.CENTER); body.setMinHeight(activity.dp(100)); if (options.optBoolean("control")) body.setOnTouchListener(new View.OnTouchListener() {
@@ -855,6 +880,33 @@ final class LayoutPanel extends LinearLayout {
             if (boldFirstLine) text.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, summary.length(), 0);
             if (details.length() > 0) text.setSpan(new android.text.style.ForegroundColorSpan(colors.get("mutedText", 0xff8a94a3)), text.length() - details.length(), text.length(), 0);
             meta.setText(text);
+        }
+        // ---- volume, after the original's W.volume (widgets/pc.js): title, the bar with its value, then mute, − and +
+        VolumeBar volBar; TextView volValue; LinearLayout volRow; Button volMute, volDown, volUp; Boolean volVertical;
+        void initVolume() {
+            content.removeAllViews(); skyHeader(options.optString("title", "").length() > 0 ? options.optString("title") : "Volume", 0xff8a94a3);
+            volRow = new LinearLayout(activity); volRow.setGravity(Gravity.CENTER); LayoutParams rs = new LayoutParams(-1, 0, 1); rs.topMargin = activity.dp(6); content.addView(volRow, rs);
+            volBar = new VolumeBar(this); volValue = pageText("--", 20, 0xffedf5ff, false); volValue.setGravity(Gravity.CENTER);
+            LinearLayout buttons = new LinearLayout(activity); buttons.setGravity(Gravity.CENTER); LayoutParams bs = new LayoutParams(-1, -2); bs.topMargin = activity.dp(8); content.addView(buttons, bs);
+            volMute = roundAction(buttons, "", "mute"); activity.configuredIcon(volMute, "lucide:volume-x", colors.get("text", 0xffeef2f6)); if (volMute.getText().length() == 0) volMute.setText("×"); volMute.setContentDescription("Silenciar");
+            volDown = roundAction(buttons, "−", "down"); volDown.setContentDescription("Diminuir volume"); volUp = roundAction(buttons, "+", "up"); volUp.setContentDescription("Aumentar volume");
+        }
+        Button roundAction(LinearLayout row, String text, final String op) {
+            Button b = activity.actionButton(text); b.setTextSize(18); activity.roundButton(b, 0x14ffffff); int size = activity.dp(42); LayoutParams s = new LayoutParams(size, size); if (row.getChildCount() > 0) s.leftMargin = activity.dp(8); row.addView(b, s);
+            b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send("media-volume", "", op, null, null); } }); return b;
+        }
+        void volumeShown(int level, boolean muted) { volValue.setText(muted ? "mudo" : level + "%"); }
+        void renderVolume(JSONObject data) {
+            boolean vertical = box.getHeight() > box.getWidth() * 1.15f; // same test as the original
+            if (volVertical == null || volVertical != vertical) {
+                volVertical = vertical; volRow.removeAllViews(); volRow.setOrientation(vertical ? VERTICAL : HORIZONTAL); volBar.vertical = vertical;
+                if (vertical) { volRow.addView(volValue, new LayoutParams(-2, -2)); LayoutParams b = new LayoutParams(activity.dp(56), 0, 1); b.topMargin = activity.dp(8); volRow.addView(volBar, b); } // column-reverse: value above the bar
+                else { volRow.addView(volBar, new LayoutParams(0, activity.dp(26), 1)); LayoutParams v = new LayoutParams(-2, -2); v.leftMargin = activity.dp(10); volRow.addView(volValue, v); }
+            }
+            JSONObject a = data.optJSONObject("audio"); boolean available = a != null && a.optBoolean("canControl", true) && !a.isNull("volume");
+            volBar.setEnabled(available); volMute.setEnabled(available); volDown.setEnabled(available); volUp.setEnabled(available);
+            if (a == null || a.isNull("volume")) { volValue.setText("n/d"); volBar.level = 0; volBar.invalidate(); return; }
+            if (!volBar.dragging) { volBar.level = Math.max(0, Math.min(100, a.optInt("volume"))); volBar.muted = a.optBoolean("muted"); volBar.invalidate(); volumeShown(volBar.level, volBar.muted); }
         }
         // ---- agenda and next up, after the original's W.agenda and W.nextup (widgets/pc.js)
         LinearLayout agendaList; TextView nuWhen, nuTitle, nuMeta; Bar nuBar; LayoutParams nuSpace;
@@ -1180,6 +1232,7 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("stat")) { renderStat(data); return; }
             else if (type.equals("weather") || type.equals("forecast") || type.equals("sun") || type.equals("air") || type.equals("moon") || type.equals("calendar")) { renderSky(data); return; }
             else if (type.equals("agenda") || type.equals("nextup")) { renderAgenda(data); return; }
+            else if (type.equals("volume")) { renderVolume(data); return; }
             else if (type.equals("stat") || type.equals("gauge") || type.equals("chart")) {
                 String metric = options.optString("metric", "cpu"); if (type.equals("chart")) metric = chartMetrics.optString(0, "");
                 if (!type.equals("chart")) caption.setText(metric.toUpperCase(java.util.Locale.US)); value = metric.length() == 0 ? "Métricas indisponíveis" : metric(pc, gpu, data, metric);

@@ -454,6 +454,11 @@ class BridgeTest(unittest.TestCase):
             self.assertEqual(api.call_count, 1)
             bridge.execute('action:{"kind":"media-volume","op":"mute"}', [], {}, [], layout=layout)
             self.assertEqual(api.call_args.args[0], '/api/volume?op=mute')
+            volume_page = {"pages": [{"id": "audio", "widgets": [{"type": "volume"}]}]}
+            bridge.execute('action:{"kind":"media-volume","op":"up"}', [], {}, [], layout=volume_page)
+            self.assertEqual(api.call_args.args[0], '/api/volume?op=up')
+            with self.assertRaises(ValueError):
+                bridge.execute('action:{"kind":"media-volume","op":"max"}', [], {}, [], layout=volume_page)
 
     def test_weather_captures_optional_daily_and_feels_like(self):
         weather = bridge.Weather()
