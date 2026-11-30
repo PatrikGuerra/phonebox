@@ -1150,8 +1150,11 @@ final class LayoutPanel extends LinearLayout {
         }
         android.widget.PopupWindow procDialog; LinearLayout procRows; boolean procByCpu;
         /** In-app sheet in the panel's own style (dim backdrop, dark card, metric-colored title), not a system dialog. */
+        long procAsked;
+        /** The bridge sends the list for 30 s per request; an open sheet asks again before that runs out. */
+        void askProcesses() { procAsked = android.os.SystemClock.elapsedRealtime(); activity.queue("action:{\"kind\":\"procs\"}"); }
         void showProcesses(boolean byCpu) {
-            procByCpu = byCpu; activity.queue("action:{\"kind\":\"procs\"}"); // the bridge sends the list for the next 30 s
+            procByCpu = byCpu; askProcesses();
             android.widget.FrameLayout dim = new android.widget.FrameLayout(activity); dim.setBackgroundColor(0xb3000000);
             LinearLayout sheet = new LinearLayout(activity); sheet.setOrientation(VERTICAL); int pad = activity.dp(16); sheet.setPadding(pad, activity.dp(12), pad, pad);
             android.graphics.drawable.GradientDrawable card = new android.graphics.drawable.GradientDrawable(); card.setColor(colors.get("surface", 0xff111316)); card.setCornerRadius(activity.dp(18)); card.setStroke(activity.dp(1), colors.get("border", 0xff26292e)); activity.background(sheet, card);
@@ -1173,8 +1176,8 @@ final class LayoutPanel extends LinearLayout {
             if (list != null) for (int i = 0; i < list.length(); i++) if (list.optJSONObject(i) != null) rows.add(list.optJSONObject(i));
             final String field = procByCpu ? "cpu" : "memMb";
             Collections.sort(rows, new Comparator<JSONObject>() { public int compare(JSONObject a, JSONObject b) { return Double.compare(b.optDouble(field, 0), a.optDouble(field, 0)); } });
+            if (rows.isEmpty()) { if (procRows.getChildCount() == 0) procRows.addView(pageText("Carregando...", 14, 0xff91a8be, false)); return; } // keep the last list while a new one is on its way
             String key = rows.toString() + procIcons.size(); if (key.equals(procRows.getTag())) return; procRows.setTag(key); procRows.removeAllViews(); // redraw when an icon arrives
-            if (rows.isEmpty()) { procRows.addView(pageText("Carregando...", 14, 0xff91a8be, false)); return; }
             double top = Math.max(procByCpu ? 1 : 64, rows.get(0).optDouble(field, 0)); int color = metricColor(procByCpu ? "cpu" : "ram");
             for (JSONObject p : rows) {
                 LinearLayout item = new LinearLayout(activity); item.setOrientation(VERTICAL); LayoutParams space = new LayoutParams(-1, -2); space.topMargin = activity.dp(8);
@@ -1190,7 +1193,7 @@ final class LayoutPanel extends LinearLayout {
             }
         }
         void refresh(JSONObject data) {
-            if (procDialog != null) { if (procDialog.isShowing()) fillProcesses(); else procDialog = null; }
+            if (procDialog != null) { if (procDialog.isShowing()) { fillProcesses(); if (android.os.SystemClock.elapsedRealtime() - procAsked > 20000) askProcesses(); } else procDialog = null; }
             bindProcessLink();
             if (type.equals("stack")) { if (stackChild != null) stackChild.refresh(data); return; }
             if (type.equals("html")) { if (html != null) html.refresh(data); return; }
