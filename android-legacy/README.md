@@ -46,3 +46,9 @@ Para compilar: `android/gradlew -p android-legacy assembleDebug lintDebug`. O wo
 O relógio usa a hora e o fuso informados pelo PC. Segundos e formato de 12 horas seguem as configurações globais; data, alinhamento e clima seguem o widget. O clima é consultado pela ponte, com cidade, condição, temperatura, sensação térmica e mínima/máxima quando disponíveis. Sem dados, o cartão mostra a indisponibilidade. Algumas opções, incluindo a linha de status, continuam indicadas pelo aviso de compatibilidade.
 
 O widget de reprodução mostra capa ou marcador, título, artista, posição e botões anterior/reproduzir/próxima. Quando o sistema informar suporte ao controle, oferece volume e mudo do PC. O volume é validado pela ponte entre 0 e 100; a busca de posição continua protegida contra troca de faixa. Em cartões menores o conteúdo pode ser rolado. A arte é uma miniatura enviada quando muda, não uma transmissão de tela. O controle e os dados dependem do suporte do agente e da aplicação de mídia no PC.
+
+## Botões nativos
+
+Os controles nativos usam a fábrica `MainActivity.actionButton`: texto e ícones centralizados, área mínima desejada de 48 dp, cores por página e estados normal, pressionado, focado e desativado. `CenteredIconSpan` mantém ícones vetoriais alinhados com a linha de texto; `ButtonRow` distribui um espaço mínimo de 6 dp entre controles adjacentes sem descartar margens já definidas. Ícones sem nome conhecido mantêm o texto. O feedback de envio e o bloqueio temporário descritos em [usabilidade.md](docs/usabilidade.md) continuam ativos.
+
+O tamanho efetivo depende do espaço imposto pelo layout; cartões pequenos podem exigir rolagem. Caixas de diálogo do sistema e conteúdo do widget HTML usam seus próprios controles. O painel original transmitido também mantém a aparência do navegador.
