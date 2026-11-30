@@ -177,6 +177,28 @@ final class LayoutPanel extends LinearLayout {
         pageIndex = (index + pages.size()) % pages.size(); selectedId = pages.get(pageIndex).optString("id");
         activity.getSharedPreferences("legacy", 0).edit().putString("page", selectedId).apply(); rebuild();
         if (payload != null) for (Card card : cards) card.refresh(payload);
+        showPageBadge();
+    }
+
+    private android.widget.PopupWindow pageBadge;
+    private final Runnable hideBadge = new Runnable() { public void run() { if (pageBadge != null) try { pageBadge.dismiss(); } catch (RuntimeException ignored) { } pageBadge = null; } };
+    private final Runnable fadeBadge = new Runnable() { public void run() {
+        if (pageBadge == null) return; android.view.animation.AnimationSet out = new android.view.animation.AnimationSet(true);
+        out.addAnimation(new android.view.animation.TranslateAnimation(0, 0, 0, -activity.dp(30))); out.addAnimation(new android.view.animation.AlphaAnimation(1, 0)); out.setDuration(250); out.setFillAfter(true);
+        pageBadge.getContentView().startAnimation(out); handler.postDelayed(hideBadge, 250); } };
+    /** A short badge that slides down from the top with the page icon and name, so a swipe shows where it landed. */
+    private void showPageBadge() {
+        handler.removeCallbacks(fadeBadge); handler.removeCallbacks(hideBadge); hideBadge.run(); if (getWindowToken() == null) return;
+        JSONObject page = pages.get(pageIndex); TextView badge = activity.text(page.optString("title", page.optString("id")), 15, colors.get("text", 0xffeef2f6), true);
+        badge.setSingleLine(true); badge.setGravity(Gravity.CENTER_VERTICAL); badge.setPadding(activity.dp(16), activity.dp(8), activity.dp(18), activity.dp(8));
+        android.graphics.drawable.Drawable icon = activity.lucide(page.optString("icon", ""), activity.dp(18), colors.get("icon", accent));
+        if (icon != null) { if (icon.getBounds().isEmpty()) icon.setBounds(0, 0, activity.dp(18), activity.dp(18)); badge.setCompoundDrawables(icon, null, null, null); badge.setCompoundDrawablePadding(activity.dp(8)); }
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(); bg.setColor(0xf2181b20); bg.setCornerRadius(activity.dp(20)); bg.setStroke(activity.dp(1), 0x24ffffff); activity.background(badge, bg);
+        pageBadge = new android.widget.PopupWindow(badge, -2, -2, false); pageBadge.setTouchable(false);
+        pageBadge.showAtLocation(this, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, activity.dp(16));
+        android.view.animation.AnimationSet in = new android.view.animation.AnimationSet(true);
+        in.addAnimation(new android.view.animation.TranslateAnimation(0, 0, -activity.dp(30), 0)); in.addAnimation(new android.view.animation.AlphaAnimation(0, 1)); in.setDuration(220); badge.startAnimation(in);
+        handler.postDelayed(fadeBadge, 1300);
     }
 
     private void selectId(String id) { for (int i = 0; i < pages.size(); i++) if (pages.get(i).optString("id").equals(id)) { select(i); return; } }
