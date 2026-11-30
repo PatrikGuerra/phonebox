@@ -17,7 +17,21 @@ public sealed class AppearanceTests
     {
         var config = store.Get();
         Assert.Null(config.Display.Appearance);
-        Assert.All(config.Pages, p => { Assert.Null(p.Appearance); Assert.All(p.Widgets!, w => Assert.Null(w.Appearance)); });
+        Assert.All(config.Pages, p => { Assert.Null(p.Appearance); Assert.Null(p.Palette); Assert.All(p.Widgets!, w => Assert.Null(w.Appearance)); });
+    });
+
+    [Fact]
+    public void PagePaletteIsValidatedAndSentToThePanel() => WithConfig("""
+        {"pages":[{"id":"p","title":"P","palette":{"background":"#aBc123","icon":"url(evil)","chart1":"#223344"},"widgets":[]}]}
+        """, store =>
+    {
+        var page = store.Get().Pages.Single();
+        Assert.Equal("#ABC123", page.Palette!.Background);
+        Assert.Null(page.Palette.Icon);
+        Assert.Equal("#223344", page.Palette.Chart1);
+        var publicJson = JsonSerializer.SerializeToElement(store.Get().ToPublic(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.Equal("#ABC123", publicJson.GetProperty("pages")[0].GetProperty("palette").GetProperty("background").GetString());
+        Assert.Null(publicJson.GetProperty("pages")[0].GetProperty("palette").GetProperty("icon").GetString());
     });
 
     [Fact]

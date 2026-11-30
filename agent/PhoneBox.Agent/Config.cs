@@ -119,7 +119,7 @@ public sealed class AgentConfig
         wallpaperRev = wallpaperRev?.ToString(System.Globalization.CultureInfo.InvariantCulture),
         pages = PagesFor(deviceId).Select(p => new
         {
-            p.Id, p.Title, p.Icon, p.Enabled, p.IdleSec, p.Appearance, p.PhotoBg, p.Upright,
+            p.Id, p.Title, p.Icon, p.Enabled, p.IdleSec, p.Appearance, p.Palette, p.PhotoBg, p.Upright,
             widgets = (p.Widgets ?? []).Select(w => new
             {
                 w.Id, w.Type, w.X, w.Y, w.W, w.H, w.Appearance, w.Upright,
@@ -524,6 +524,7 @@ public sealed class BridgeConfig
 public sealed class PageConfig
 {
     public AppearanceConfig? Appearance { get; set; }
+    public PagePalette? Palette { get; set; }
     public string Id { get; set; } = "";
     public string Title { get; set; } = "";
     [JsonConverter(typeof(IconJsonConverter))]
@@ -1247,6 +1248,7 @@ public sealed partial class ConfigStore(string path)
         {
             if (p is null) continue;
             p.Appearance?.Normalize();
+            p.Palette?.Normalize();
             var tpl = Catalog.Template(p.Template ?? p.Type);
             if ((p.Widgets is null || p.Widgets.Count == 0) && tpl is not null)
             {
