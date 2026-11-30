@@ -246,7 +246,7 @@ public class MainActivity extends Activity {
         if (lucideIcons == null) try { lucideIcons = new LucideIcons(this); } catch (Exception e) { lucideUnavailable = true; return; }
         android.graphics.drawable.Drawable drawable = lucideIcons.icon(configured, dp(20), color);
         if (drawable != null) {
-            CharSequence label = button.getText(); android.text.SpannableStringBuilder value = new android.text.SpannableStringBuilder("\ufffc  ");
+            CharSequence label = button.getText(); android.text.SpannableStringBuilder value = new android.text.SpannableStringBuilder(label.length() == 0 ? "\ufffc" : "\ufffc  ");
             value.setSpan(new CenteredIconSpan(drawable), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); value.append(label);
             button.setText(value); button.setContentDescription(label); button.setGravity(Gravity.CENTER);
         }

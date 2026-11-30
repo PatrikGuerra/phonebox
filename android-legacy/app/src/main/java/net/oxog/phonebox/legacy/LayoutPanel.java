@@ -349,7 +349,7 @@ final class LayoutPanel extends LinearLayout {
         boolean adjusting;
         JSONArray stackItems; int stackIndex; boolean stackPaused; long stackLast; Card stackChild; LinearLayout stackHost; TextView stackDots;
         TextView clockTime, clockDate, clockWeather;
-        TextView mediaPlaceholder, mediaArtist, mediaVolumeValue; SeekBar mediaVolume; Button mediaMute; boolean mediaVolumeDragging;
+        TextView mediaPlaceholder, mediaArtist, mediaVolumeValue; SeekBar mediaVolume; Button mediaMute; int mediaMuteIcon = -1; boolean mediaVolumeDragging;
         android.widget.ImageView mediaImage; SeekBar mediaSeek; TextView mediaTime, mediaTitle; Button mediaPlay; int mediaPlayIcon = -1; String mediaArt = "", mediaTrack = "", mediaPlayer = "", draggingTrack = ""; boolean mediaDragging; long mediaDuration;
         Card(JSONObject w) { this(w, false); }
         Card(JSONObject w, boolean nested) {
@@ -524,7 +524,7 @@ final class LayoutPanel extends LinearLayout {
             if (!type.equals("media-seek")) { LinearLayout row = new ButtonRow(activity); content.addView(row); for (final String op : new String[] {"prev", "playpause", "next"}) { Button b = pageButton(""); activity.icon(b, op.equals("prev") ? "previous" : op.equals("next") ? "next" : "play", op.equals("prev") ? "Faixa anterior" : op.equals("next") ? "Próxima faixa" : "Reproduzir", colors.get("icon", 0xffeaf4ff)); if (op.equals("playpause")) mediaPlay = b; row.addView(b, new LayoutParams(0, -2, 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, op, null, null); } }); } }
             if (type.equals("media")) {
                 LinearLayout volumeRow = new ButtonRow(activity); volumeRow.setGravity(Gravity.CENTER_VERTICAL); content.addView(volumeRow);
-                mediaMute = pageButton("Som"); mediaMute.setContentDescription("Ativar ou silenciar áudio do PC"); volumeRow.addView(mediaMute, new LayoutParams(activity.dp(64), -2));
+                mediaMute = pageButton(""); setMuteIcon(false); volumeRow.addView(mediaMute, new LayoutParams(activity.dp(64), -2));
                 mediaMute.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send("media-volume", "", "mute", null, null); } });
                 mediaVolume = new SeekBar(activity); mediaVolume.setBackgroundColor(android.graphics.Color.TRANSPARENT); mediaVolume.setMax(100); styleMediaSeek(mediaVolume, 48); mediaVolume.setContentDescription("Volume do computador"); volumeRow.addView(mediaVolume, new LayoutParams(0, activity.dp(48), 1));
                 mediaVolumeValue = pageText("--", 12, 0xff91a8be, false); mediaVolumeValue.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL); LayoutParams valueParams = new LayoutParams(activity.dp(32), -2); valueParams.leftMargin = activity.dp(6); volumeRow.addView(mediaVolumeValue, valueParams);
@@ -533,8 +533,14 @@ final class LayoutPanel extends LinearLayout {
         }
         String mediaClock(long ms) { long s = Math.max(0, ms / 1000); return String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60); }
         void setPlayingIcon(boolean playing) { int next = playing ? 1 : 0; if (mediaPlay != null && mediaPlayIcon != next) { mediaPlayIcon = next; activity.icon(mediaPlay, playing ? "pause" : "play", playing ? "Pausar" : "Reproduzir", colors.get("icon", 0xffeaf4ff)); } }
+        void setMuteIcon(boolean muted) {
+            int next = muted ? 1 : 0; if (mediaMute == null || mediaMuteIcon == next) return; mediaMuteIcon = next;
+            mediaMute.setText(""); activity.configuredIcon(mediaMute, muted ? "lucide:volume-x" : "lucide:volume-2", colors.get("icon", 0xffeaf4ff));
+            if (mediaMute.getText().length() == 0) mediaMute.setText(muted ? "Mudo" : "Som"); // fallback if the Lucide font fails to load
+            mediaMute.setContentDescription(muted ? "Áudio do PC mudo. Toque para ativar" : "Áudio do PC ativo. Toque para silenciar");
+        }
         void renderMedia(JSONObject data) {
-            if (mediaVolume != null) { JSONObject audio = data.optJSONObject("audio"); boolean available = audio != null && audio.optBoolean("canControl") && !audio.isNull("volume"); mediaVolume.setEnabled(available); mediaMute.setEnabled(available); if (available && !mediaVolumeDragging) { int volume = Math.max(0, Math.min(100, audio.optInt("volume"))); mediaVolume.setProgress(volume); mediaVolumeValue.setText(String.valueOf(volume)); mediaMute.setText(audio.optBoolean("muted") ? "Mudo" : "Som"); } else if (!available) mediaVolumeValue.setText("--"); }
+            if (mediaVolume != null) { JSONObject audio = data.optJSONObject("audio"); boolean available = audio != null && audio.optBoolean("canControl") && !audio.isNull("volume"); mediaVolume.setEnabled(available); mediaMute.setEnabled(available); if (available && !mediaVolumeDragging) { int volume = Math.max(0, Math.min(100, audio.optInt("volume"))); mediaVolume.setProgress(volume); mediaVolumeValue.setText(String.valueOf(volume)); setMuteIcon(audio.optBoolean("muted")); } else if (!available) mediaVolumeValue.setText("--"); }
             JSONObject m = data.optJSONObject("media"); boolean deck = !type.equals("media");
             if (deck) { JSONObject controls = data.optJSONObject("controls"); JSONArray players = controls == null ? null : controls.optJSONArray("media"); m = null; String chosen = options.optString("player", ""); if (players != null) for (int i = 0; i < players.length(); i++) { JSONObject candidate = players.optJSONObject(i); if (candidate != null && (chosen.length() == 0 || chosen.equals(candidate.optString("id")))) { m = candidate; break; } } }
             if (m == null) { mediaTrack = ""; mediaPlayer = ""; mediaDuration = 0; mediaTitle.setText(mediaArtist == null ? "Nenhuma mídia ativa" : "Nada em reprodução"); if (mediaArtist != null) mediaArtist.setText("Pressione reproduzir"); setPlayingIcon(false); mediaSeek.setEnabled(false); if (!mediaDragging) mediaSeek.setProgress(0); mediaTime.setText("0:00 / 0:00"); if (mediaImage != null) { mediaImage.setImageDrawable(null); mediaImage.setVisibility(GONE); mediaArt = ""; } return; }
