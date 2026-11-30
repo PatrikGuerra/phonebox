@@ -54,6 +54,7 @@ test('a downward drag in Phone view does not move a widget that runs onto tablet
 
 test('a width-only resize in Phone view keeps the saved height', async ({ page }) => {
   const { cell } = await openEditor(page);
+  await page.locator('#canvas .wb .rz').scrollIntoViewIfNeeded();
   await drag(page, centre(await page.locator('#canvas .wb .rz').boundingBox()), cell * 2, 0);
   expect(await saved(page)).toEqual({ x: 0, y: 4, w: 6, h: 4 });
 });
