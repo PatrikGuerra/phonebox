@@ -52,7 +52,7 @@ final class LayoutPanel extends LinearLayout {
         LinearLayout bar = new LinearLayout(a); navigation = bar; bar.setGravity(Gravity.CENTER_VERTICAL); addView(bar, new LayoutParams(-1, a.dp(48)));
         Button previous = a.actionButton("‹"); LayoutParams previousSpace = new LayoutParams(a.dp(54), -1); previousSpace.rightMargin = a.dp(6); bar.addView(previous, previousSpace);
         a.icon(previous, "back", "Página anterior");
-        title = a.text("PhoneBox", 17, 0xfff1f7ff, true); title.setGravity(Gravity.CENTER); title.setFocusable(true); title.setClickable(true); title.setOnClickListener(new OnClickListener() { public void onClick(View v) { showPagePicker(); } }); bar.addView(title, new LayoutParams(0, -1, 1));
+        title = a.text("PhoneBox", 17, 0xfff1f7ff, true); title.setGravity(Gravity.CENTER); title.setSingleLine(true); title.setEllipsize(android.text.TextUtils.TruncateAt.END); title.setFocusable(true); title.setClickable(true); title.setOnClickListener(new OnClickListener() { public void onClick(View v) { showPagePicker(); } }); bar.addView(title, new LayoutParams(0, -1, 1));
         Button next = a.actionButton("›"); LayoutParams nextSpace = new LayoutParams(a.dp(54), -1); nextSpace.leftMargin = a.dp(6); nextSpace.rightMargin = a.dp(6); bar.addView(next, nextSpace);
         a.icon(next, "forward", "Próxima página");
         Button dashboard = a.actionButton("Painel completo"); bar.addView(dashboard, new LayoutParams(a.dp(130), -1));
@@ -88,8 +88,8 @@ final class LayoutPanel extends LinearLayout {
         long epoch = data.optLong("epochMs", 0); if (epoch > 0 && epoch != hostEpoch) { hostEpoch = epoch; hostElapsed = android.os.SystemClock.elapsedRealtime(); hostOffset = data.optInt("utcOffsetMs", 0); }
         JSONObject pc = data.optJSONObject("pc"), graphics = pc == null ? null : pc.optJSONObject("gpu");
         if (pc != null) { sample(cpu, pc.optDouble("cpu", Double.NaN)); sample(gpu, graphics == null ? Double.NaN : graphics.optDouble("util", Double.NaN));
-            double total = pc.optDouble("ramTotalGb", 0); sample(ram, total > 0 ? pc.optDouble("ramUsedGb", 0) * 100 / total : Double.NaN);
-            sample(down, pc.optDouble("netDownBps", 0) / 1024); sample(up, pc.optDouble("netUpBps", 0) / 1024); }
+            double total = pc.optDouble("ramTotalGb", Double.NaN); sample(ram, total > 0 ? pc.optDouble("ramUsedGb", Double.NaN) * 100 / total : Double.NaN);
+            sample(down, pc.optDouble("netDownBps", Double.NaN) / 1024); sample(up, pc.optDouble("netUpBps", Double.NaN) / 1024); }
         JSONObject layout = data.optJSONObject("layout");
         if (layout != null) {
             String incoming = layout.optString("revision", "");
@@ -216,7 +216,7 @@ final class LayoutPanel extends LinearLayout {
         else if (color == 0xff91a8be || color == 0xffb6c7d7) color = colors.get("mutedText", color);
         return activity.text(value, size, color, bold);
     }
-    private Button pageButton(String value) { Button button = activity.actionButton(value); activity.styleButton(button, colors); return button; }
+    private Button pageButton(String value) { Button button = activity.actionButton(value); activity.styleButton(button, colors); button.setMinHeight(activity.dp(48)); button.setSingleLine(false); return button; }
     private int chartColor(int index) { int fallback = index == 0 ? accent : index == 1 ? 0xff80b9ff : index == 2 ? 0xffffbe68 : index == 3 ? 0xffc084fc : 0xfffb7185; return colors.get("chart" + (index + 1), fallback); }
 
     private String compatibility(String type, JSONObject options) {
@@ -307,16 +307,18 @@ final class LayoutPanel extends LinearLayout {
 
     private final class HistoryChart extends View {
         private final JSONArray metrics; private final Paint paint = new Paint(1);
-        HistoryChart(JSONArray m) { super(activity); metrics = m; }
+        private final android.graphics.PathEffect[] patterns;
+        HistoryChart(JSONArray m) { super(activity); metrics = m; float d = activity.getResources().getDisplayMetrics().density; patterns = new android.graphics.PathEffect[] { null, new android.graphics.DashPathEffect(new float[] {8*d, 4*d}, 0), new android.graphics.DashPathEffect(new float[] {2*d, 3*d}, 0), new android.graphics.DashPathEffect(new float[] {8*d, 3*d, 2*d, 3*d}, 0), new android.graphics.DashPathEffect(new float[] {2*d, 3*d, 2*d, 3*d, 8*d, 3*d}, 0) }; }
         private ArrayList<Float> values(String metric) { return metric.equals("gpu") ? gpu : metric.equals("ram") ? ram : metric.equals("down") ? down : metric.equals("up") ? up : cpu; }
         @Override protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas); paint.setColor(0xff34495d); paint.setStrokeWidth(activity.dp(1)); canvas.drawLine(0, getHeight() / 2, getWidth(), getHeight() / 2, paint);
+            super.onDraw(canvas); paint.setPathEffect(null); paint.setStyle(Paint.Style.STROKE); paint.setColor(0xff34495d); paint.setStrokeWidth(activity.dp(1)); canvas.drawLine(0, getHeight() / 2, getWidth(), getHeight() / 2, paint);
             float networkScale = 1;
-            for (int k = 0; k < Math.min(5, metrics.length()); k++) { String metric = metrics.optString(k, "cpu"); if (metric.equals("down") || metric.equals("up")) for (float v : values(metric)) if (!Float.isNaN(v)) networkScale = Math.max(networkScale, v); }
+            for (int k = 0; k < Math.min(5, metrics.length()); k++) { String metric = metrics.optString(k, "cpu"); if (metric.equals("down") || metric.equals("up")) for (float v : values(metric)) if (!Float.isNaN(v) && !Float.isInfinite(v)) networkScale = Math.max(networkScale, v); }
             for (int k = 0; k < Math.min(5, metrics.length()); k++) { String metric = metrics.optString(k, "cpu"); ArrayList<Float> history = values(metric); float scale = metric.equals("down") || metric.equals("up") ? networkScale : 100;
-                paint.setColor(chartColor(k)); paint.setStrokeWidth(activity.dp(2));
-                for (int i = 1; i < history.size(); i++) { float a = history.get(i - 1), b = history.get(i); if (!Float.isNaN(a) && !Float.isNaN(b)) canvas.drawLine((i - 1) * getWidth() / 59f, getHeight() * (1 - Math.min(1, a / scale)), i * getWidth() / 59f, getHeight() * (1 - Math.min(1, b / scale)), paint); }
+                paint.setColor(chartColor(k)); paint.setStrokeWidth(activity.dp(2)); paint.setPathEffect(patterns[k]); android.graphics.Path line = new android.graphics.Path(); boolean connected = false;
+                for (int i = 0; i < history.size(); i++) { float v = history.get(i); if (Float.isNaN(v) || Float.isInfinite(v)) { connected = false; continue; } float x = i * getWidth() / 59f, y = getHeight() * (1 - Math.max(0, Math.min(1, v / scale))); if (connected) line.lineTo(x, y); else { line.moveTo(x, y); connected = true; } } canvas.drawPath(line, paint);
             }
+            paint.setPathEffect(null);
         }
     }
 
@@ -329,6 +331,7 @@ final class LayoutPanel extends LinearLayout {
         String contentKey = "";
         HistoryChart chart;
         JSONArray chartMetrics;
+        final ArrayList<TextView> chartLegend = new ArrayList<TextView>();
         LegacyHtmlWidget html;
         long timerUntil;
         int timerSeconds;
@@ -351,7 +354,7 @@ final class LayoutPanel extends LinearLayout {
             box = new LinearLayout(activity); box.setOrientation(VERTICAL); box.setPadding(activity.dp(padding), activity.dp(padding), activity.dp(padding), activity.dp(padding)); activity.background(box, surface);
             String details = compatibility(type, options); if (insideStack && type.equals("note")) details = details.length() == 0 ? "Edição de nota dentro do Stack ainda não é suportada pelo agente" : details + "; edição de nota dentro do Stack indisponível"; final String warning = details;
             String captionText = options.optString("title", ""); if (captionText.length() == 0) captionText = options.optString("label", ""); if (captionText.length() == 0) captionText = label(type);
-            caption = pageText(captionText + (warning.length() > 0 ? "  [!]" : ""), 11, colors.get("title", accent), true); box.addView(caption);
+            caption = pageText(captionText + (warning.length() > 0 ? "  [!]" : ""), 12, colors.get("title", accent), true); box.addView(caption);
             String iconKind = type.equals("clock") || type.equals("analog") ? "clock" : type.equals("media") || type.equals("media-remote") ? "media" : type.equals("stat") || type.equals("gauge") ? options.optString("metric", "cpu") : type.equals("gpu") ? "gpu" : "";
             if (iconKind.equals("clock") || iconKind.equals("media") || iconKind.equals("cpu") || iconKind.equals("gpu") || iconKind.equals("ram") || iconKind.equals("net")) { caption.setCompoundDrawablePadding(activity.dp(6)); caption.setCompoundDrawables(new PanelIcon(iconKind, colors.get("icon", accent), activity.dp(16)), null, null, null); }
             if (warning.length() > 0) { caption.setContentDescription(captionText + ". Compatibilidade: " + warning); caption.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Compatibilidade").setMessage(warning).setPositiveButton("OK", null).show(); } }); }
@@ -366,7 +369,7 @@ final class LayoutPanel extends LinearLayout {
                     public void go(String page) { selectId(page); }
                 }); box.addView(html, new LayoutParams(-1, 0, 1));
             } else if (type.equals("html")) body.setText("Páginas externas exigem Android 7 ou superior.");
-            float scale = scaleValue instanceof Number ? Math.max(50, Math.min(200, ((Number)scaleValue).intValue())) / 100f : 1f; caption.setTextSize(11 * scale); body.setTextSize(15 * scale);
+            float scale = scaleValue instanceof Number ? Math.max(50, Math.min(200, ((Number)scaleValue).intValue())) / 100f : 1f; caption.setTextSize(12 * scale); body.setTextSize(15 * scale);
             if (type.equals("stat") || type.equals("gauge")) { String metric = options.optString("metric", "cpu"); body.setTextSize((metric.equals("net") || metric.equals("down") || metric.equals("up") ? 15 : 20) * scale); } else if (type.equals("clock")) body.setTextSize(18 * scale);
             if (fontValue instanceof String) { String font = (String)fontValue; android.graphics.Typeface face = font.equals("mono") ? android.graphics.Typeface.MONOSPACE : font.equals("serif") ? android.graphics.Typeface.SERIF : font.equals("condensed") ? android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL) : android.graphics.Typeface.SANS_SERIF; body.setTypeface(face); caption.setTypeface(face, android.graphics.Typeface.BOLD); }
             if (type.equals("chart")) {
@@ -374,11 +377,12 @@ final class LayoutPanel extends LinearLayout {
                 if (metrics == null || metrics.length() == 0) chartMetrics.put("cpu");
                 else for (int i = 0; i < metrics.length() && chartMetrics.length() < 5; i++) { String metric = metrics.optString(i, ""); if ((",cpu,gpu,ram,down,up,").contains("," + metric + ",")) chartMetrics.put(metric); }
                 chart = new HistoryChart(chartMetrics); content.addView(chart, new LayoutParams(-1, activity.dp(60)));
+                if (chartMetrics.length() > 2) content.addView(pageText("Role para ver todas as legendas", 11, 0xff91a8be, false));
                 LinearLayout legend = new LinearLayout(activity); legend.setOrientation(VERTICAL); content.addView(legend); boolean network = false;
                 for (int i = 0; i < chartMetrics.length(); i++) {
                     String metric = chartMetrics.optString(i, "cpu"); boolean isNetwork = metric.equals("up") || metric.equals("down"); network |= isNetwork;
                     String label = metric.equals("down") ? "DOWNLOAD" : metric.equals("up") ? "UPLOAD" : metric.toUpperCase(java.util.Locale.US);
-                    TextView item = activity.text("● " + label + (isNetwork ? " KiB/s" : " %"), 10, chartColor(i), true); legend.addView(item, new LayoutParams(-1, -2));
+                    TextView item = activity.text("", 12, chartColor(i), true); item.setTag(label); chartLegend.add(item); legend.addView(item, new LayoutParams(-1, -2));
                 }
                 if (network) content.addView(pageText("Rede: escala compartilhada", 9, 0xffb6c7d7, false));
             }
@@ -399,9 +403,9 @@ final class LayoutPanel extends LinearLayout {
                 timerSeconds = prefs.getInt(key + ":left", initial); timerUntil = prefs.getLong(key + ":end", 0);
                 if (timerUntil > android.os.SystemClock.elapsedRealtime() + 10800000L) { timerUntil = 0; timerSeconds = initial; }
                 LinearLayout row = new LinearLayout(activity); content.addView(row);
-                Button start = pageButton("Iniciar / pausar"); row.addView(start, new LayoutParams(0, activity.dp(48), 1));
+                Button start = pageButton("Iniciar / pausar"); row.addView(start, new LayoutParams(0, -2, 1));
                 start.setOnClickListener(new OnClickListener() { public void onClick(View v) { if (timerUntil == 0 && timerSeconds > 0) timerUntil = android.os.SystemClock.elapsedRealtime() + timerSeconds * 1000L; else timerUntil = 0; saveTimer(); tick(); } });
-                Button reset = pageButton("Reiniciar"); row.addView(reset, new LayoutParams(0, activity.dp(48), 1));
+                Button reset = pageButton("Reiniciar"); row.addView(reset, new LayoutParams(0, -2, 1));
                 reset.setOnClickListener(new OnClickListener() { public void onClick(View v) { timerUntil = 0; timerSeconds = Math.max(1, Math.min(180, options.optInt("focus", type.equals("pomodoro") ? 25 : 5))) * 60; saveTimer(); tick(); } });
                 tick();
             }
@@ -410,9 +414,9 @@ final class LayoutPanel extends LinearLayout {
                 stopwatchStart = prefs.getLong(timerKey() + ":start", 0); stopwatchElapsed = prefs.getLong(timerKey() + ":elapsed", 0);
                 if (stopwatchStart > android.os.SystemClock.elapsedRealtime()) stopwatchStart = 0;
                 LinearLayout row = new LinearLayout(activity); content.addView(row);
-                Button start = pageButton("Iniciar / pausar"); row.addView(start, new LayoutParams(0, activity.dp(48), 1));
+                Button start = pageButton("Iniciar / pausar"); row.addView(start, new LayoutParams(0, -2, 1));
                 start.setOnClickListener(new OnClickListener() { public void onClick(View v) { if (stopwatchStart == 0) stopwatchStart = android.os.SystemClock.elapsedRealtime(); else { stopwatchElapsed += android.os.SystemClock.elapsedRealtime() - stopwatchStart; stopwatchStart = 0; } saveStopwatch(); tick(); } });
-                Button reset = pageButton("Zerar"); row.addView(reset, new LayoutParams(0, activity.dp(48), 1));
+                Button reset = pageButton("Zerar"); row.addView(reset, new LayoutParams(0, -2, 1));
                 reset.setOnClickListener(new OnClickListener() { public void onClick(View v) { stopwatchStart = 0; stopwatchElapsed = 0; saveStopwatch(); tick(); } }); tick();
             }
         }
@@ -424,7 +428,7 @@ final class LayoutPanel extends LinearLayout {
             if (input == null && raw instanceof String) try { input = new JSONArray((String)raw); } catch (org.json.JSONException ignored) { }
             if (input == null) try { input = new JSONArray("[{\"type\":\"clock\"},{\"type\":\"weather\"},{\"type\":\"media\"}]"); } catch (org.json.JSONException ignored) { }
             stackItems = new JSONArray(); if (input != null) for (int i = 0; i < Math.min(12, input.length()); i++) { JSONObject child = input.optJSONObject(i); if (child == null || !child.optBoolean("enabled", true) || !child.optBoolean("active", true)) continue; String t = child.optString("type", ""); if (t.length() == 0 || t.equals("stack") || t.equals("command")) continue; try { JSONObject copy = new JSONObject(child.toString()); if (!copy.has("id")) copy.put("id", "card-" + i); stackItems.put(copy); } catch (org.json.JSONException ignored) { } }
-            content.removeAllViews(); LinearLayout nav = new LinearLayout(activity); content.addView(nav); Button prev = pageButton("‹"); prev.setContentDescription("Item anterior"); nav.addView(prev, new LayoutParams(0, activity.dp(48), 1)); Button next = pageButton("›"); next.setContentDescription("Próximo item"); nav.addView(next, new LayoutParams(0, activity.dp(48), 1)); final Button pause = pageButton("Pausar"); nav.addView(pause, new LayoutParams(0, activity.dp(48), 2));
+            content.removeAllViews(); LinearLayout nav = new LinearLayout(activity); content.addView(nav); Button prev = pageButton("‹"); prev.setContentDescription("Item anterior"); nav.addView(prev, new LayoutParams(0, -2, 1)); Button next = pageButton("›"); next.setContentDescription("Próximo item"); nav.addView(next, new LayoutParams(0, -2, 1)); final Button pause = pageButton("Pausar"); nav.addView(pause, new LayoutParams(0, -2, 2));
             prev.setOnClickListener(new OnClickListener() { public void onClick(View v) { rotateStack(-1); } }); next.setOnClickListener(new OnClickListener() { public void onClick(View v) { rotateStack(1); } }); pause.setOnClickListener(new OnClickListener() { public void onClick(View v) { stackPaused = !stackPaused; stackLast = android.os.SystemClock.elapsedRealtime(); pause.setText(stackPaused ? "Continuar" : "Pausar"); } });
             stackDots = pageText("", 11, accent, false); if (options.optBoolean("showDots", true)) content.addView(stackDots); stackHost = new LinearLayout(activity); stackHost.setOrientation(VERTICAL); content.addView(stackHost, new LayoutParams(-1, -2)); showStack();
         }
@@ -437,7 +441,7 @@ final class LayoutPanel extends LinearLayout {
             if (type.equals("media")) { mediaImage = new android.widget.ImageView(activity); mediaImage.setAdjustViewBounds(true); mediaImage.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER); content.addView(mediaImage, new LayoutParams(-1, activity.dp(36))); mediaImage.setVisibility(GONE); }
             mediaTime = pageText("--:-- / --:--", 12, 0xff91a8be, false); content.addView(mediaTime); mediaSeek = new SeekBar(activity); mediaSeek.setContentDescription("Posição da faixa"); mediaSeek.setMax(1000); content.addView(mediaSeek, new LayoutParams(-1, activity.dp(48)));
             mediaSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int progress, boolean fromUser) { if (fromUser) mediaTime.setText(mediaClock(mediaDuration * progress / 1000) + " / " + mediaClock(mediaDuration)); } public void onStartTrackingTouch(SeekBar b) { mediaDragging = true; draggingTrack = mediaTrack; } public void onStopTrackingTouch(SeekBar b) { mediaDragging = false; if (draggingTrack.equals(mediaTrack) && mediaDuration > 0) activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, "seek", mediaDuration * b.getProgress() / 1000, draggingTrack); } });
-            if (!type.equals("media-seek")) { LinearLayout row = new LinearLayout(activity); content.addView(row); for (final String op : new String[] {"prev", "playpause", "next"}) { Button b = pageButton(""); activity.icon(b, op.equals("prev") ? "previous" : op.equals("next") ? "next" : "play", op.equals("prev") ? "Faixa anterior" : op.equals("next") ? "Próxima faixa" : "Reproduzir", colors.get("icon", 0xffeaf4ff)); if (op.equals("playpause")) mediaPlay = b; row.addView(b, new LayoutParams(0, activity.dp(48), 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, op, null, null); } }); } }
+            if (!type.equals("media-seek")) { LinearLayout row = new LinearLayout(activity); content.addView(row); for (final String op : new String[] {"prev", "playpause", "next"}) { Button b = pageButton(""); activity.icon(b, op.equals("prev") ? "previous" : op.equals("next") ? "next" : "play", op.equals("prev") ? "Faixa anterior" : op.equals("next") ? "Próxima faixa" : "Reproduzir", colors.get("icon", 0xffeaf4ff)); if (op.equals("playpause")) mediaPlay = b; row.addView(b, new LayoutParams(0, -2, 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, op, null, null); } }); } }
         }
         String mediaClock(long ms) { long s = Math.max(0, ms / 1000); return String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60); }
         void setPlayingIcon(boolean playing) { int next = playing ? 1 : 0; if (mediaPlay != null && mediaPlayIcon != next) { mediaPlayIcon = next; activity.icon(mediaPlay, playing ? "pause" : "play", playing ? "Pausar" : "Reproduzir", colors.get("icon", 0xffeaf4ff)); } }
@@ -466,6 +470,7 @@ final class LayoutPanel extends LinearLayout {
         void refresh(JSONObject data) {
             if (type.equals("stack")) { if (stackChild != null) stackChild.refresh(data); return; }
             if (type.equals("html")) { if (html != null) html.refresh(data); return; }
+            if (chart != null) updateChartLegend(data);
             JSONObject pc = data.optJSONObject("pc"), gpu = pc == null ? null : pc.optJSONObject("gpu"), media = data.optJSONObject("media");
             String value = null;
             if (type.equals("clock")) { value = data.optString("clock", "--:--"); if (options.optBoolean("weather", false)) { JSONObject wx = data.optJSONObject("weather"); if (wx != null) value += "\n" + wx.optString("city") + "  " + wx.optString("temperature") + " °C"; } }
@@ -536,6 +541,24 @@ final class LayoutPanel extends LinearLayout {
                 LinearLayout row = new LinearLayout(activity); content.addView(row); addCommand(row, "‹", "media", "", "prev"); addCommand(row, "▶ / ❚❚", "media", "", "playpause"); addCommand(row, "›", "media", "", "next");
             }
         }
+        void updateChartLegend(JSONObject data) {
+            JSONObject pc = data.optJSONObject("pc"), graphics = pc == null ? null : pc.optJSONObject("gpu");
+            String[] patterns = {"────", "- - -", "····", "- · -", "·· — ··"};
+            for (int i = 0; i < chartLegend.size(); i++) {
+                String metric = chartMetrics.optString(i, "cpu"); double value = Double.NaN;
+                if (pc != null) {
+                    if (metric.equals("cpu")) value = pc.optDouble("cpu", Double.NaN);
+                    else if (metric.equals("gpu") && graphics != null) value = graphics.optDouble("util", Double.NaN);
+                    else if (metric.equals("ram")) { double total = pc.optDouble("ramTotalGb", Double.NaN); if (total > 0) value = pc.optDouble("ramUsedGb", Double.NaN) * 100 / total; }
+                    else if (metric.equals("down")) value = pc.optDouble("netDownBps", Double.NaN) / 1024;
+                    else if (metric.equals("up")) value = pc.optDouble("netUpBps", Double.NaN) / 1024;
+                }
+                boolean network = metric.equals("down") || metric.equals("up"); String label = String.valueOf(chartLegend.get(i).getTag());
+                String formatted = Double.isNaN(value) || Double.isInfinite(value) ? "--" : String.format(java.util.Locale.US, network ? "%.1f" : "%.0f", value);
+                chartLegend.get(i).setText(patterns[i] + "  " + label + "  " + formatted + (network ? " KiB/s" : " %"));
+                chartLegend.get(i).setContentDescription(label + ": " + formatted + (network ? " kibibytes por segundo" : " por cento") + ", linha " + (i + 1));
+            }
+        }
         String privacyValue(JSONObject privacy, String key) { return privacy == null || privacy.isNull(key) ? "indisponível" : privacy.optBoolean(key) ? "em uso" : "livre"; }
         void renderHa(JSONObject data) {
             JSONObject ha = data.optJSONObject("ha"); String key = String.valueOf(ha) + options.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
@@ -556,7 +579,7 @@ final class LayoutPanel extends LinearLayout {
             content.addView(pageText("MQTT: " + (mqtt == null ? "indisponível" : mqtt.optString("state", "indisponível")), 12, 0xff91a8be, false));
             for (String raw : options.optString("keys", "").split(",")) { String id = raw.trim(); if (id.length() == 0) continue; JSONObject item = pushed == null ? null : pushed.optJSONObject(id); Object v = item == null ? null : item.opt("data"); if (v instanceof JSONObject) v = ((JSONObject)v).opt("value"); content.addView(pageText(id + ": " + (v == null || v == JSONObject.NULL ? "--" : String.valueOf(v)), 13, 0xffedf5ff, false)); }
             String selected = "," + options.optString("actions", "").replace(" ", "") + ",";
-            if (options.optBoolean("control") && actions != null) for (int i = 0; i < actions.length(); i++) { final JSONObject a = actions.optJSONObject(i); if (a == null || !selected.contains("," + a.optString("id") + ",")) continue; LinearLayout row = new LinearLayout(activity); content.addView(row); Button b = pageButton(a.optString("name", a.optString("id"))); row.addView(b, new LayoutParams(-1, activity.dp(48)));
+            if (options.optBoolean("control") && actions != null) for (int i = 0; i < actions.length(); i++) { final JSONObject a = actions.optJSONObject(i); if (a == null || !selected.contains("," + a.optString("id") + ",")) continue; LinearLayout row = new LinearLayout(activity); content.addView(row); Button b = pageButton(a.optString("name", a.optString("id"))); row.addView(b, new LayoutParams(-1, -2));
                 b.setOnClickListener(new OnClickListener() { public void onClick(View v) { mqttAction(a); } }); }
         }
         void mqttAction(final JSONObject action) {
@@ -570,7 +593,7 @@ final class LayoutPanel extends LinearLayout {
             String key = type + String.valueOf(items); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
             if (type.equals("system-keys")) { LinearLayout row = new LinearLayout(activity); content.addView(row); addCommand(row, "Bloquear", "system", "", "lock"); row = new LinearLayout(activity); content.addView(row); addCommand(row, "Desligar tela", "system", "", "monitor-off"); return; }
             if (items != null) for (int i = 0; i < items.length(); i++) { JSONObject item = items.optJSONObject(i); if (item == null) continue; final String id = item.optString("id");
-                if (type.equals("power-plans")) { LinearLayout row = new LinearLayout(activity); content.addView(row); Button b = pageButton(item.optString("name") + (item.optString("state").equals("Active") ? " (ativo)" : "")); row.addView(b, new LayoutParams(-1, activity.dp(48))); b.setEnabled(item.optBoolean("available", true)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send("power-plan", id, "", null, null); } }); }
+                if (type.equals("power-plans")) { LinearLayout row = new LinearLayout(activity); content.addView(row); Button b = pageButton(item.optString("name") + (item.optString("state").equals("Active") ? " (ativo)" : "")); row.addView(b, new LayoutParams(-1, -2)); b.setEnabled(item.optBoolean("available", true)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send("power-plan", id, "", null, null); } }); }
                 else { String filter = options.optString("device", ""); if (filter.length() > 0 && !filter.equals(id)) continue; content.addView(pageText(item.optString("name"), 12, 0xffedf5ff, false)); SeekBar seek = new SeekBar(activity); seek.setMax(100); seek.setProgress(item.optInt("brightness", 0)); seek.setEnabled(!item.isNull("brightness")); content.addView(seek); seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int n, boolean user) { } public void onStartTrackingTouch(SeekBar b) { adjusting = true; } public void onStopTrackingTouch(SeekBar b) { adjusting = false; activity.send("brightness", id, "", b.getProgress(), null); } }); }
             }
             if (content.getChildCount() == 0) content.addView(pageText("Controle indisponível", 12, 0xff91a8be, false));
@@ -590,7 +613,7 @@ final class LayoutPanel extends LinearLayout {
             }
             if (shown == 0) content.addView(pageText("Nenhum container", 12, 0xff91a8be, false));
         }
-        void dockerButton(LinearLayout row, String text, final String id, final String name, final String op) { Button button = pageButton(text); row.addView(button, new LayoutParams(0, activity.dp(48), 1)); button.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Container").setMessage(op + ": " + name + "?").setPositiveButton("Confirmar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) { activity.send("docker", id, op, null, null); } }).setNegativeButton("Cancelar", null).show(); } }); }
+        void dockerButton(LinearLayout row, String text, final String id, final String name, final String op) { Button button = pageButton(text); row.addView(button, new LayoutParams(0, -2, 1)); button.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Container").setMessage(op + ": " + name + "?").setPositiveButton("Confirmar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) { activity.send("docker", id, op, null, null); } }).setNegativeButton("Cancelar", null).show(); } }); }
         void renderSafety(JSONObject data) {
             JSONObject controls = data.optJSONObject("controls"); int reopen = controls == null ? 0 : controls.optInt("micsToUnmute");
             String key = type + ":" + reopen; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
@@ -605,7 +628,7 @@ final class LayoutPanel extends LinearLayout {
             final android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0);
             final TextView number = pageText(String.valueOf(prefs.getInt(key, 0)), 24, 0xffedf5ff, true); content.addView(number);
             LinearLayout row = new LinearLayout(activity); content.addView(row); final int step = options.optInt("step", 1) == 0 ? 1 : options.optInt("step", 1);
-            for (int i = 0; i < 3; i++) { final int direction = i == 0 ? -1 : i == 1 ? 1 : 0; Button b = pageButton(i == 0 ? "−" : i == 1 ? "+" : "Zerar"); row.addView(b, new LayoutParams(0, activity.dp(48), 1));
+            for (int i = 0; i < 3; i++) { final int direction = i == 0 ? -1 : i == 1 ? 1 : 0; Button b = pageButton(i == 0 ? "−" : i == 1 ? "+" : "Zerar"); row.addView(b, new LayoutParams(0, -2, 1));
                 b.setOnClickListener(new OnClickListener() { public void onClick(View v) { int value = direction == 0 ? 0 : prefs.getInt(key, 0) + direction * step; prefs.edit().putInt(key, value).commit(); number.setText(String.valueOf(value)); } }); }
         }
         void renderProcesses(JSONObject data) {
@@ -627,7 +650,7 @@ final class LayoutPanel extends LinearLayout {
                     final boolean muted = item.optBoolean("muted"); LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); content.addView(row);
                     row.addView(pageText(item.optString("name", id), 11, 0xffedf5ff, false), new LayoutParams(0, -2, 2)); SeekBar seek = new SeekBar(activity); seek.setMax(100); seek.setProgress(item.optInt("volume")); row.addView(seek, new LayoutParams(0, activity.dp(48), 2));
                     seek.setEnabled(!kind.equals("device") || item.optBoolean("canControl")); seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int n, boolean user) { } public void onStartTrackingTouch(SeekBar b) { adjusting = true; } public void onStopTrackingTouch(SeekBar b) { adjusting = false; activity.send(kind, id, "", b.getProgress(), null); } });
-                    Button mute = pageButton(muted ? "Som" : "Mudo"); row.addView(mute, new LayoutParams(activity.dp(64), activity.dp(48))); mute.setEnabled(!kind.equals("device") || item.optBoolean("canControl")); mute.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send(kind, id, "", null, !muted); } });
+                    Button mute = pageButton(muted ? "Som" : "Mudo"); row.addView(mute, new LayoutParams(activity.dp(64), -2)); mute.setEnabled(!kind.equals("device") || item.optBoolean("canControl")); mute.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send(kind, id, "", null, !muted); } });
                 }
             }
             if (content.getChildCount() == 0) content.addView(pageText("Áudio indisponível", 12, 0xff91a8be, false));
@@ -678,11 +701,13 @@ final class LayoutPanel extends LinearLayout {
         void renderPageButtons() {
             String key = pages.toString() + options.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews(); JSONArray ids = options.optJSONArray("ids");
             for (int i = 0; i < pages.size(); i++) { final int index = i; JSONObject p = pages.get(i); boolean visible = ids == null || ids.length() == 0; if (ids != null) for (int j = 0; j < ids.length(); j++) if (p.optString("id").equals(ids.optString(j))) visible = true; if (!visible) continue;
-                Button b = pageButton(p.optString("title")); activity.configuredIcon(b, p.optString("icon", ""), colors.get("icon", 0xffeaf4ff)); content.addView(b, new LayoutParams(-1, activity.dp(48))); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(index); } }); }
+                Button b = pageButton(p.optString("title")); activity.configuredIcon(b, p.optString("icon", ""), colors.get("icon", 0xffeaf4ff)); content.addView(b, new LayoutParams(-1, -2)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(index); } }); }
         }
         void renderShortcuts(JSONObject data) {
-            JSONArray all = data.optJSONArray("shortcuts"); String key = (all == null ? "[]" : all.toString()) + options.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
-            JSONArray ids = options.optJSONArray("ids"); String single = options.optString("id", ""); int columns = type.equals("button") ? 1 : Math.max(1, Math.min(8, options.optInt("columns", 4))); int count = 0; LinearLayout row = null;
+            JSONArray all = data.optJSONArray("shortcuts"); String key = (all == null ? "[]" : all.toString()) + options.toString() + ":" + content.getWidth(); if (key.equals(contentKey)) return;
+            if (content.getWidth() <= 0) { content.post(new Runnable() { public void run() { if (payload != null && content.getWidth() > 0) renderShortcuts(payload); } }); return; }
+            contentKey = key; content.removeAllViews();
+            JSONArray ids = options.optJSONArray("ids"); String single = options.optString("id", ""); int columns = type.equals("button") ? 1 : Math.max(1, Math.min(Math.min(8, options.optInt("columns", 4)), content.getWidth() / activity.dp(48))); int count = 0; LinearLayout row = null;
             ArrayList<JSONObject> chosen = new ArrayList<JSONObject>();
             if (all != null) {
                 if (type.equals("button")) { JSONObject found = null; for (int i = 0; i < all.length(); i++) { JSONObject s = all.optJSONObject(i); if (s != null && single.equals(s.optString("id"))) { found = s; break; } } if (found == null && all.length() > 0) found = all.optJSONObject(0); if (found != null) chosen.add(found); }
@@ -691,7 +716,7 @@ final class LayoutPanel extends LinearLayout {
             }
             for (JSONObject s : chosen) { final String id = s.optString("id");
                 if (count % columns == 0) { row = new LinearLayout(activity); content.addView(row); }
-                Button b = pageButton(s.optString("label", id)); activity.configuredIcon(b, s.optString("icon", ""), colors.get("icon", 0xffeaf4ff)); row.addView(b, new LayoutParams(0, activity.dp(48), 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.queue(id); } }); count++;
+                Button b = pageButton(s.optString("label", id)); activity.configuredIcon(b, s.optString("icon", ""), colors.get("icon", 0xffeaf4ff)); row.addView(b, new LayoutParams(0, -2, 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.queue(id); } }); count++;
             }
             if (count == 0) content.addView(pageText("Nenhum atalho configurado", 12, 0xff91a8be, false));
         }
@@ -700,7 +725,7 @@ final class LayoutPanel extends LinearLayout {
             JSONObject layout = payload.optJSONObject("layout"); final String version = layout == null ? "" : layout.optString("version", "");
             new AlertDialog.Builder(activity).setTitle("Nota").setView(input).setPositiveButton("Salvar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) { activity.sendNote(pageId, widget.optString("id"), input.getText().toString(), version); } }).setNegativeButton("Cancelar", null).show();
         }
-        void addCommand(LinearLayout row, String text, final String kind, final String id, final String op) { Button b = pageButton(text); row.addView(b, new LayoutParams(0, activity.dp(48), 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send(kind, id, op, null, null); } }); }
+        void addCommand(LinearLayout row, String text, final String kind, final String id, final String op) { Button b = pageButton(text); row.addView(b, new LayoutParams(0, -2, 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send(kind, id, op, null, null); } }); }
     }
     private String metric(JSONObject pc, JSONObject gpu, JSONObject data, String m) {
         if (pc == null) return "--";
