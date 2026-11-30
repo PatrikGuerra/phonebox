@@ -10,6 +10,16 @@ import bridge
 
 
 class BridgeTest(unittest.TestCase):
+    def test_page_palettes_are_independent_and_change_layout_revision(self):
+        original = {'pages':[{'id':'a', 'widgets':[], 'palette':{'background':'#123456'}},
+                             {'id':'b', 'widgets':[], 'palette':{'background':'#ABCDEF'}}]}
+        layout = bridge.panel_layout(original, '1')
+        self.assertEqual(layout['pages'][0]['palette']['background'], '#123456')
+        self.assertEqual(layout['pages'][1]['palette']['background'], '#ABCDEF')
+        changed = json.loads(json.dumps(original)); changed['pages'][0]['palette']['background'] = '#654321'
+        self.assertNotEqual(layout['revision'], bridge.panel_layout(changed, '1')['revision'])
+        self.assertEqual(layout['pages'][1]['palette'], changed['pages'][1]['palette'])
+
     def test_lucide_maps_reference_valid_offline_font_glyphs(self):
         root = Path(__file__).parent / 'app' / 'src' / 'main' / 'assets' / 'lucide'
         names = json.loads((root / 'codepoints.json').read_text(encoding='utf-8'))

@@ -127,6 +127,7 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 .page[data-palette-text] { color: var(--text); }
 .page[data-palette-icon] .w-title, .page[data-palette-icon] .s-label { color: var(--accent); }
 .page[data-palette-title] .w-title, .page[data-palette-title] .s-label { color: var(--page-title); }
+.page[data-palette-icon] .w-title svg, .page[data-palette-icon] .s-label svg { color: var(--accent); }
 .page[data-palette-button-background] .w button { background: var(--page-button-background); }
 .page[data-palette-button-text] .w button { color: var(--page-button-text); }
 .page[data-palette-button-pressed] .w button:active { background: var(--page-button-pressed); }

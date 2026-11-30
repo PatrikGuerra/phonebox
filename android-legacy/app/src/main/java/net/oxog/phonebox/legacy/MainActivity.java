@@ -199,20 +199,30 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams margin = new LinearLayout.LayoutParams(-1, -2); margin.setMargins(0, dp(18), 0, dp(8)); root.addView(heading, margin);
     }
     Button actionButton(String label) {
-        Button b = new Button(this); b.setText(label); b.setTextSize(12); b.setTextColor(new android.content.res.ColorStateList(new int[][] { new int[] { -android.R.attr.state_enabled }, new int[] {} }, new int[] { 0xff8091a3, 0xffeaf4ff }));
-        StateListDrawable states = new StateListDrawable(); states.addState(new int[] { -android.R.attr.state_enabled }, shape(0xff111d2b, 0xff263647)); states.addState(new int[] { android.R.attr.state_pressed }, shape(0xff256451, 0xff54dfbd)); states.addState(new int[] { android.R.attr.state_focused }, shape(0xff1c3a3b, 0xff54dfbd)); states.addState(new int[] {}, shape(0xff1a2c40, 0xff2c435c)); background(b, states); return b;
+        Button b = new Button(this); b.setText(label); b.setTextSize(12); styleButton(b, null); return b;
+    }
+    void styleButton(Button b, PageColors colors) {
+        if (colors == null) colors = new PageColors(null);
+        b.setTextColor(new android.content.res.ColorStateList(new int[][] { new int[] { -android.R.attr.state_enabled }, new int[] {} }, new int[] { 0xff8091a3, colors.get("buttonText", 0xffeaf4ff) }));
+        StateListDrawable states = new StateListDrawable(); states.addState(new int[] { -android.R.attr.state_enabled }, shape(colors.get("buttonDisabled", 0xff111d2b), 0xff263647)); states.addState(new int[] { android.R.attr.state_pressed }, shape(colors.get("buttonPressed", 0xff256451), 0xff54dfbd)); states.addState(new int[] { android.R.attr.state_focused }, shape(colors.get("buttonPressed", 0xff1c3a3b), 0xff54dfbd)); states.addState(new int[] {}, shape(colors.get("buttonBackground", 0xff1a2c40), 0xff2c435c)); background(b, states);
     }
     void icon(Button button, String kind, String description) {
+        icon(button, kind, description, 0xffeaf4ff);
+    }
+    void icon(Button button, String kind, String description, int color) {
         button.setContentDescription(description);
-        android.graphics.drawable.Drawable image = new PanelIcon(kind, 0xffeaf4ff, dp(20));
+        android.graphics.drawable.Drawable image = new PanelIcon(kind, color, dp(20));
         image.setBounds(0, 0, dp(20), dp(20)); android.text.SpannableString icon = new android.text.SpannableString(" ");
         icon.setSpan(new android.text.style.ImageSpan(image, android.text.style.ImageSpan.ALIGN_BASELINE), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); button.setText(icon);
         button.setGravity(Gravity.CENTER);
     }
     void configuredIcon(Button button, String configured) {
+        configuredIcon(button, configured, 0xffeaf4ff);
+    }
+    void configuredIcon(Button button, String configured, int color) {
         if (configured == null || configured.length() == 0 || lucideUnavailable) return;
         if (lucideIcons == null) try { lucideIcons = new LucideIcons(this); } catch (Exception e) { lucideUnavailable = true; return; }
-        android.graphics.drawable.Drawable drawable = lucideIcons.icon(configured, dp(20), 0xffeaf4ff);
+        android.graphics.drawable.Drawable drawable = lucideIcons.icon(configured, dp(20), color);
         if (drawable != null) { button.setCompoundDrawablePadding(dp(6)); button.setCompoundDrawables(drawable, null, null, null); }
     }
     private void button(LinearLayout row, String label, final String kind, final String id, final String op) {
