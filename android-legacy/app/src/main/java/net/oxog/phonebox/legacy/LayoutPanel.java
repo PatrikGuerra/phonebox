@@ -939,7 +939,7 @@ final class LayoutPanel extends LinearLayout {
                 row.addView(col, vertical ? new LayoutParams(-1, 0, 1) : new LayoutParams(0, -1, 1));
                 TextView name = pageText(z[0].toUpperCase(java.util.Locale.getDefault()), 11, 0xff91a8be, true); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END); name.setGravity(Gravity.CENTER); col.addView(name);
                 TextView time = pageText(zone == null ? "??" : "", Math.max(18, Math.min(40, (vertical ? cell : Math.min(cell, (int)(box.getHeight() / d))) / 3)), 0xffedf5ff, false); time.setTypeface(activity.light()); time.setIncludeFontPadding(false); time.setGravity(Gravity.CENTER); time.setSingleLine(true); col.addView(time);
-                TextView sub = pageText(zone == null ? "fuso desconhecido" : "", 11, 0xff91a8be, false); sub.setGravity(Gravity.CENTER); sub.setSingleLine(true); col.addView(sub);
+                TextView sub = pageText(zone == null ? "fuso desconhecido" : "", Math.max(8, Math.min(11, (vertical ? 99 : cell) / 7)), 0xff91a8be, false); sub.setGravity(Gravity.CENTER); sub.setSingleLine(true); col.addView(sub); // fit "Amanhã, +5h" in narrow columns
                 if (zone == null) continue;
                 java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()); f.setTimeZone(zone); time.setText(f.format(new java.util.Date(now)));
                 java.util.Calendar there = java.util.Calendar.getInstance(zone); there.setTimeInMillis(now);
@@ -1102,17 +1102,17 @@ final class LayoutPanel extends LinearLayout {
             if (options.optBoolean("phone", true)) { android.content.Intent b = activity.registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
                 if (b != null) try { JSONObject me = new JSONObject(); me.put("name", "Este tablet"); me.put("level", b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / Math.max(1, b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100))); me.put("kind", "phone"); me.put("charging", b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0); if (me.optInt("level") >= 0) list.add(me); } catch (org.json.JSONException ignored) { } }
             String key = list.toString() + box.getHeight(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
-            skyHeader(options.optString("title", "").length() > 0 ? options.optString("title") : "Baterias", 0xff8a94a3);
+            skyHeader(options.optString("title", "").length() > 0 ? options.optString("title") : "Baterias", 0xff4ade80);
             if (list.isEmpty()) { content.addView(pageText(devices == null ? "Carregando..." : "Nenhum dispositivo sem fio informa bateria", 13, 0xff91a8be, false)); return; }
-            int low = options.optInt("low", 20); if (low <= 0) low = 20;
+            int low = options.optInt("low", 20); if (low <= 0) low = 20; int barWidth = Math.max(activity.dp(40), (int)((box.getWidth() - box.getPaddingLeft() - box.getPaddingRight()) * .3f)); // grid column minmax(40px, 30%)
             for (JSONObject dv : list) {
                 int level = dv.optInt("level"); int color = level <= low ? 0xffef4444 : level <= low * 2 ? 0xfff59e0b : 0xff22c55e; String kind = dv.optString("kind");
-                LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); LayoutParams rs = new LayoutParams(-1, -2); rs.topMargin = activity.dp(8); content.addView(row, rs);
+                LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); content.addView(row, new LayoutParams(-1, 0, 1)); // rows spread like space-evenly
                 String icon = kind.equals("phone") ? "lucide:smartphone" : kind.equals("mouse") ? "lucide:mouse" : kind.equals("keyboard") ? "lucide:keyboard" : kind.equals("headset") || kind.equals("headphones") ? "lucide:headphones" : kind.equals("controller") || kind.equals("gamepad") ? "lucide:gamepad-2" : "lucide:battery";
-                android.graphics.drawable.Drawable glyph = activity.lucide(icon, activity.dp(18), colors.get("mutedText", 0xff8a94a3)); android.widget.ImageView iv = new android.widget.ImageView(activity); if (glyph != null) iv.setImageDrawable(glyph); LayoutParams is = new LayoutParams(activity.dp(20), activity.dp(20)); is.rightMargin = activity.dp(10); row.addView(iv, is);
-                TextView name = pageText(dv.optString("name"), 13, level <= low ? 0xfffca5a5 : 0xffedf5ff, false); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END); row.addView(name, new LayoutParams(0, -2, 1));
-                LayoutParams bs = new LayoutParams(activity.dp(70), activity.dp(6)); bs.leftMargin = activity.dp(10); bs.rightMargin = activity.dp(10); row.addView(new Bar(activity, Math.max(0, Math.min(1, level / 100f)), color), bs);
-                TextView pct = pageText(level + "%", 13, 0xffedf5ff, true); pct.setGravity(Gravity.RIGHT); row.addView(pct, new LayoutParams(activity.dp(48), -2));
+                android.graphics.drawable.Drawable glyph = activity.lucide(icon, activity.dp(18), colors.get("mutedText", 0xff8a94a3)); android.widget.ImageView iv = new android.widget.ImageView(activity); if (glyph != null) iv.setImageDrawable(glyph); LayoutParams is = new LayoutParams(activity.dp(24), activity.dp(20)); is.rightMargin = activity.dp(8); row.addView(iv, is);
+                TextView name = pageText(dv.optString("name"), 14, level <= low ? 0xfffca5a5 : 0xffedf5ff, false); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END); row.addView(name, new LayoutParams(0, -2, 1));
+                LayoutParams bs = new LayoutParams(barWidth, activity.dp(6)); bs.leftMargin = activity.dp(8); bs.rightMargin = activity.dp(8); row.addView(new Bar(activity, Math.max(0, Math.min(1, level / 100f)), color), bs);
+                TextView pct = pageText(level + "%", 14, 0xffedf5ff, true); pct.setGravity(Gravity.RIGHT); row.addView(pct, new LayoutParams(activity.dp(46), -2));
                 if (dv.optBoolean("charging")) { android.graphics.drawable.Drawable zap = activity.lucide("lucide:zap", activity.dp(13), 0xff22c55e); if (zap != null) { android.text.SpannableString s = new android.text.SpannableString("\ufffc" + level + "%"); s.setSpan(new CenteredIconSpan(zap), 0, 1, 0); pct.setText(s); } }
             }
         }
