@@ -632,7 +632,9 @@ final class LayoutPanel extends LinearLayout {
             skySub.setText(wx == null ? "" : wx.optString("city", ""));
             float density = activity.getResources().getDisplayMetrics().density;
             int width = (int)((box.getWidth() - box.getPaddingLeft() - box.getPaddingRight()) / density), height = (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / density); if (width <= 0) width = 400;
-            boolean vertical = widget.optInt("w", 12) <= 2; // as the editor's preview shows it: rows only when the widget is two grid columns wide
+            // Same test as the original (taller than 0.9 × wide), measured on the editor preview's cell shape (about 68 × 56 px)
+            // so the tablet's 4:3 screen picks the layout the live preview shows.
+            boolean vertical = widget.optInt("h", 3) * 56 > .9f * widget.optInt("w", 12) * 68;
             int room = vertical ? height - 30 : width - 16, n = Math.max(3, Math.min(daily ? 7 : 12, room / (vertical ? 36 : 50))), step = n >= 10 ? 1 : daily ? 1 : 2;
             String key = n + ":" + vertical + ":" + (items == null ? "" : items.toString()); if (key.equals(skyKey)) return; skyKey = key; skyRow.removeAllViews();
             skyRow.setOrientation(vertical ? VERTICAL : HORIZONTAL);
