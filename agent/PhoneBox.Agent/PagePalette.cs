@@ -18,6 +18,8 @@ public sealed class PagePalette
     public string? Chart1 { get; set; }
     public string? Chart2 { get; set; }
     public string? Chart3 { get; set; }
+    public string? Chart4 { get; set; }
+    public string? Chart5 { get; set; }
 
     private static string? Color(string? value) => value is { Length: 7 } && value[0] == '#'
         && value.AsSpan(1).IndexOfAnyExcept("0123456789abcdefABCDEF") < 0 ? value.ToUpperInvariant() : null;
@@ -26,6 +28,6 @@ public sealed class PagePalette
         Background = Color(Background); HeaderBackground = Color(HeaderBackground); Surface = Color(Surface);
         Border = Color(Border); Title = Color(Title); Text = Color(Text); MutedText = Color(MutedText); Icon = Color(Icon);
         ButtonBackground = Color(ButtonBackground); ButtonText = Color(ButtonText); ButtonPressed = Color(ButtonPressed);
-        ButtonDisabled = Color(ButtonDisabled); Chart1 = Color(Chart1); Chart2 = Color(Chart2); Chart3 = Color(Chart3);
+        ButtonDisabled = Color(ButtonDisabled); Chart1 = Color(Chart1); Chart2 = Color(Chart2); Chart3 = Color(Chart3); Chart4 = Color(Chart4); Chart5 = Color(Chart5);
     }
 }

@@ -8,7 +8,7 @@ Cada página pode definir uma paleta própria no editor do PC. O agente envia es
 2. Abra **Cores da página**. Selecione as cores desejadas e use **Herdar** para remover uma escolha. **Herdar tudo** remove a paleta da página.
 3. Use a prévia ao vivo para uma referência e salve. A prévia usa o renderizador moderno e pode diferir da aparência nativa do Android 2.3; confira o resultado no tablet.
 
-As opções incluem fundo da página e da barra superior; fundo e borda dos cartões; títulos, textos principal e secundário; ícones; fundo e texto dos botões; estados pressionado e desativado; e três linhas do gráfico. O editor alerta quando encontra baixo contraste entre cores comuns de texto, ícone e fundo. O aviso não impede salvar e não substitui a verificação visual de todos os widgets e estados.
+As opções incluem fundo da página e da barra superior; fundo e borda dos cartões; títulos, textos principal e secundário; ícones; fundo e texto dos botões; estados pressionado e desativado; e cinco linhas do gráfico. O editor alerta quando encontra baixo contraste entre cores comuns de texto, ícone e fundo. O aviso não impede salvar e não substitui a verificação visual de todos os widgets e estados.
 
 Valores não escolhidos seguem o tema e a cor de destaque globais. Os ajustes existentes de estilo, fonte, tamanho, espaçamento, preenchimento, borda e cantos continuam independentes. Um cartão configurado como transparente continua transparente. O conteúdo de um widget HTML, fotos, capas, notificações e cores de alerta não são recoloridos. Controles nativos do Android, como a parte gráfica de barras deslizantes e caixas de seleção, mantêm o estilo do sistema.
 
@@ -35,12 +35,14 @@ A propriedade opcional `palette` pertence à página e aceita cores opacas no fo
     "buttonDisabled": "#202D3B",
     "chart1": "#80D8FF",
     "chart2": "#A8E080",
-    "chart3": "#FFC080"
+    "chart3": "#FFC080",
+    "chart4": "#C084FC",
+    "chart5": "#FB7185"
   }
 }
 ```
 
-Campos omitidos conservam as cores do tema. A paleta é separada de `appearance`, portanto mudar ou restaurar um estilo de cartão não apaga as cores. As linhas do gráfico seguem a ordem das métricas escolhidas; o cliente legado mostra no máximo três. A configuração da página, inclusive a paleta, faz parte da revisão do layout e do último layout salvo no tablet. Ao trocar de página, a paleta anterior é descartada; sem conexão, o último layout disponível continua visível com aviso de desconexão.
+Campos omitidos conservam as cores do tema. A paleta é separada de `appearance`, portanto mudar ou restaurar um estilo de cartão não apaga as cores. As linhas do gráfico seguem a ordem das métricas escolhidas; o cliente legado mostra no máximo cinco, cada uma com legenda e unidade. As métricas disponíveis no legado são CPU, GPU, RAM, download e upload. A configuração da página, inclusive a paleta, faz parte da revisão do layout e do último layout salvo no tablet. Ao trocar de página, a paleta anterior é descartada; sem conexão, o último layout disponível continua visível com aviso de desconexão.
 
 ## Compatibilidade e recuperação
 

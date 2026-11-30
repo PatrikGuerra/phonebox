@@ -28,6 +28,18 @@ test('page palettes are isolated and missing or invalid colors inherit',async({p
   await expect(pages.nth(1)).not.toHaveAttribute('data-palette-surface');
 });
 
+test('page palettes color five chart series and retain their labels',async({page})=>{
+  await show(page,{pages:[{id:'a',title:'A',palette:{chart1:'#110000',chart2:'#220000',chart3:'#330000',chart4:'#440000',chart5:'#550000'},widgets:[
+    {id:'note',type:'note',x:0,y:0,w:3,h:6,options:{text:'A'}},
+    {id:'chart',type:'chart',x:3,y:0,w:9,h:6,options:{metrics:['cpu','gpu','ram','down','up']}}
+  ]}]});
+  const labels=page.locator('.w-chart .multi');
+  await expect(labels).toHaveCount(5);
+  await expect(labels.nth(3)).toHaveCSS('color','rgb(68, 0, 0)');
+  await expect(labels.nth(4)).toHaveCSS('color','rgb(85, 0, 0)');
+  expect((await labels.allTextContents()).map(s=>s.trim()).join(' ')).toMatch(/CPU.*GPU.*RAM.*↓.*↑/i);
+});
+
 test('page color editor saves, previews, and restores inheritance',async({page})=>{
   await show(page);
   await page.setViewportSize({width:1280,height:1000});

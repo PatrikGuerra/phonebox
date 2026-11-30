@@ -203,7 +203,7 @@ final class LayoutPanel extends LinearLayout {
         return activity.text(value, size, color, bold);
     }
     private Button pageButton(String value) { Button button = activity.actionButton(value); activity.styleButton(button, colors); return button; }
-    private int chartColor(int index) { return colors.get("chart" + (index + 1), index == 0 ? accent : index == 1 ? 0xff80b9ff : 0xffffbe68); }
+    private int chartColor(int index) { int fallback = index == 0 ? accent : index == 1 ? 0xff80b9ff : index == 2 ? 0xffffbe68 : index == 3 ? 0xffc084fc : 0xfffb7185; return colors.get("chart" + (index + 1), fallback); }
 
     private String compatibility(String type, JSONObject options) {
         String allowed;
@@ -257,7 +257,7 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("stopwatch")) limitation = "marcação de voltas";
         else if (type.equals("gauge")) limitation = "medidor gráfico";
         else if (type.equals("forecast")) limitation = "previsão horária e diária";
-        else if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); if (metrics != null) for (int i = 0; i < metrics.length(); i++) { String name = metrics.optString(i, ""); if (!(",cpu,gpu,ram,down,up,").contains("," + name + ",")) { if (limitation.length() > 0) limitation += ", "; limitation += name; } } if (limitation.length() > 0) limitation = "métricas indisponíveis: " + limitation; if (metrics != null && metrics.length() > 3) limitation += (limitation.length() > 0 ? "; " : "") + "máximo de três métricas"; }
+        else if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); int supported = 0; if (metrics != null) for (int i = 0; i < metrics.length(); i++) { String name = metrics.optString(i, ""); if ((",cpu,gpu,ram,down,up,").contains("," + name + ",")) supported++; else { if (limitation.length() > 0) limitation += ", "; limitation += name; } } if (limitation.length() > 0) limitation = "métricas indisponíveis: " + limitation; if (supported > 5) limitation += (limitation.length() > 0 ? "; " : "") + "máximo de cinco métricas"; }
         else if (type.equals("media-remote") || type.equals("media-seek")) limitation = "sem seletor de player no tablet; configure no PC";
         else if (type.equals("quotas") || type.equals("codexbar") || type.equals("quotaring")) limitation = "gráficos e informações detalhadas";
         else if (type.equals("sessions")) limitation = "aprovações e detalhes interativos";
@@ -297,7 +297,7 @@ final class LayoutPanel extends LinearLayout {
         private ArrayList<Float> values(String metric) { return metric.equals("gpu") ? gpu : metric.equals("ram") ? ram : metric.equals("down") ? down : metric.equals("up") ? up : cpu; }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas); paint.setColor(0xff34495d); paint.setStrokeWidth(activity.dp(1)); canvas.drawLine(0, getHeight() / 2, getWidth(), getHeight() / 2, paint);
-            for (int k = 0; k < Math.min(3, metrics.length()); k++) { String metric = metrics.optString(k, "cpu"); ArrayList<Float> history = values(metric); float scale = metric.equals("down") || metric.equals("up") ? 1 : 100;
+            for (int k = 0; k < Math.min(5, metrics.length()); k++) { String metric = metrics.optString(k, "cpu"); ArrayList<Float> history = values(metric); float scale = metric.equals("down") || metric.equals("up") ? 1 : 100;
                 if (metric.equals("down") || metric.equals("up")) for (float v : history) if (!Float.isNaN(v)) scale = Math.max(scale, v);
                 paint.setColor(chartColor(k)); paint.setStrokeWidth(activity.dp(2));
                 for (int i = 1; i < history.size(); i++) { float a = history.get(i - 1), b = history.get(i); if (!Float.isNaN(a) && !Float.isNaN(b)) canvas.drawLine((i - 1) * getWidth() / 59f, getHeight() * (1 - Math.min(1, a / scale)), i * getWidth() / 59f, getHeight() * (1 - Math.min(1, b / scale)), paint); }
@@ -354,7 +354,19 @@ final class LayoutPanel extends LinearLayout {
             float scale = scaleValue instanceof Number ? Math.max(50, Math.min(200, ((Number)scaleValue).intValue())) / 100f : 1f; caption.setTextSize(11 * scale); body.setTextSize(15 * scale);
             if (type.equals("stat") || type.equals("gauge")) { String metric = options.optString("metric", "cpu"); body.setTextSize((metric.equals("net") || metric.equals("down") || metric.equals("up") ? 15 : 20) * scale); } else if (type.equals("clock")) body.setTextSize(18 * scale);
             if (fontValue instanceof String) { String font = (String)fontValue; android.graphics.Typeface face = font.equals("mono") ? android.graphics.Typeface.MONOSPACE : font.equals("serif") ? android.graphics.Typeface.SERIF : font.equals("condensed") ? android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL) : android.graphics.Typeface.SANS_SERIF; body.setTypeface(face); caption.setTypeface(face, android.graphics.Typeface.BOLD); }
-            if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); chartMetrics = new JSONArray(); if (metrics == null || metrics.length() == 0) chartMetrics.put("cpu"); else for (int i = 0; i < metrics.length() && chartMetrics.length() < 3; i++) { String metric = metrics.optString(i, ""); if ((",cpu,gpu,ram,down,up,").contains("," + metric + ",")) chartMetrics.put(metric); } chart = new HistoryChart(chartMetrics); content.addView(chart, new LayoutParams(-1, activity.dp(60))); LinearLayout legend = new LinearLayout(activity); content.addView(legend); boolean network = false; for (int i = 0; i < chartMetrics.length(); i++) { String metric = chartMetrics.optString(i, "cpu"); boolean isNetwork = metric.equals("up") || metric.equals("down"); network |= isNetwork; TextView item = activity.text("● " + metric.toUpperCase(java.util.Locale.US) + (isNetwork ? " KiB/s" : " %"), 10, chartColor(i), true); legend.addView(item, new LayoutParams(0, -2, 1)); } if (network) content.addView(pageText("Rede: escala por linha", 9, 0xffb6c7d7, false)); }
+            if (type.equals("chart")) {
+                JSONArray metrics = options.optJSONArray("metrics"); chartMetrics = new JSONArray();
+                if (metrics == null || metrics.length() == 0) chartMetrics.put("cpu");
+                else for (int i = 0; i < metrics.length() && chartMetrics.length() < 5; i++) { String metric = metrics.optString(i, ""); if ((",cpu,gpu,ram,down,up,").contains("," + metric + ",")) chartMetrics.put(metric); }
+                chart = new HistoryChart(chartMetrics); content.addView(chart, new LayoutParams(-1, activity.dp(60)));
+                LinearLayout legend = new LinearLayout(activity); legend.setOrientation(VERTICAL); content.addView(legend); boolean network = false;
+                for (int i = 0; i < chartMetrics.length(); i++) {
+                    String metric = chartMetrics.optString(i, "cpu"); boolean isNetwork = metric.equals("up") || metric.equals("down"); network |= isNetwork;
+                    String label = metric.equals("down") ? "DOWNLOAD" : metric.equals("up") ? "UPLOAD" : metric.toUpperCase(java.util.Locale.US);
+                    TextView item = activity.text("● " + label + (isNetwork ? " KiB/s" : " %"), 10, chartColor(i), true); legend.addView(item, new LayoutParams(-1, -2));
+                }
+                if (network) content.addView(pageText("Rede: escala por linha", 9, 0xffb6c7d7, false));
+            }
             if (type.equals("analog")) { content.removeView(body); content.addView(new AnalogClock(options), new LayoutParams(-1, activity.dp(130))); }
             if (type.equals("stack")) initStack();
             if (type.equals("media") || type.equals("media-remote") || type.equals("media-seek")) initMedia();
