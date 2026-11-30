@@ -44,7 +44,7 @@ final class RemotePanel extends LinearLayout {
         image.setOnTouchListener(new OnTouchListener() { public boolean onTouch(View v, MotionEvent e) { return pointer(e); } });
     }
 
-    void offline() { status.setText("USB desconectado"); }
+    void offline() { status.setText("USB desconectado • dados anteriores"); status.setTextColor(0xffffbe68); }
     int viewportWidth() { return viewportWidth; }
     int viewportHeight() { return viewportHeight; }
     void update(JSONObject payload) {
@@ -52,8 +52,9 @@ final class RemotePanel extends LinearLayout {
         if (result.startsWith("Falha:") && !result.equals(previousResult)) android.widget.Toast.makeText(activity, result, android.widget.Toast.LENGTH_LONG).show(); previousResult = result;
         String error = payload.optString("originalError", ""); if ("null".equals(error)) error = "";
         String frame = payload.optString("originalFrame", ""); if ("null".equals(frame)) frame = "";
-        if (error.length() > 0) { status.setText(error); return; }
-        if (frame.length() == 0) { status.setText("Conectando ao painel original..."); return; }
+        if (error.length() > 0) { status.setText(error); status.setTextColor(0xffffbe68); return; }
+        if (frame.length() == 0) { status.setText("Conectando ao painel original..."); status.setTextColor(0xffffbe68); return; }
+        status.setTextColor(0xff54dfbd);
         status.setText("PAINEL ORIGINAL • USB");
         if (frame.equals(lastFrame)) return;
         try {

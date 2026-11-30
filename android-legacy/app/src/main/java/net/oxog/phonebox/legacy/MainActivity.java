@@ -197,8 +197,14 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams margin = new LinearLayout.LayoutParams(-1, -2); margin.setMargins(0, dp(18), 0, dp(8)); root.addView(heading, margin);
     }
     Button actionButton(String label) {
-        Button b = new Button(this); b.setText(label); b.setTextSize(12); b.setTextColor(0xffeaf4ff);
-        StateListDrawable states = new StateListDrawable(); states.addState(new int[] { android.R.attr.state_pressed }, shape(0xff256451, 0xff54dfbd)); states.addState(new int[] {}, shape(0xff1a2c40, 0xff2c435c)); background(b, states); return b;
+        Button b = new Button(this); b.setText(label); b.setTextSize(12); b.setTextColor(new android.content.res.ColorStateList(new int[][] { new int[] { -android.R.attr.state_enabled }, new int[] {} }, new int[] { 0xff8091a3, 0xffeaf4ff }));
+        StateListDrawable states = new StateListDrawable(); states.addState(new int[] { -android.R.attr.state_enabled }, shape(0xff111d2b, 0xff263647)); states.addState(new int[] { android.R.attr.state_pressed }, shape(0xff256451, 0xff54dfbd)); states.addState(new int[] { android.R.attr.state_focused }, shape(0xff1c3a3b, 0xff54dfbd)); states.addState(new int[] {}, shape(0xff1a2c40, 0xff2c435c)); background(b, states); return b;
+    }
+    void icon(Button button, String kind, String description) {
+        button.setText(""); button.setContentDescription(description);
+        android.graphics.drawable.Drawable image = new PanelIcon(kind, 0xffeaf4ff, dp(20));
+        image.setBounds(0, 0, dp(20), dp(20)); button.setCompoundDrawables(image, null, null, null);
+        button.setGravity(Gravity.CENTER);
     }
     private void button(LinearLayout row, String label, final String kind, final String id, final String op) {
         Button b = actionButton(label); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1); p.setMargins(0, 0, dp(6), dp(6)); row.addView(b, p);
@@ -224,7 +230,7 @@ public class MainActivity extends Activity {
         checklistView.setText("Editar lista");
     }
     private void makeUi(final String secret) {
-        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(0xff0a1422);
+        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(0xff091320);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(18), dp(16), dp(18), dp(20)); scroll.addView(root);
         LinearLayout header = new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL); root.addView(header);
         LinearLayout heading = new LinearLayout(this); heading.setOrientation(LinearLayout.VERTICAL); header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));

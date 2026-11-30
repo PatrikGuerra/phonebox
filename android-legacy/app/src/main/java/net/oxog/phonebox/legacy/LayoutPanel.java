@@ -37,6 +37,7 @@ final class LayoutPanel extends LinearLayout {
     private volatile String stackState = "{}";
     private int pageIndex, accent = 0xff54dfbd;
     private String theme = "default";
+    private boolean disconnected = true;
     private long hostEpoch = 0, hostElapsed = 0;
     private int hostOffset = 0;
     private final ArrayList<Float> cpu = new ArrayList<Float>(), gpu = new ArrayList<Float>(), ram = new ArrayList<Float>(), down = new ArrayList<Float>(), up = new ArrayList<Float>();
@@ -47,8 +48,10 @@ final class LayoutPanel extends LinearLayout {
         super(a); activity = a; setOrientation(VERTICAL); setPadding(a.dp(12), a.dp(10), a.dp(12), a.dp(8)); setBackgroundColor(0xff0a1422);
         LinearLayout bar = new LinearLayout(a); bar.setGravity(Gravity.CENTER_VERTICAL); addView(bar, new LayoutParams(-1, a.dp(48)));
         Button previous = a.actionButton("‹"); bar.addView(previous, new LayoutParams(a.dp(54), -1));
+        a.icon(previous, "previous", "Página anterior");
         title = a.text("PhoneBox", 17, 0xfff1f7ff, true); title.setGravity(Gravity.CENTER); bar.addView(title, new LayoutParams(0, -1, 1));
         Button next = a.actionButton("›"); bar.addView(next, new LayoutParams(a.dp(54), -1));
+        a.icon(next, "next", "Próxima página");
         Button dashboard = a.actionButton("Painel completo"); bar.addView(dashboard, new LayoutParams(a.dp(130), -1));
         previous.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(pageIndex - 1); } });
         next.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(pageIndex + 1); } });
@@ -68,7 +71,7 @@ final class LayoutPanel extends LinearLayout {
         try { JSONObject data = new JSONObject(); data.put("layout", new JSONObject(stored)); update(data); offline(); }
         catch (org.json.JSONException ignored) { }
     }
-    void offline() { indicator.setText("USB desconectado"); }
+    void offline() { disconnected = true; indicator.setText("USB desconectado • dados anteriores"); indicator.setTextColor(0xffffbe68); }
     @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); handler.post(tick); }
     @Override protected void onDetachedFromWindow() { handler.removeCallbacks(tick); super.onDetachedFromWindow(); }
     private void sample(ArrayList<Float> history, double value) { if (history.size() == 60) history.remove(0); history.add(Double.isNaN(value) ? Float.NaN : (float)value); }
@@ -110,7 +113,8 @@ final class LayoutPanel extends LinearLayout {
             pageIndex = 0; for (int i = 0; i < pages.size(); i++) if (pages.get(i).optString("id").equals(selectedId)) pageIndex = i;
             rebuild();
         }
-        if (!pages.isEmpty()) indicator.setText(data.optBoolean("agentOffline") ? "Agente indisponível • último layout salvo" : (pageIndex + 1) + " / " + pages.size() + "    •    USB");
+        disconnected = false;
+        if (!pages.isEmpty()) { boolean unavailable = data.optBoolean("agentOffline"); indicator.setText(unavailable ? "PC indisponível • dados anteriores" : (pageIndex + 1) + " / " + pages.size() + "    •    USB conectado"); indicator.setTextColor(unavailable ? 0xffffbe68 : accent); }
         for (Card card : cards) card.refresh(data);
         String result = data.optString("result", ""); if ("null".equals(result)) result = "";
         if (result.length() > 0 && !result.equals(previousResult)) Toast.makeText(activity, result, Toast.LENGTH_LONG).show(); previousResult = result;
@@ -128,7 +132,7 @@ final class LayoutPanel extends LinearLayout {
     private void rebuild() {
         for (Card card : cards) card.dispose(); grid.removeAllViews(); cards.clear(); stackState = "{}"; if (pages.isEmpty()) return;
         JSONObject page = pages.get(pageIndex); selectedId = page.optString("id");
-        title.setText(page.optString("title", selectedId)); indicator.setText((pageIndex + 1) + " / " + pages.size() + "    •    USB");
+        title.setText(page.optString("title", selectedId)); if (disconnected) offline(); else { boolean unavailable = payload.optBoolean("agentOffline"); indicator.setText(unavailable ? "PC indisponível • dados anteriores" : (pageIndex + 1) + " / " + pages.size() + "    •    USB conectado"); indicator.setTextColor(unavailable ? 0xffffbe68 : accent); }
         JSONObject display = payload.optJSONObject("layout").optJSONObject("display");
         boolean portrait = getResources().getDisplayMetrics().heightPixels > getResources().getDisplayMetrics().widthPixels * 1.05;
         boolean tabletRows = display != null && display.optBoolean("tabletRows");
@@ -297,7 +301,7 @@ final class LayoutPanel extends LinearLayout {
         long stopwatchStart, stopwatchElapsed;
         boolean adjusting;
         JSONArray stackItems; int stackIndex; boolean stackPaused; long stackLast; Card stackChild; LinearLayout stackHost; TextView stackDots;
-        android.widget.ImageView mediaImage; SeekBar mediaSeek; TextView mediaTime, mediaTitle; String mediaArt = "", mediaTrack = "", mediaPlayer = "", draggingTrack = ""; boolean mediaDragging; long mediaDuration;
+        android.widget.ImageView mediaImage; SeekBar mediaSeek; TextView mediaTime, mediaTitle; Button mediaPlay; int mediaPlayIcon = -1; String mediaArt = "", mediaTrack = "", mediaPlayer = "", draggingTrack = ""; boolean mediaDragging; long mediaDuration;
         Card(JSONObject w) { this(w, false); }
         Card(JSONObject w, boolean nested) {
             widget = w; insideStack = nested; type = w.optString("type"); pageId = selectedId; JSONObject o = w.optJSONObject("options"); options = o == null ? new JSONObject() : o;
@@ -306,14 +310,16 @@ final class LayoutPanel extends LinearLayout {
             int radius = radiusValue instanceof Number ? Math.max(0, Math.min(32, ((Number)radiusValue).intValue())) : 12;
             String style = styleValue instanceof String ? (String)styleValue : "default";
             boolean border = borderValue instanceof Boolean ? (Boolean)borderValue : !style.equals("flat") && !style.equals("borderless");
-            int fill = theme.equals("warm") ? 0xff302119 : theme.equals("graphite") ? 0xff292b30 : theme.equals("amoled") ? 0xff121212 : 0xff162438;
+            int fill = theme.equals("warm") ? 0xff302119 : theme.equals("graphite") ? 0xff292b30 : theme.equals("amoled") ? 0xff121212 : 0xff111e30;
             if (style.equals("seamless")) fill = android.graphics.Color.TRANSPARENT;
             android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable(); surface.setColor(fill); surface.setCornerRadius(activity.dp(radius)); if (border) surface.setStroke(activity.dp(1), 0xff2a4159);
             box = new LinearLayout(activity); box.setOrientation(VERTICAL); box.setPadding(activity.dp(padding), activity.dp(padding), activity.dp(padding), activity.dp(padding)); activity.background(box, surface);
             String details = compatibility(type, options); if (insideStack && type.equals("note")) details = details.length() == 0 ? "Edição de nota dentro do Stack ainda não é suportada pelo agente" : details + "; edição de nota dentro do Stack indisponível"; final String warning = details;
             String captionText = options.optString("title", ""); if (captionText.length() == 0) captionText = options.optString("label", ""); if (captionText.length() == 0) captionText = label(type);
             caption = activity.text(captionText + (warning.length() > 0 ? "  [!]" : ""), 11, accent, true); box.addView(caption);
-            if (warning.length() > 0) { caption.setContentDescription(warning); caption.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Compatibilidade").setMessage(warning).setPositiveButton("OK", null).show(); } }); }
+            String iconKind = type.equals("clock") || type.equals("analog") ? "clock" : type.equals("media") || type.equals("media-remote") ? "media" : type.equals("stat") || type.equals("gauge") ? options.optString("metric", "cpu") : type.equals("gpu") ? "gpu" : "";
+            if (iconKind.equals("clock") || iconKind.equals("media") || iconKind.equals("cpu") || iconKind.equals("gpu") || iconKind.equals("ram") || iconKind.equals("net")) { caption.setCompoundDrawablePadding(activity.dp(6)); caption.setCompoundDrawables(new PanelIcon(iconKind, accent, activity.dp(16)), null, null, null); }
+            if (warning.length() > 0) { caption.setContentDescription(captionText + ". Compatibilidade: " + warning); caption.setOnClickListener(new OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(activity).setTitle("Compatibilidade").setMessage(warning).setPositiveButton("OK", null).show(); } }); }
             ScrollView scroller = new ScrollView(activity); scroller.setFillViewport(true); box.addView(scroller, new LayoutParams(-1, 0, 1));
             content = new LinearLayout(activity); content.setOrientation(VERTICAL); scroller.addView(content);
             body = activity.text("Aguardando dados...", 15, 0xffedf5ff, false); content.addView(body);
@@ -326,8 +332,9 @@ final class LayoutPanel extends LinearLayout {
                 }); box.addView(html, new LayoutParams(-1, 0, 1));
             } else if (type.equals("html")) body.setText("Páginas externas exigem Android 7 ou superior.");
             float scale = scaleValue instanceof Number ? Math.max(50, Math.min(200, ((Number)scaleValue).intValue())) / 100f : 1f; caption.setTextSize(11 * scale); body.setTextSize(15 * scale);
+            if (type.equals("stat") || type.equals("gauge")) body.setTextSize(20 * scale); else if (type.equals("clock")) body.setTextSize(18 * scale);
             if (fontValue instanceof String) { String font = (String)fontValue; android.graphics.Typeface face = font.equals("mono") ? android.graphics.Typeface.MONOSPACE : font.equals("serif") ? android.graphics.Typeface.SERIF : font.equals("condensed") ? android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL) : android.graphics.Typeface.SANS_SERIF; body.setTypeface(face); caption.setTypeface(face, android.graphics.Typeface.BOLD); }
-            if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); if (metrics == null || metrics.length() == 0) { metrics = new JSONArray(); metrics.put("cpu"); } chart = new HistoryChart(metrics); content.addView(chart, new LayoutParams(-1, activity.dp(60))); }
+            if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); if (metrics == null || metrics.length() == 0) { metrics = new JSONArray(); metrics.put("cpu"); } chart = new HistoryChart(metrics); content.addView(chart, new LayoutParams(-1, activity.dp(60))); LinearLayout legend = new LinearLayout(activity); content.addView(legend); boolean network = false; for (int i = 0; i < Math.min(3, metrics.length()); i++) { String metric = metrics.optString(i, "cpu"); boolean isNetwork = metric.equals("up") || metric.equals("down"); network |= isNetwork; TextView item = activity.text("● " + metric.toUpperCase(java.util.Locale.US) + (isNetwork ? " KiB/s" : " %"), 10, i == 0 ? accent : i == 1 ? 0xff80b9ff : 0xffffbe68, true); legend.addView(item, new LayoutParams(0, -2, 1)); } if (network) content.addView(activity.text("Rede: escala por linha", 9, 0xffb6c7d7, false)); }
             if (type.equals("analog")) { content.removeView(body); content.addView(new AnalogClock(options), new LayoutParams(-1, activity.dp(130))); }
             if (type.equals("stack")) initStack();
             if (type.equals("media") || type.equals("media-remote") || type.equals("media-seek")) initMedia();
@@ -383,13 +390,15 @@ final class LayoutPanel extends LinearLayout {
             if (type.equals("media")) { mediaImage = new android.widget.ImageView(activity); mediaImage.setAdjustViewBounds(true); mediaImage.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER); content.addView(mediaImage, new LayoutParams(-1, activity.dp(48))); mediaImage.setVisibility(GONE); }
             mediaTime = activity.text("--:-- / --:--", 11, 0xff91a8be, false); content.addView(mediaTime); mediaSeek = new SeekBar(activity); mediaSeek.setMax(1000); content.addView(mediaSeek, new LayoutParams(-1, activity.dp(32)));
             mediaSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int progress, boolean fromUser) { if (fromUser) mediaTime.setText(mediaClock(mediaDuration * progress / 1000) + " / " + mediaClock(mediaDuration)); } public void onStartTrackingTouch(SeekBar b) { mediaDragging = true; draggingTrack = mediaTrack; } public void onStopTrackingTouch(SeekBar b) { mediaDragging = false; if (draggingTrack.equals(mediaTrack) && mediaDuration > 0) activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, "seek", mediaDuration * b.getProgress() / 1000, draggingTrack); } });
-            if (!type.equals("media-seek")) { LinearLayout row = new LinearLayout(activity); content.addView(row); for (final String op : new String[] {"prev", "playpause", "next"}) { Button b = activity.actionButton(op.equals("prev") ? "‹" : op.equals("next") ? "›" : "▶ / ❚❚"); row.addView(b, new LayoutParams(0, activity.dp(32), 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, op, null, null); } }); } }
+            if (!type.equals("media-seek")) { LinearLayout row = new LinearLayout(activity); content.addView(row); for (final String op : new String[] {"prev", "playpause", "next"}) { Button b = activity.actionButton(""); activity.icon(b, op.equals("prev") ? "previous" : op.equals("next") ? "next" : "play", op.equals("prev") ? "Faixa anterior" : op.equals("next") ? "Próxima faixa" : "Reproduzir"); if (op.equals("playpause")) mediaPlay = b; row.addView(b, new LayoutParams(0, activity.dp(40), 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, op, null, null); } }); } }
         }
         String mediaClock(long ms) { long s = Math.max(0, ms / 1000); return String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60); }
+        void setPlayingIcon(boolean playing) { int next = playing ? 1 : 0; if (mediaPlay != null && mediaPlayIcon != next) { mediaPlayIcon = next; activity.icon(mediaPlay, playing ? "pause" : "play", playing ? "Pausar" : "Reproduzir"); } }
         void renderMedia(JSONObject data) {
             JSONObject m = data.optJSONObject("media"); boolean deck = !type.equals("media");
             if (deck) { JSONObject controls = data.optJSONObject("controls"); JSONArray players = controls == null ? null : controls.optJSONArray("media"); m = null; String chosen = options.optString("player", ""); if (players != null) for (int i = 0; i < players.length(); i++) { JSONObject candidate = players.optJSONObject(i); if (candidate != null && (chosen.length() == 0 || chosen.equals(candidate.optString("id")))) { m = candidate; break; } } }
-            if (m == null) { mediaTrack = ""; mediaPlayer = ""; mediaDuration = 0; mediaTitle.setText("Nenhuma mídia ativa"); mediaSeek.setEnabled(false); mediaTime.setText("--:-- / --:--"); if (mediaImage != null) { mediaImage.setImageDrawable(null); mediaImage.setVisibility(GONE); mediaArt = ""; } return; }
+            if (m == null) { mediaTrack = ""; mediaPlayer = ""; mediaDuration = 0; mediaTitle.setText("Nenhuma mídia ativa"); setPlayingIcon(false); mediaSeek.setEnabled(false); mediaTime.setText("--:-- / --:--"); if (mediaImage != null) { mediaImage.setImageDrawable(null); mediaImage.setVisibility(GONE); mediaArt = ""; } return; }
+            setPlayingIcon(m.optBoolean("playing"));
             mediaPlayer = deck ? m.optString("id") : ""; mediaDuration = Math.max(0, m.optLong(deck ? "duration" : "durMs", 0)); String title = m.optString("title", "Mídia"); mediaTitle.setText(title + "\n" + m.optString(deck ? "name" : "artist", ""));
             JSONArray identity = new JSONArray(); identity.put(deck ? mediaPlayer : m.optString("app", "")); identity.put(title); identity.put(mediaDuration); mediaTrack = identity.toString();
             long position = Math.max(0, Math.min(mediaDuration, m.optLong(deck ? "position" : "posMs", 0))); mediaSeek.setEnabled(m.optBoolean("canSeek") && mediaDuration > 0); if (!mediaDragging) { mediaSeek.setProgress(mediaDuration > 0 ? (int)(position * 1000 / mediaDuration) : 0); mediaTime.setText(mediaClock(position) + " / " + mediaClock(mediaDuration)); }
@@ -415,7 +424,7 @@ final class LayoutPanel extends LinearLayout {
             if (type.equals("clock")) { value = data.optString("clock", "--:--"); if (options.optBoolean("weather", false)) { JSONObject wx = data.optJSONObject("weather"); if (wx != null) value += "\n" + wx.optString("city") + "  " + wx.optString("temperature") + " °C"; } }
             else if (type.equals("stat") || type.equals("gauge") || type.equals("chart")) {
                 String metric = options.optString("metric", "cpu"); JSONArray metrics = options.optJSONArray("metrics"); if (type.equals("chart") && metrics != null && metrics.length() > 0) metric = metrics.optString(0, "cpu");
-                caption.setText(metric.toUpperCase(java.util.Locale.US)); value = metric(pc, gpu, data, metric);
+                if (!type.equals("chart")) caption.setText(metric.toUpperCase(java.util.Locale.US)); value = metric(pc, gpu, data, metric);
             }
             else if (type.equals("meters")) value = "CPU  " + metric(pc,gpu,data,"cpu") + "\nGPU  " + metric(pc,gpu,data,"gpu") + "\nRAM  " + metric(pc,gpu,data,"ram") + "\nRede  " + metric(pc,gpu,data,"net");
             else if (type.equals("gpu")) value = gpu == null ? "GPU indisponível" : gpu.optString("name") + "\n" + metric(pc,gpu,data,"gpu") + "  •  " + gpu.optString("temp", "--") + " °C";
