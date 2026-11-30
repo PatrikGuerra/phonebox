@@ -472,6 +472,11 @@
   // ---- router
   const DEMO_PHOTOS = [['ph1', '#f97316', '#7c3aed'], ['ph2', '#0ea5e9', '#22c55e'], ['ph3', '#ec4899', '#facc15'], ['ph4', '#14b8a6', '#1e3a8a']];
   // headlines as the agent sends them: no links, the phone opens one by its id
+  const DEMO_VIKUNJA = () => [
+    [1, 'Renew the domain', 'Home', -26, 4, 0], [2, 'Review the pull request', 'Work', 3, 3, 0.5], [3, 'Buy filament', 'Home', 30, 2, 0],
+    [4, 'Write the release notes', 'Work', 70, 1, 0.2], [5, 'Book the dentist', 'Personal', null, 0, 0],
+  ].map(([id, title, project, hours, priority, percentDone]) => ({ id, title, project, projectId: { Home: 1, Work: 2, Personal: 3 }[project], due: hours == null ? null : now() + hours * 3_600_000, priority, percentDone }));
+  const vikunjaCanDone = (c) => shownWidgets(c).some((w) => w.type === 'vikunja' && w.options?.control === true);
   const DEMO_FEEDS = () => [
     ['f1', 'A tiny e-ink weather station that runs for a year on one charge', 'Hackaday', 18],
     ['f2', 'Rust 2.0 roadmap: what changes for async code', 'Tech news', 47],
@@ -1006,6 +1011,11 @@
     if (path === '/api/feeds/open' && method === 'POST') {
       if (!feedsCanOpen(await config())) return json({ error: 'Opening articles is off: turn on "Open articles on the PC" in the News feeds widget\'s settings' }, 400);
       return DEMO_FEEDS().some((i) => i.id === q.get('id') && i.openable) ? json({ ok: true }) : json({ error: 'That headline is no longer in the list' }, 400);
+    }
+    if (path === '/api/vikunja') { const c = await config(); return json({ tasks: DEMO_VIKUNJA(), updated: now(), error: null, configured: true, canDone: vikunjaCanDone(c) }); }
+    if (path === '/api/vikunja/done' && method === 'POST') {
+      if (!vikunjaCanDone(await config())) return json({ error: 'Marking tasks done is off: turn on "Mark tasks done from the phone" in the Vikunja widget\'s settings' }, 400);
+      return DEMO_VIKUNJA().some((k) => String(k.id) === q.get('id')) ? json({ ok: true }) : json({ error: 'That task is not in the list any more' }, 400);
     }
     if (path === '/api/apps') { const c = await config(); return json({ supported: true, canOpen: widgets(c).some((w) => w.type === 'apps'), apps: DEMO_APPS }); }
     if (path === '/api/apps/open' && method === 'POST') {

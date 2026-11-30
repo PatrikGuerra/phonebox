@@ -710,6 +710,16 @@ nav a.on::before { color: var(--accent); }
         <div class="row"><button class="btn sm" id="haTest" data-i18n="s.test">Test</button><span class="hint" id="haState"></span></div>
       </div>
 
+      <div class="card">
+        <h3 data-i18n="s.vikunja.title">Vikunja</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.vikunja.hint">For the Vikunja tasks widget. Create a token in Vikunja › Settings › API tokens (tasks: read all, and update to mark tasks done). The address and token stay on this computer; the phone only gets the tasks.</p>
+        <div class="grid2">
+          <div class="field"><label data-i18n="s.vikunja.address">Address</label><input type="text" data-bind="vikunja.url" placeholder="http://vikunja.local:3456" spellcheck="false" autocomplete="off"></div>
+          <div class="field"><label data-i18n="s.vikunja.token">API token</label><input type="password" data-bind="vikunja.token" autocomplete="off"></div>
+        </div>
+        <div class="row"><button class="btn sm" id="vikunjaTest" data-i18n="s.test">Test</button><span class="hint" id="vikunjaState"></span></div>
+      </div>
+
       <div class="card" id="mqttCard">
         <h3>MQTT</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="mqtt.enabled" aria-labelledby="mqttEnabledLabel"><span></span></label> <span id="mqttEnabledLabel" data-i18n="s.mqtt.enable">Connect to an MQTT broker</span></div>
@@ -3024,6 +3034,16 @@ $('haTest').onclick = async () => {
     $('haState').textContent = r.result;
   } catch (_) { $('haState').textContent = 'Could not check'; }
 };
+// Vikunja: the token is write-only like the MQTT password. The test sends what is on the page; without a typed token the
+// agent uses the stored one, for the stored address only.
+$('vikunjaTest').onclick = async () => {
+  $('vikunjaState').textContent = 'checking.';
+  try {
+    const v = cfg.vikunja || {};
+    const r = await (await fetch('/api/vikunja/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: v.url, token: v.token }) })).json();
+    $('vikunjaState').textContent = r.result;
+  } catch (_) { $('vikunjaState').textContent = 'Could not check'; }
+};
 // MQTT: the password is write-only. The page never gets it back, only "passwordSet"; typing one replaces it, and a save
 // without one keeps the stored one. "Remove" sends an empty one.
 function renderMqtt() {
@@ -4587,6 +4607,7 @@ function bindForm() {
     else if (type === 'device-serials' || type === 'stock-symbols') el.value = (Array.isArray(v) ? v : []).join('\n');
     else if (type === 'hour12') el.value = v === true || v === 'true' ? 'true' : v === 'auto' ? 'auto' : 'false';
     else el.value = v ?? '';
+    if (p === 'vikunja.token') el.placeholder = cfg.vikunja?.tokenSet ? t('s.vikunja.tokenSaved') : '';
     el.oninput = el.onchange = () => {
       let val = el.type === 'checkbox' ? el.checked : el.value;
       if (type === 'num') val = parseFloat(val);
@@ -4596,6 +4617,7 @@ function bindForm() {
       if (type === 'stock-symbols') val = [...new Set(val.toLowerCase().split(/[\n,;]+/).map(s => s.trim()).filter(Boolean))];
       if (type === 'hour12') val = val === 'true' ? true : val === 'auto' ? 'auto' : false;
       if (p === 'adbPath' && val === '') val = null;
+      if (p === 'vikunja.token' && val === '') val = undefined; // an emptied field keeps the stored token
       setPath(cfg, p, val);
       if (p === 'libreHardwareMonitorPort') renderLhmSetup();
       $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';

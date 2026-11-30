@@ -68,6 +68,8 @@ public sealed class AgentConfig
     public CameraConfig Cameras { get; set; } = new();
     /// <summary>Home Assistant address and long-lived access token (the token never goes to the phone).</summary>
     public HomeAssistantConfig HomeAssistant { get; set; } = new();
+    /// <summary>Vikunja address and API token for the Vikunja widget (the token never goes to the phone, nor back to Settings).</summary>
+    public VikunjaConfig Vikunja { get; set; } = new();
     /// <summary>OBS Studio's WebSocket server (obs-websocket 5).</summary>
     public ObsConfig Obs { get; set; } = new();
     /// <summary>Discord desktop app (local IPC): the developer application's client id and secret (the secret never goes to the phone).</summary>
@@ -723,6 +725,14 @@ public sealed class HomeAssistantConfig
     public string? Token { get; set; }
 }
 
+public sealed class VikunjaConfig
+{
+    /// <summary>The server's address, without /api/v1 (http://vikunja.local:3456).</summary>
+    public string? Url { get; set; }
+    /// <summary>An API token (Vikunja › Settings › API tokens); write-only for the settings page.</summary>
+    public string? Token { get; set; }
+}
+
 public sealed class PhoneConfig
 {
     /// <summary>The id the phone sends (X-PhoneBox-Device).</summary>
@@ -1145,6 +1155,9 @@ public sealed partial class ConfigStore(string path)
         c.HomeAssistant ??= new();
         c.HomeAssistant.Url = string.IsNullOrWhiteSpace(c.HomeAssistant.Url) ? null : c.HomeAssistant.Url.Trim().TrimEnd('/');
         c.HomeAssistant.Token = string.IsNullOrWhiteSpace(c.HomeAssistant.Token) ? null : c.HomeAssistant.Token.Trim();
+        c.Vikunja ??= new();
+        c.Vikunja.Url = VikunjaMonitor.NormalUrl(c.Vikunja.Url);
+        c.Vikunja.Token = string.IsNullOrWhiteSpace(c.Vikunja.Token) ? null : c.Vikunja.Token.Trim();
         c.Console ??= new();
         c.Console.Profiles = (c.Console.Profiles ?? []).Where(p => p is not null).Take(200).ToList(); // more than 30 is refused on save
         var consoleIds = new HashSet<string>();
