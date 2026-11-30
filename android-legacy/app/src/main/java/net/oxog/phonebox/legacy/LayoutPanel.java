@@ -233,7 +233,7 @@ final class LayoutPanel extends LinearLayout {
         String allowed;
         if (deckKinds(type).length() > 0) allowed = ",title,ids,";
         else if (type.equals("html")) allowed = ",html,url,transparent,title,";
-        else if (type.equals("clock")) allowed = ",weather,";
+        else if (type.equals("clock")) allowed = ",weather,date,align,";
         else if (type.equals("stat") || type.equals("gauge")) allowed = ",metric,";
         else if (type.equals("chart")) allowed = ",metrics,";
         else if (type.equals("shortcuts")) allowed = ",ids,columns,";
@@ -348,6 +348,7 @@ final class LayoutPanel extends LinearLayout {
         long stopwatchStart, stopwatchElapsed;
         boolean adjusting;
         JSONArray stackItems; int stackIndex; boolean stackPaused; long stackLast; Card stackChild; LinearLayout stackHost; TextView stackDots;
+        TextView clockTime, clockDate, clockWeather;
         android.widget.ImageView mediaImage; SeekBar mediaSeek; TextView mediaTime, mediaTitle; Button mediaPlay; int mediaPlayIcon = -1; String mediaArt = "", mediaTrack = "", mediaPlayer = "", draggingTrack = ""; boolean mediaDragging; long mediaDuration;
         Card(JSONObject w) { this(w, false); }
         Card(JSONObject w, boolean nested) {
@@ -403,6 +404,7 @@ final class LayoutPanel extends LinearLayout {
                 }
                 if (network) content.addView(pageText("Rede: escala compartilhada", 9, 0xffb6c7d7, false));
             }
+            if (type.equals("clock")) initClock(scale);
             if (type.equals("analog")) { content.removeView(body); content.addView(new AnalogClock(options), new LayoutParams(-1, activity.dp(130))); }
             if (type.equals("stack")) initStack();
             if (type.equals("media") || type.equals("media-remote") || type.equals("media-seek")) initMedia();
@@ -453,6 +455,43 @@ final class LayoutPanel extends LinearLayout {
             JSONObject item = stackItems.optJSONObject(stackIndex); try { JSONObject child = new JSONObject(item.toString()); child.put("id", widget.optString("id") + ":" + stackChildId()); stackChild = new Card(child, true); stackHost.addView(stackChild.box, new LayoutParams(-1, activity.dp(180))); stackDots.setText((stackIndex + 1) + " / " + stackItems.length()); updateStackState(); if (payload != null) stackChild.refresh(payload); } catch (org.json.JSONException ignored) { }
         }
         void rotateStack(int by) { if (stackItems.length() == 0) return; stackIndex = (stackIndex + by + stackItems.length()) % stackItems.length(); showStack(); }
+        void initClock(float scale) {
+            if (caption.getContentDescription() == null) caption.setVisibility(GONE);
+            content.removeAllViews();
+            boolean centered = options.optString("align", "start").equals("center");
+            content.setGravity(centered ? Gravity.CENTER : Gravity.LEFT);
+            clockTime = pageText("--:--", 48, colors.get("text", 0xffedf5ff), false);
+            clockTime.setTextSize(48 * scale); clockTime.setSingleLine(true); content.addView(clockTime);
+            clockDate = pageText("", 15, 0xffb6c7d7, false); content.addView(clockDate);
+            clockDate.setVisibility(options.optBoolean("date", true) ? VISIBLE : GONE);
+            clockWeather = pageText("", 14, 0xffedf5ff, false); content.addView(clockWeather);
+            clockWeather.setVisibility(options.optBoolean("weather", true) ? VISIBLE : GONE);
+            updateClock();
+        }
+        void updateClock() {
+            if (clockTime == null) return;
+            if (hostEpoch <= 0) { clockTime.setText("--:--"); clockDate.setText(""); }
+            else {
+                JSONObject layout = payload == null ? null : payload.optJSONObject("layout");
+                JSONObject display = layout == null ? null : layout.optJSONObject("display");
+                boolean h12 = display != null && display.optBoolean("hour12", false);
+                boolean seconds = display == null || display.optBoolean("showSeconds", true);
+                java.util.Date now = new java.util.Date(nowMillis());
+                java.text.SimpleDateFormat time = new java.text.SimpleDateFormat(h12 ? "h:mm" : "HH:mm", java.util.Locale.getDefault());
+                time.setTimeZone(hostZone()); String main = time.format(now);
+                java.text.SimpleDateFormat sec = new java.text.SimpleDateFormat(":ss", java.util.Locale.getDefault()); sec.setTimeZone(hostZone());
+                String suffix = seconds ? sec.format(now) : "";
+                if (h12) { java.text.SimpleDateFormat period = new java.text.SimpleDateFormat(" a", java.util.Locale.getDefault()); period.setTimeZone(hostZone()); suffix += period.format(now); }
+                android.text.SpannableString text = new android.text.SpannableString(main + suffix);
+                if (suffix.length() > 0) text.setSpan(new android.text.style.RelativeSizeSpan(.35f), main.length(), text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                clockTime.setText(text);
+                java.text.SimpleDateFormat date = new java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()); date.setTimeZone(hostZone()); clockDate.setText(date.format(now));
+            }
+            JSONObject wx = payload == null ? null : payload.optJSONObject("weather");
+            if (wx == null || wx.isNull("temperature")) clockWeather.setText("Clima indisponível");
+            else { int code = wx.optInt("code", -1); String condition = code == 0 ? "Céu limpo" : code <= 3 && code >= 0 ? "Parcialmente nublado" : code == 45 || code == 48 ? "Neblina" : code >= 95 ? "Tempestade" : code >= 71 && code <= 86 ? "Neve" : code >= 51 && code <= 67 || code >= 80 && code <= 82 ? "Chuva" : "Clima";
+                clockWeather.setText(wx.optString("temperature", "--") + "°  " + condition + " · " + wx.optString("city", "")); }
+        }
         void initMedia() {
             content.removeAllViews(); mediaTitle = pageText("Nenhuma mídia ativa", 14, 0xffedf5ff, true); content.addView(mediaTitle);
             if (type.equals("media")) { mediaImage = new android.widget.ImageView(activity); mediaImage.setAdjustViewBounds(true); mediaImage.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER); content.addView(mediaImage, new LayoutParams(-1, activity.dp(36))); mediaImage.setVisibility(GONE); }
@@ -475,6 +514,7 @@ final class LayoutPanel extends LinearLayout {
         void saveTimer() { activity.getSharedPreferences("widgets", 0).edit().putLong(timerKey() + ":end", timerUntil).putInt(timerKey() + ":left", timerSeconds).commit(); }
         void saveStopwatch() { activity.getSharedPreferences("widgets", 0).edit().putLong(timerKey() + ":start", stopwatchStart).putLong(timerKey() + ":elapsed", stopwatchElapsed).commit(); }
         void tick() {
+            if (type.equals("clock")) { updateClock(); return; }
             if (type.equals("stack")) { int interval = Math.max(0, Math.min(600, options.optInt("interval", 10))); if (!stackPaused && interval > 0 && stackItems != null && stackItems.length() > 1 && android.os.SystemClock.elapsedRealtime() - stackLast >= interval * 1000L) rotateStack(1); if (stackChild != null) stackChild.tick(); return; }
             if (type.equals("stopwatch")) {
                 long seconds = (stopwatchElapsed + (stopwatchStart == 0 ? 0 : android.os.SystemClock.elapsedRealtime() - stopwatchStart)) / 1000;
@@ -490,7 +530,7 @@ final class LayoutPanel extends LinearLayout {
             if (chart != null) updateChartLegend(data);
             JSONObject pc = data.optJSONObject("pc"), gpu = pc == null ? null : pc.optJSONObject("gpu"), media = data.optJSONObject("media");
             String value = null;
-            if (type.equals("clock")) { value = data.optString("clock", "--:--"); if (options.optBoolean("weather", false)) { JSONObject wx = data.optJSONObject("weather"); if (wx != null) value += "\n" + wx.optString("city") + "  " + wx.optString("temperature") + " °C"; } }
+            if (type.equals("clock")) { updateClock(); return; }
             else if (type.equals("stat") || type.equals("gauge") || type.equals("chart")) {
                 String metric = options.optString("metric", "cpu"); if (type.equals("chart")) metric = chartMetrics.optString(0, "");
                 if (!type.equals("chart")) caption.setText(metric.toUpperCase(java.util.Locale.US)); value = metric.length() == 0 ? "Métricas indisponíveis" : metric(pc, gpu, data, metric);

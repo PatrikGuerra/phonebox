@@ -447,6 +447,14 @@ class BridgeTest(unittest.TestCase):
             weather.update({"weather":{"lat":1000, "lon":0}})
             thread.assert_not_called()
 
+    def test_clock_display_options_are_sent_without_private_fields(self):
+        layout = bridge.panel_layout({"display": {"showSeconds": False, "hour12": True, "secret": "private"}})
+        self.assertFalse(layout["display"]["showSeconds"])
+        self.assertTrue(layout["display"]["hour12"])
+        self.assertNotIn("secret", layout["display"])
+        changed = bridge.panel_layout({"display": {"showSeconds": True, "hour12": True}})
+        self.assertNotEqual(layout["revision"], changed["revision"])
+
     def test_calendar_uses_pc_timezone_and_ignores_invalid_dates(self):
         events = bridge.calendar_events({"events":[{"title":"Reunião", "start": 1700000000000}, {"title":"Inválido", "start": -1}]})
         self.assertEqual(len(events), 1)

@@ -69,7 +69,7 @@ def panel_layout(config, version=None):
     """The editor's public page model; the agent already removes private widget options."""
     display = config.get("display") or {}
     layout = {"pages": config.get("pages") or [], "homePage": config.get("homePage"), "version": version, "mqttActions": config.get("mqttActions") or [],
-              "display": {key: display.get(key) for key in ("appearance", "accent", "theme", "tabletRows", "orientation", "pageBar", "pageBarSide")}}
+              "display": {key: display.get(key) for key in ("appearance", "accent", "theme", "tabletRows", "orientation", "pageBar", "pageBarSide", "showSeconds", "hour12")}}
     canonical = json.dumps(layout, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
     layout["revision"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     return layout
