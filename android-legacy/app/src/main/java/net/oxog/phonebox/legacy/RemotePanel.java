@@ -31,7 +31,7 @@ final class RemotePanel extends LinearLayout {
 
     RemotePanel(final MainActivity a) {
         super(a); activity = a; setOrientation(VERTICAL); setBackgroundColor(0xff06080b);
-        LinearLayout bar = new LinearLayout(a); bar.setGravity(Gravity.CENTER_VERTICAL); addView(bar, new LayoutParams(-1, a.dp(42)));
+        LinearLayout bar = new ButtonRow(a); bar.setGravity(Gravity.CENTER_VERTICAL); addView(bar, new LayoutParams(-1, a.dp(48)));
         status = a.text("Conectando ao painel original...", 11, 0xff54dfbd, true); bar.addView(status, new LayoutParams(0, -2, 1));
         Button pages = a.actionButton("Telas"); bar.addView(pages, new LayoutParams(a.dp(62), -1)); pages.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.showLayouts(); } });
         Button dashboard = a.actionButton("Painel"); bar.addView(dashboard, new LayoutParams(a.dp(68), -1)); dashboard.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.showDashboard(); } });

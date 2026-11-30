@@ -213,7 +213,7 @@ public class MainActivity extends Activity {
         }
     }
     Button actionButton(String label) {
-        Button b = new FeedbackButton(); b.setText(label); b.setTextSize(12); styleButton(b, null); return b;
+        Button b = new FeedbackButton(); b.setText(label); b.setTextSize(12); b.setGravity(Gravity.CENTER); b.setIncludeFontPadding(false); b.setMinWidth(dp(48)); b.setMinHeight(dp(48)); b.setPadding(dp(8), dp(4), dp(8), dp(4)); styleButton(b, null); return b;
     }
     void styleButton(Button b, PageColors colors) {
         if (colors == null) colors = new PageColors(null);
@@ -226,9 +226,9 @@ public class MainActivity extends Activity {
     void icon(Button button, String kind, String description, int color) {
         button.setContentDescription(description);
         android.graphics.drawable.Drawable image = new PanelIcon(kind, color, dp(20));
-        image.setBounds(0, 0, dp(20), dp(20)); android.text.SpannableString icon = new android.text.SpannableString(" ");
-        icon.setSpan(new android.text.style.ImageSpan(image, android.text.style.ImageSpan.ALIGN_BASELINE), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); button.setText(icon);
-        button.setGravity(Gravity.CENTER);
+        android.text.SpannableString icon = new android.text.SpannableString("\ufffc");
+        icon.setSpan(new CenteredIconSpan(image), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        button.setCompoundDrawables(null, null, null, null); button.setText(icon); button.setGravity(Gravity.CENTER);
     }
     void configuredIcon(Button button, String configured) {
         configuredIcon(button, configured, 0xffeaf4ff);
@@ -237,7 +237,11 @@ public class MainActivity extends Activity {
         if (configured == null || configured.length() == 0 || lucideUnavailable) return;
         if (lucideIcons == null) try { lucideIcons = new LucideIcons(this); } catch (Exception e) { lucideUnavailable = true; return; }
         android.graphics.drawable.Drawable drawable = lucideIcons.icon(configured, dp(20), color);
-        if (drawable != null) { button.setCompoundDrawablePadding(dp(6)); button.setCompoundDrawables(drawable, null, null, null); }
+        if (drawable != null) {
+            CharSequence label = button.getText(); android.text.SpannableStringBuilder value = new android.text.SpannableStringBuilder("\ufffc  ");
+            value.setSpan(new CenteredIconSpan(drawable), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); value.append(label);
+            button.setText(value); button.setContentDescription(label); button.setGravity(Gravity.CENTER);
+        }
     }
     private void button(LinearLayout row, String label, final String kind, final String id, final String op) {
         Button b = actionButton(label); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1); p.setMargins(0, 0, dp(6), dp(6)); row.addView(b, p);
@@ -265,15 +269,14 @@ public class MainActivity extends Activity {
     private void makeUi(final String secret) {
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(0xff091320);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(18), dp(16), dp(18), dp(20)); scroll.addView(root);
-        LinearLayout header = new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL); root.addView(header);
+        LinearLayout header = new ButtonRow(this); header.setGravity(Gravity.CENTER_VERTICAL); root.addView(header);
         LinearLayout heading = new LinearLayout(this); heading.setOrientation(LinearLayout.VERTICAL); header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         heading.addView(text("PHONEBOX  /  DESK PANEL", 11, 0xff54dfbd, true));
         heading.addView(text("Seu PC, à vista.", 24, 0xfff1f7ff, true));
-        Button pairing = new Button(this); pairing.setText("Código"); pairing.setTextSize(12); pairing.setTextColor(0xffd8e9f8);
-        background(pairing, shape(0xff1b2e42, 0xff3a536b));
+        Button pairing = actionButton("Código");
         pairing.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { new AlertDialog.Builder(MainActivity.this).setTitle("Código de conexão").setMessage(secret).setPositiveButton("OK", null).show(); } });
-        header.addView(pairing, new LinearLayout.LayoutParams(dp(84), dp(42)));
-        Button pagesButton = actionButton("Telas"); header.addView(pagesButton, new LinearLayout.LayoutParams(dp(84), dp(42)));
+        header.addView(pairing, new LinearLayout.LayoutParams(dp(84), dp(48)));
+        Button pagesButton = actionButton("Telas"); header.addView(pagesButton, new LinearLayout.LayoutParams(dp(84), dp(48)));
         pagesButton.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showLayouts(); } });
         status = text("●  AGUARDANDO USB", 11, 0xffffbe68, true); LinearLayout.LayoutParams statusSpace = new LinearLayout.LayoutParams(-1, -2); statusSpace.setMargins(0, dp(10), 0, dp(16)); root.addView(status, statusSpace);
         LinearLayout metrics = new LinearLayout(this); root.addView(metrics);
@@ -306,7 +309,7 @@ public class MainActivity extends Activity {
         root.addView(text("Rádio • estações configuradas no PC", 12, 0xffe3edf7, true));
         radioView = new LinearLayout(this); radioView.setOrientation(LinearLayout.VERTICAL); root.addView(radioView);
         timerView = text("25:00", 24, 0xffeaf4ff, true); root.addView(timerView);
-        LinearLayout timerButtons = new LinearLayout(this); root.addView(timerButtons);
+        LinearLayout timerButtons = new ButtonRow(this); root.addView(timerButtons);
         Button start = actionButton("Pomodoro iniciar / pausar"); timerButtons.addView(start, new LinearLayout.LayoutParams(0, dp(48), 1));
         start.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (timerUntil == 0 && timerSeconds > 0) timerUntil = System.currentTimeMillis() + timerSeconds * 1000L; else timerUntil = 0; } });
         Button reset = actionButton("Reiniciar 25 min"); timerButtons.addView(reset, new LinearLayout.LayoutParams(0, dp(48), 1));
@@ -406,7 +409,7 @@ public class MainActivity extends Activity {
     }
     private void audioItem(JSONObject item, final String kind) {
         final String id = item.optString("id"); final boolean muted = item.optBoolean("muted");
-        LinearLayout row = new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL); controlsView.addView(row);
+        LinearLayout row = new ButtonRow(this); row.setGravity(Gravity.CENTER_VERTICAL); controlsView.addView(row);
         TextView label = text(item.optString("name", id), 12, 0xffc8d9e9, false); row.addView(label, new LinearLayout.LayoutParams(0, -2, 2));
         SeekBar volume = new SeekBar(this); volume.setMax(100); volume.setProgress(item.optInt("volume", 0)); row.addView(volume, new LinearLayout.LayoutParams(0, dp(48), 2));
         volume.setEnabled(!"device".equals(kind) || item.optBoolean("canControl"));
@@ -435,7 +438,7 @@ public class MainActivity extends Activity {
             shownRadio = radioKey; radioView.removeAllViews();
             if (radio == null || radio.length() == 0) radioView.addView(text("Configure estações no Control Deck do PC", 12, 0xff91a8be, false));
             else for (int i = 0; i < radio.length(); i++) { JSONObject r = radio.optJSONObject(i); if (r == null || !r.optString("kind").equals("radio")) continue;
-                LinearLayout row = new LinearLayout(this); radioView.addView(row); button(row, r.optString("name", "Rádio"), "radio", r.optString("id"), "toggle"); }
+                LinearLayout row = new ButtonRow(this); radioView.addView(row); button(row, r.optString("name", "Rádio"), "radio", r.optString("id"), "toggle"); }
         }
     }
     private void renderExtras(JSONObject payload, JSONObject pc) {
@@ -449,7 +452,7 @@ public class MainActivity extends Activity {
         JSONObject obs = payload.optJSONObject("obs"); obsStatus.setText(obs != null && obs.optBoolean("connected") ? "OBS conectado" : "OBS indisponível • configure no PC");
         JSONArray scenes = obs == null ? null : obs.optJSONArray("scenes"); String sceneKey = scenes == null ? "[]" : scenes.toString();
         if (!sceneKey.equals(shownObs)) { shownObs = sceneKey; obsScenes.removeAllViews(); if (scenes != null) for (int i = 0; i < scenes.length(); i++) {
-            String scene = scenes.optString(i); LinearLayout row = new LinearLayout(this); obsScenes.addView(row); button(row, "Cena: " + scene, "obs", scene, "scene");
+            String scene = scenes.optString(i); LinearLayout row = new ButtonRow(this); obsScenes.addView(row); button(row, "Cena: " + scene, "obs", scene, "scene");
         } }
         JSONObject media = payload.optJSONObject("media"); mediaView.setText(media == null ? "Nenhuma mídia ativa" : media.optString("title", "Mídia") + " • " + media.optString("artist", "") + (media.optBoolean("playing") ? "  ▶" : "  ❚❚"));
         JSONObject weather = payload.optJSONObject("weather");
@@ -502,7 +505,7 @@ public class MainActivity extends Activity {
         columns = Math.max(1, Math.min(3, columns));
         if (list != null) for (int i = 0; i < list.length(); i++) {
             JSONObject item = list.optJSONObject(i); if (item == null) continue;
-            if (i % columns == 0) { row = new LinearLayout(this); buttons.addView(row); }
+            if (i % columns == 0) { row = new ButtonRow(this); buttons.addView(row); }
             final String id = item.optString("id"); Button b = actionButton(item.optString("label", id)); b.setTextSize(14); b.setTextColor(0xffeaf4ff); configuredIcon(b, item.optString("icon", ""));
             StateListDrawable states = new StateListDrawable(); states.addState(new int[] { android.R.attr.state_pressed }, shape(0xff256451, 0xff54dfbd)); states.addState(new int[] {}, shape(0xff1a2c40, 0xff2c435c)); background(b, states);
             b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { queue(id); } });

@@ -422,7 +422,7 @@ final class LayoutPanel extends LinearLayout {
                 android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); String key = timerKey();
                 timerSeconds = prefs.getInt(key + ":left", initial); timerUntil = prefs.getLong(key + ":end", 0);
                 if (timerUntil > android.os.SystemClock.elapsedRealtime() + 10800000L) { timerUntil = 0; timerSeconds = initial; }
-                LinearLayout row = new LinearLayout(activity); content.addView(row);
+                LinearLayout row = new ButtonRow(activity); content.addView(row);
                 Button start = pageButton("Iniciar / pausar"); row.addView(start, new LayoutParams(0, -2, 1));
                 start.setOnClickListener(new OnClickListener() { public void onClick(View v) { if (timerUntil == 0 && timerSeconds > 0) timerUntil = android.os.SystemClock.elapsedRealtime() + timerSeconds * 1000L; else timerUntil = 0; saveTimer(); tick(); } });
                 Button reset = pageButton("Reiniciar"); row.addView(reset, new LayoutParams(0, -2, 1));
@@ -433,7 +433,7 @@ final class LayoutPanel extends LinearLayout {
                 android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0);
                 stopwatchStart = prefs.getLong(timerKey() + ":start", 0); stopwatchElapsed = prefs.getLong(timerKey() + ":elapsed", 0);
                 if (stopwatchStart > android.os.SystemClock.elapsedRealtime()) stopwatchStart = 0;
-                LinearLayout row = new LinearLayout(activity); content.addView(row);
+                LinearLayout row = new ButtonRow(activity); content.addView(row);
                 Button start = pageButton("Iniciar / pausar"); row.addView(start, new LayoutParams(0, -2, 1));
                 start.setOnClickListener(new OnClickListener() { public void onClick(View v) { if (stopwatchStart == 0) stopwatchStart = android.os.SystemClock.elapsedRealtime(); else { stopwatchElapsed += android.os.SystemClock.elapsedRealtime() - stopwatchStart; stopwatchStart = 0; } saveStopwatch(); tick(); } });
                 Button reset = pageButton("Zerar"); row.addView(reset, new LayoutParams(0, -2, 1));
@@ -448,7 +448,7 @@ final class LayoutPanel extends LinearLayout {
             if (input == null && raw instanceof String) try { input = new JSONArray((String)raw); } catch (org.json.JSONException ignored) { }
             if (input == null) try { input = new JSONArray("[{\"type\":\"clock\"},{\"type\":\"weather\"},{\"type\":\"media\"}]"); } catch (org.json.JSONException ignored) { }
             stackItems = new JSONArray(); if (input != null) for (int i = 0; i < Math.min(12, input.length()); i++) { JSONObject child = input.optJSONObject(i); if (child == null || !child.optBoolean("enabled", true) || !child.optBoolean("active", true)) continue; String t = child.optString("type", ""); if (t.length() == 0 || t.equals("stack") || t.equals("command")) continue; try { JSONObject copy = new JSONObject(child.toString()); if (!copy.has("id")) copy.put("id", "card-" + i); stackItems.put(copy); } catch (org.json.JSONException ignored) { } }
-            content.removeAllViews(); LinearLayout nav = new LinearLayout(activity); content.addView(nav); Button prev = pageButton("‹"); prev.setContentDescription("Item anterior"); nav.addView(prev, new LayoutParams(0, -2, 1)); Button next = pageButton("›"); next.setContentDescription("Próximo item"); nav.addView(next, new LayoutParams(0, -2, 1)); final Button pause = pageButton("Pausar"); nav.addView(pause, new LayoutParams(0, -2, 2));
+            content.removeAllViews(); LinearLayout nav = new ButtonRow(activity); content.addView(nav); Button prev = pageButton("‹"); prev.setContentDescription("Item anterior"); nav.addView(prev, new LayoutParams(0, -2, 1)); Button next = pageButton("›"); next.setContentDescription("Próximo item"); nav.addView(next, new LayoutParams(0, -2, 1)); final Button pause = pageButton("Pausar"); nav.addView(pause, new LayoutParams(0, -2, 2));
             prev.setOnClickListener(new OnClickListener() { public void onClick(View v) { rotateStack(-1); } }); next.setOnClickListener(new OnClickListener() { public void onClick(View v) { rotateStack(1); } }); pause.setOnClickListener(new OnClickListener() { public void onClick(View v) { stackPaused = !stackPaused; stackLast = android.os.SystemClock.elapsedRealtime(); pause.setText(stackPaused ? "Continuar" : "Pausar"); } });
             stackDots = pageText("", 11, accent, false); if (options.optBoolean("showDots", true)) content.addView(stackDots); stackHost = new LinearLayout(activity); stackHost.setOrientation(VERTICAL); content.addView(stackHost, new LayoutParams(-1, -2)); showStack();
         }
@@ -519,9 +519,9 @@ final class LayoutPanel extends LinearLayout {
             mediaSeek = new SeekBar(activity); mediaSeek.setContentDescription("Posição da faixa"); mediaSeek.setMax(1000); mediaSeek.setBackgroundColor(android.graphics.Color.TRANSPARENT); styleMediaSeek(mediaSeek, 36); content.addView(mediaSeek, new LayoutParams(-1, activity.dp(36)));
             mediaTime = pageText("0:00 / 0:00", 12, 0xff91a8be, false); content.addView(mediaTime);
             mediaSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int progress, boolean fromUser) { if (fromUser) mediaTime.setText(mediaClock(mediaDuration * progress / 1000) + " / " + mediaClock(mediaDuration)); } public void onStartTrackingTouch(SeekBar b) { mediaDragging = true; draggingTrack = mediaTrack; } public void onStopTrackingTouch(SeekBar b) { mediaDragging = false; if (draggingTrack.equals(mediaTrack) && mediaDuration > 0) activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, "seek", mediaDuration * b.getProgress() / 1000, draggingTrack); } });
-            if (!type.equals("media-seek")) { LinearLayout row = new LinearLayout(activity); content.addView(row); for (final String op : new String[] {"prev", "playpause", "next"}) { Button b = pageButton(""); activity.icon(b, op.equals("prev") ? "previous" : op.equals("next") ? "next" : "play", op.equals("prev") ? "Faixa anterior" : op.equals("next") ? "Próxima faixa" : "Reproduzir", colors.get("icon", 0xffeaf4ff)); if (op.equals("playpause")) mediaPlay = b; row.addView(b, new LayoutParams(0, -2, 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, op, null, null); } }); } }
+            if (!type.equals("media-seek")) { LinearLayout row = new ButtonRow(activity); content.addView(row); for (final String op : new String[] {"prev", "playpause", "next"}) { Button b = pageButton(""); activity.icon(b, op.equals("prev") ? "previous" : op.equals("next") ? "next" : "play", op.equals("prev") ? "Faixa anterior" : op.equals("next") ? "Próxima faixa" : "Reproduzir", colors.get("icon", 0xffeaf4ff)); if (op.equals("playpause")) mediaPlay = b; row.addView(b, new LayoutParams(0, -2, 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.sendMedia(type.equals("media") ? "media" : "deck-media", mediaPlayer, op, null, null); } }); } }
             if (type.equals("media")) {
-                LinearLayout volumeRow = new LinearLayout(activity); volumeRow.setGravity(Gravity.CENTER_VERTICAL); content.addView(volumeRow);
+                LinearLayout volumeRow = new ButtonRow(activity); volumeRow.setGravity(Gravity.CENTER_VERTICAL); content.addView(volumeRow);
                 mediaMute = pageButton("Som"); mediaMute.setContentDescription("Ativar ou silenciar áudio do PC"); volumeRow.addView(mediaMute, new LayoutParams(activity.dp(64), -2));
                 mediaMute.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send("media-volume", "", "mute", null, null); } });
                 mediaVolume = new SeekBar(activity); mediaVolume.setBackgroundColor(android.graphics.Color.TRANSPARENT); mediaVolume.setMax(100); styleMediaSeek(mediaVolume, 48); mediaVolume.setContentDescription("Volume do computador"); volumeRow.addView(mediaVolume, new LayoutParams(0, activity.dp(48), 1));
@@ -626,7 +626,7 @@ final class LayoutPanel extends LinearLayout {
             body.setText(value);
             if (chart != null) chart.invalidate();
             if ((type.equals("media") || type.equals("media-remote")) && content.getChildCount() == 1) {
-                LinearLayout row = new LinearLayout(activity); content.addView(row); addCommand(row, "‹", "media", "", "prev"); addCommand(row, "▶ / ❚❚", "media", "", "playpause"); addCommand(row, "›", "media", "", "next");
+                LinearLayout row = new ButtonRow(activity); content.addView(row); addCommand(row, "‹", "media", "", "prev"); addCommand(row, "▶ / ❚❚", "media", "", "playpause"); addCommand(row, "›", "media", "", "next");
             }
         }
         void updateChartLegend(JSONObject data) {
@@ -667,7 +667,7 @@ final class LayoutPanel extends LinearLayout {
             content.addView(pageText("MQTT: " + (mqtt == null ? "indisponível" : mqtt.optString("state", "indisponível")), 12, 0xff91a8be, false));
             for (String raw : options.optString("keys", "").split(",")) { String id = raw.trim(); if (id.length() == 0) continue; JSONObject item = pushed == null ? null : pushed.optJSONObject(id); Object v = item == null ? null : item.opt("data"); if (v instanceof JSONObject) v = ((JSONObject)v).opt("value"); content.addView(pageText(id + ": " + (v == null || v == JSONObject.NULL ? "--" : String.valueOf(v)), 13, 0xffedf5ff, false)); }
             String selected = "," + options.optString("actions", "").replace(" ", "") + ",";
-            if (options.optBoolean("control") && actions != null) for (int i = 0; i < actions.length(); i++) { final JSONObject a = actions.optJSONObject(i); if (a == null || !selected.contains("," + a.optString("id") + ",")) continue; LinearLayout row = new LinearLayout(activity); content.addView(row); Button b = pageButton(a.optString("name", a.optString("id"))); row.addView(b, new LayoutParams(-1, -2));
+            if (options.optBoolean("control") && actions != null) for (int i = 0; i < actions.length(); i++) { final JSONObject a = actions.optJSONObject(i); if (a == null || !selected.contains("," + a.optString("id") + ",")) continue; LinearLayout row = new ButtonRow(activity); content.addView(row); Button b = pageButton(a.optString("name", a.optString("id"))); row.addView(b, new LayoutParams(-1, -2));
                 b.setOnClickListener(new OnClickListener() { public void onClick(View v) { mqttAction(a); } }); }
         }
         void mqttAction(final JSONObject action) {
@@ -679,9 +679,9 @@ final class LayoutPanel extends LinearLayout {
         void renderSystem(JSONObject data) {
             if (adjusting) return; JSONObject controls = data.optJSONObject("controls"); JSONArray items = controls == null ? null : controls.optJSONArray(type.equals("brightness") ? "monitors" : "powerPlans");
             String key = type + String.valueOf(items); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
-            if (type.equals("system-keys")) { LinearLayout row = new LinearLayout(activity); content.addView(row); addCommand(row, "Bloquear", "system", "", "lock"); row = new LinearLayout(activity); content.addView(row); addCommand(row, "Desligar tela", "system", "", "monitor-off"); return; }
+            if (type.equals("system-keys")) { LinearLayout row = new ButtonRow(activity); content.addView(row); addCommand(row, "Bloquear", "system", "", "lock"); row = new ButtonRow(activity); content.addView(row); addCommand(row, "Desligar tela", "system", "", "monitor-off"); return; }
             if (items != null) for (int i = 0; i < items.length(); i++) { JSONObject item = items.optJSONObject(i); if (item == null) continue; final String id = item.optString("id");
-                if (type.equals("power-plans")) { LinearLayout row = new LinearLayout(activity); content.addView(row); Button b = pageButton(item.optString("name") + (item.optString("state").equals("Active") ? " (ativo)" : "")); row.addView(b, new LayoutParams(-1, -2)); b.setEnabled(item.optBoolean("available", true)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send("power-plan", id, "", null, null); } }); }
+                if (type.equals("power-plans")) { LinearLayout row = new ButtonRow(activity); content.addView(row); Button b = pageButton(item.optString("name") + (item.optString("state").equals("Active") ? " (ativo)" : "")); row.addView(b, new LayoutParams(-1, -2)); b.setEnabled(item.optBoolean("available", true)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send("power-plan", id, "", null, null); } }); }
                 else { String filter = options.optString("device", ""); if (filter.length() > 0 && !filter.equals(id)) continue; content.addView(pageText(item.optString("name"), 12, 0xffedf5ff, false)); SeekBar seek = new SeekBar(activity); seek.setMax(100); seek.setProgress(item.optInt("brightness", 0)); seek.setEnabled(!item.isNull("brightness")); content.addView(seek); seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int n, boolean user) { } public void onStartTrackingTouch(SeekBar b) { adjusting = true; } public void onStopTrackingTouch(SeekBar b) { adjusting = false; activity.send("brightness", id, "", b.getProgress(), null); } }); }
             }
             if (content.getChildCount() == 0) content.addView(pageText("Controle indisponível", 12, 0xff91a8be, false));
@@ -696,7 +696,7 @@ final class LayoutPanel extends LinearLayout {
                 if ((!options.optBoolean("stopped", true) && !state.equals("running")) || (!filter.isEmpty() && !name.toLowerCase(java.util.Locale.US).contains(filter) && !c.optString("project").toLowerCase(java.util.Locale.US).contains(filter))) continue;
                 shown++; String stats = c.isNull("cpu") ? "" : " • CPU " + c.optString("cpu") + "%"; if (!c.isNull("mem")) stats += " • " + c.optString("mem");
                 content.addView(pageText(name + "\n" + c.optString("status", state) + stats, 12, 0xffedf5ff, false));
-                if (docker.optBoolean("control") && options.optBoolean("control", false)) { LinearLayout row = new LinearLayout(activity); content.addView(row);
+                if (docker.optBoolean("control") && options.optBoolean("control", false)) { LinearLayout row = new ButtonRow(activity); content.addView(row);
                     if (state.equals("running")) { dockerButton(row, "Reiniciar", id, name, "restart"); dockerButton(row, "Parar", id, name, "stop"); } else dockerButton(row, "Iniciar", id, name, "start"); }
             }
             if (shown == 0) content.addView(pageText("Nenhum container", 12, 0xff91a8be, false));
@@ -705,9 +705,9 @@ final class LayoutPanel extends LinearLayout {
         void renderSafety(JSONObject data) {
             JSONObject controls = data.optJSONObject("controls"); int reopen = controls == null ? 0 : controls.optInt("micsToUnmute");
             String key = type + ":" + reopen; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
-            LinearLayout row = new LinearLayout(activity); content.addView(row);
+            LinearLayout row = new ButtonRow(activity); content.addView(row);
             addCommand(row, type.equals("panic-mute") ? "Silenciar tudo" : "Microfones e câmera OBS", "safety", "", type.equals("panic-mute") ? "panic" : "mics-camera-off");
-            if (reopen > 0) { LinearLayout restore = new LinearLayout(activity); content.addView(restore); addCommand(restore, "Reativar microfones", "safety", "", "mics-on"); }
+            if (reopen > 0) { LinearLayout restore = new ButtonRow(activity); content.addView(restore); addCommand(restore, "Reativar microfones", "safety", "", "mics-on"); }
         }
         void renderCounter(JSONObject data) {
             String clock = data.optString("clock", ""); int at = clock.lastIndexOf(' '); String today = at >= 0 ? clock.substring(at + 1) : "";
@@ -715,7 +715,7 @@ final class LayoutPanel extends LinearLayout {
             if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
             final android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0);
             final TextView number = pageText(String.valueOf(prefs.getInt(key, 0)), 24, 0xffedf5ff, true); content.addView(number);
-            LinearLayout row = new LinearLayout(activity); content.addView(row); final int step = options.optInt("step", 1) == 0 ? 1 : options.optInt("step", 1);
+            LinearLayout row = new ButtonRow(activity); content.addView(row); final int step = options.optInt("step", 1) == 0 ? 1 : options.optInt("step", 1);
             for (int i = 0; i < 3; i++) { final int direction = i == 0 ? -1 : i == 1 ? 1 : 0; Button b = pageButton(i == 0 ? "−" : i == 1 ? "+" : "Zerar"); row.addView(b, new LayoutParams(0, -2, 1));
                 b.setOnClickListener(new OnClickListener() { public void onClick(View v) { int value = direction == 0 ? 0 : prefs.getInt(key, 0) + direction * step; prefs.edit().putInt(key, value).commit(); number.setText(String.valueOf(value)); } }); }
         }
@@ -735,7 +735,7 @@ final class LayoutPanel extends LinearLayout {
                     if ((type.equals("audio-outputs") || type.equals("device-volume") || type.equals("volume")) && (!kind.equals("device") || !direction.equals("output"))) continue;
                     if (type.equals("app-volume") && !kind.equals("session")) continue;
                     String filter = options.optString(kind.equals("device") ? "device" : "application", ""); if (filter.length() > 0 && !id.equalsIgnoreCase(filter) && !item.optString("name").toLowerCase(java.util.Locale.US).contains(filter.toLowerCase(java.util.Locale.US))) continue;
-                    final boolean muted = item.optBoolean("muted"); LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); content.addView(row);
+                    final boolean muted = item.optBoolean("muted"); LinearLayout row = new ButtonRow(activity); row.setGravity(Gravity.CENTER_VERTICAL); content.addView(row);
                     row.addView(pageText(item.optString("name", id), 11, 0xffedf5ff, false), new LayoutParams(0, -2, 2)); SeekBar seek = new SeekBar(activity); seek.setMax(100); seek.setProgress(item.optInt("volume")); row.addView(seek, new LayoutParams(0, activity.dp(48), 2));
                     seek.setEnabled(!kind.equals("device") || item.optBoolean("canControl")); seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int n, boolean user) { } public void onStartTrackingTouch(SeekBar b) { adjusting = true; } public void onStopTrackingTouch(SeekBar b) { adjusting = false; activity.send(kind, id, "", b.getProgress(), null); } });
                     Button mute = pageButton(muted ? "Som" : "Mudo"); row.addView(mute, new LayoutParams(activity.dp(64), -2)); mute.setEnabled(!kind.equals("device") || item.optBoolean("canControl")); mute.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send(kind, id, "", null, !muted); } });
@@ -747,8 +747,8 @@ final class LayoutPanel extends LinearLayout {
             JSONObject obs = data.optJSONObject("obs"); String key = obs == null ? "{}" : obs.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
             if (obs == null || !obs.optBoolean("connected")) { content.addView(pageText("OBS indisponível", 12, 0xff91a8be, false)); return; }
             content.addView(pageText("OBS conectado", 12, accent, true)); if (!options.optBoolean("control", type.equals("obs"))) return;
-            if (!type.equals("obs-scenes")) { LinearLayout row = new LinearLayout(activity); content.addView(row); addCommand(row, "Gravar", "obs", "", "record"); addCommand(row, "Transmitir", "obs", "", "stream"); }
-            if (!type.equals("obs-recording")) { JSONArray scenes = obs.optJSONArray("scenes"); if (scenes != null) for (int i = 0; i < scenes.length(); i++) { String name = scenes.optString(i); LinearLayout row = new LinearLayout(activity); content.addView(row); addCommand(row, name, "obs", name, "scene"); } }
+            if (!type.equals("obs-scenes")) { LinearLayout row = new ButtonRow(activity); content.addView(row); addCommand(row, "Gravar", "obs", "", "record"); addCommand(row, "Transmitir", "obs", "", "stream"); }
+            if (!type.equals("obs-recording")) { JSONArray scenes = obs.optJSONArray("scenes"); if (scenes != null) for (int i = 0; i < scenes.length(); i++) { String name = scenes.optString(i); LinearLayout row = new ButtonRow(activity); content.addView(row); addCommand(row, name, "obs", name, "scene"); } }
         }
         void renderChecklist(JSONObject data) {
             JSONArray items = options.optJSONArray("items"); String today = data.optString("clock", ""); int at = today.lastIndexOf(' '); if (at >= 0) today = today.substring(at + 1);
@@ -762,7 +762,7 @@ final class LayoutPanel extends LinearLayout {
         void renderRadio(JSONObject data) {
             JSONObject controls = data.optJSONObject("controls"); JSONArray actions = controls == null ? null : controls.optJSONArray("actions"); String key = actions == null ? "[]" : actions.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
             JSONArray ids = options.optJSONArray("ids");
-            if (actions != null) for (int i = 0; i < actions.length(); i++) { JSONObject a = actions.optJSONObject(i); if (a == null || !a.optString("kind").equals("radio") || !selected(ids, a.optString("id"))) continue; LinearLayout row = new LinearLayout(activity); content.addView(row); addCommand(row, a.optString("name", "Rádio"), "radio", a.optString("id"), "toggle"); }
+            if (actions != null) for (int i = 0; i < actions.length(); i++) { JSONObject a = actions.optJSONObject(i); if (a == null || !a.optString("kind").equals("radio") || !selected(ids, a.optString("id"))) continue; LinearLayout row = new ButtonRow(activity); content.addView(row); addCommand(row, a.optString("name", "Rádio"), "radio", a.optString("id"), "toggle"); }
             if (content.getChildCount() == 0) content.addView(pageText("Configure estações no PC", 12, 0xff91a8be, false));
         }
         void renderDeck(JSONObject data) {
@@ -776,7 +776,7 @@ final class LayoutPanel extends LinearLayout {
                     String itemKind = item.optString("kind"); if (!group.equals("profiles") && !kinds.contains("," + itemKind + ",")) continue;
                     final String id = (group.equals("shortcuts") ? "shortcut:" : "") + item.optString("id"); if (!selected(ids, id)) continue;
                     final String kind = group.equals("profiles") ? "profile" : "deck"; final String op = type.equals("app-dock") ? "focus" : "";
-                    LinearLayout row = new LinearLayout(activity); content.addView(row); Button b = pageButton(item.optString("name", id));
+                    LinearLayout row = new ButtonRow(activity); content.addView(row); Button b = pageButton(item.optString("name", id));
                     row.addView(b, new LayoutParams(0, activity.dp(44), 1)); b.setEnabled(item.isNull("available") || item.optBoolean("available", true));
                     b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send(kind, id, op, null, null); } });
                     if (type.equals("dev-servers") && itemKind.equals("server")) addCommand(row, "Parar", "deck", id, "stop");
@@ -795,7 +795,7 @@ final class LayoutPanel extends LinearLayout {
             JSONArray all = data.optJSONArray("shortcuts"); String key = (all == null ? "[]" : all.toString()) + options.toString() + ":" + content.getWidth(); if (key.equals(contentKey)) return;
             if (content.getWidth() <= 0) { content.post(new Runnable() { public void run() { if (payload != null && content.getWidth() > 0) renderShortcuts(payload); } }); return; }
             contentKey = key; content.removeAllViews();
-            JSONArray ids = options.optJSONArray("ids"); String single = options.optString("id", ""); int columns = type.equals("button") ? 1 : Math.max(1, Math.min(Math.min(8, options.optInt("columns", 4)), content.getWidth() / activity.dp(48))); int count = 0; LinearLayout row = null;
+            JSONArray ids = options.optJSONArray("ids"); String single = options.optString("id", ""); int columns = type.equals("button") ? 1 : Math.max(1, Math.min(Math.min(8, options.optInt("columns", 4)), (content.getWidth() + activity.dp(6)) / activity.dp(54))); int count = 0; LinearLayout row = null;
             ArrayList<JSONObject> chosen = new ArrayList<JSONObject>();
             if (all != null) {
                 if (type.equals("button")) { JSONObject found = null; for (int i = 0; i < all.length(); i++) { JSONObject s = all.optJSONObject(i); if (s != null && single.equals(s.optString("id"))) { found = s; break; } } if (found == null && all.length() > 0) found = all.optJSONObject(0); if (found != null) chosen.add(found); }
@@ -803,7 +803,7 @@ final class LayoutPanel extends LinearLayout {
                 else for (int i = 0; i < all.length(); i++) { JSONObject s = all.optJSONObject(i); if (s != null) chosen.add(s); }
             }
             for (JSONObject s : chosen) { final String id = s.optString("id");
-                if (count % columns == 0) { row = new LinearLayout(activity); content.addView(row); }
+                if (count % columns == 0) { row = new ButtonRow(activity); content.addView(row); }
                 Button b = pageButton(s.optString("label", id)); activity.configuredIcon(b, s.optString("icon", ""), colors.get("icon", 0xffeaf4ff)); row.addView(b, new LayoutParams(0, -2, 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.queue(id); } }); count++;
             }
             if (count == 0) content.addView(pageText("Nenhum atalho configurado", 12, 0xff91a8be, false));
