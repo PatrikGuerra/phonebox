@@ -643,15 +643,15 @@ final class LayoutPanel extends LinearLayout {
             for (int k = 0; k < n && k * step < items.length(); k++) { JSONObject it = items.optJSONObject(k * step); if (it == null) break;
                 LinearLayout cell = new LinearLayout(activity); cell.setOrientation(vertical ? HORIZONTAL : VERTICAL); cell.setGravity(vertical ? Gravity.CENTER_VERTICAL : Gravity.CENTER_HORIZONTAL); skyRow.addView(cell, vertical ? new LayoutParams(-1, 0, 1) : new LayoutParams(0, -2, 1));
                 String when = daily ? (k == 0 ? "Hoje" : weekday.format(parseDay(it.optString("date")))) : (k == 0 ? "Agora" : it.optString("time"));
-                TextView label = pageText(when, 12, 0xff91a8be, false); cell.addView(label, vertical ? new LayoutParams(activity.dp(44), -2) : new LayoutParams(-2, -2));
-                android.widget.ImageView icon = new android.widget.ImageView(activity); icon.setImageDrawable(new PanelIcon(weatherIcon(it.optInt("code", 3), daily || it.optInt("day", 1) == 1), colors.get("text", 0xffeef2f6), activity.dp(vertical ? 20 : 24)));
-                int iconSize = activity.dp(vertical ? 20 : 24); LayoutParams iconSpace = new LayoutParams(iconSize, iconSize); if (vertical) iconSpace.rightMargin = activity.dp(8); else { iconSpace.topMargin = activity.dp(8); iconSpace.bottomMargin = activity.dp(8); } cell.addView(icon, iconSpace);
+                TextView label = pageText(when, vertical ? 11 : 12, 0xff91a8be, false); cell.addView(label, vertical ? new LayoutParams(activity.dp(32), -2) : new LayoutParams(-2, -2));
+                android.widget.ImageView icon = new android.widget.ImageView(activity); icon.setImageDrawable(new PanelIcon(weatherIcon(it.optInt("code", 3), daily || it.optInt("day", 1) == 1), colors.get("text", 0xffeef2f6), activity.dp(vertical ? 18 : 24)));
+                int iconSize = activity.dp(vertical ? 18 : 24); LayoutParams iconSpace = new LayoutParams(iconSize, iconSize); if (vertical) iconSpace.rightMargin = activity.dp(5); else { iconSpace.topMargin = activity.dp(8); iconSpace.bottomMargin = activity.dp(8); } cell.addView(icon, iconSpace);
                 String high = Math.round(it.optDouble(daily ? "high" : "temp")) + "°", low = daily ? " " + Math.round(it.optDouble("low")) + "°" : "";
                 android.text.SpannableString temp = new android.text.SpannableString(high + low);
                 temp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, high.length(), 0);
                 if (daily) { temp.setSpan(new android.text.style.ForegroundColorSpan(colors.get("mutedText", 0xff8a94a3)), high.length(), temp.length(), 0); temp.setSpan(new android.text.style.RelativeSizeSpan(.8f), high.length(), temp.length(), 0); }
-                TextView value = pageText("", 14, 0xffedf5ff, false); value.setSingleLine(true); value.setText(temp); cell.addView(value, vertical ? new LayoutParams(0, -2, 1) : new LayoutParams(-2, -2));
-                int rain = it.isNull("rain") ? 0 : it.optInt("rain"); TextView drop = activity.text(rain >= 20 ? rain + "%" : " ", 11, 0xff7dd3fc, true); if (vertical) drop.setGravity(Gravity.RIGHT); cell.addView(drop, vertical ? new LayoutParams(activity.dp(38), -2) : new LayoutParams(-2, -2)); // the original shows rain from 20 %
+                TextView value = pageText("", vertical ? 13 : 14, 0xffedf5ff, false); value.setSingleLine(true); value.setText(temp); cell.addView(value, vertical ? new LayoutParams(0, -2, 1) : new LayoutParams(-2, -2));
+                int rain = it.isNull("rain") ? 0 : it.optInt("rain"); TextView drop = activity.text(rain >= 20 ? rain + "%" : " ", vertical ? 10 : 11, 0xff7dd3fc, true); if (vertical) drop.setGravity(Gravity.RIGHT); cell.addView(drop, vertical ? new LayoutParams(activity.dp(30), -2) : new LayoutParams(-2, -2)); // the original shows rain from 20 %
                 if (!vertical) for (int c = 0; c < cell.getChildCount(); c++) if (cell.getChildAt(c) instanceof TextView) ((TextView)cell.getChildAt(c)).setGravity(Gravity.CENTER_HORIZONTAL);
             }
         }
