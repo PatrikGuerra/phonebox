@@ -504,6 +504,8 @@ final class LayoutPanel extends LinearLayout {
             layers.setId(0, android.R.id.background); layers.setId(1, android.R.id.progress);
             int inset = activity.dp((height - 4) / 2); layers.setLayerInset(0, 0, inset, 0, inset); layers.setLayerInset(1, 0, inset, 0, inset);
             seek.setProgressDrawable(layers); android.graphics.drawable.GradientDrawable thumb = new android.graphics.drawable.GradientDrawable(); thumb.setShape(android.graphics.drawable.GradientDrawable.OVAL); thumb.setColor(0xffedf5ff); thumb.setSize(activity.dp(16), activity.dp(16)); seek.setThumb(thumb);
+            // Keep the whole thumb inside the bar so it is not clipped or drawn over neighbours.
+            int half = activity.dp(8); seek.setPadding(half, 0, half, 0); seek.setThumbOffset(half);
         }
         void initMedia() {
             content.removeAllViews();
@@ -525,7 +527,7 @@ final class LayoutPanel extends LinearLayout {
                 mediaMute = pageButton("Som"); mediaMute.setContentDescription("Ativar ou silenciar áudio do PC"); volumeRow.addView(mediaMute, new LayoutParams(activity.dp(64), -2));
                 mediaMute.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send("media-volume", "", "mute", null, null); } });
                 mediaVolume = new SeekBar(activity); mediaVolume.setBackgroundColor(android.graphics.Color.TRANSPARENT); mediaVolume.setMax(100); styleMediaSeek(mediaVolume, 48); mediaVolume.setContentDescription("Volume do computador"); volumeRow.addView(mediaVolume, new LayoutParams(0, activity.dp(48), 1));
-                mediaVolumeValue = pageText("--", 12, 0xff91a8be, false); volumeRow.addView(mediaVolumeValue);
+                mediaVolumeValue = pageText("--", 12, 0xff91a8be, false); mediaVolumeValue.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL); LayoutParams valueParams = new LayoutParams(activity.dp(32), -2); valueParams.leftMargin = activity.dp(6); volumeRow.addView(mediaVolumeValue, valueParams);
                 mediaVolume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int n, boolean user) { if (user) mediaVolumeValue.setText(String.valueOf(n)); } public void onStartTrackingTouch(SeekBar b) { mediaVolumeDragging = true; } public void onStopTrackingTouch(SeekBar b) { mediaVolumeDragging = false; activity.send("media-volume", "", "set", b.getProgress(), null); } });
             }
         }
