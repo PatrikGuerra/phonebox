@@ -692,7 +692,7 @@ final class LayoutPanel extends LinearLayout {
                 LinearLayout row = new LinearLayout(activity); row.addView(pageText("#" + (i + 1), 12, 0xff91a8be, false), new LayoutParams(0, -2, 1)); row.addView(pageText(String.format(java.util.Locale.US, "%d:%02d.%d", s / 60, s % 60, ms % 1000 / 100), 12, 0xffedf5ff, false)); swLaps.addView(row); }
         }
         String timerKey() { return "layout-timer:" + pageId + ":" + widget.optString("id"); }
-        void dispose() { if (stackChild != null) stackChild.dispose(); if (html != null) { box.removeView(html); html.destroy(); html = null; } }
+        void dispose() { if (procDialog != null) { procDialog.dismiss(); procDialog = null; } if (stackChild != null) stackChild.dispose(); if (html != null) { box.removeView(html); html.destroy(); html = null; } }
         String stackChildId() { JSONObject item = stackItems == null ? null : stackItems.optJSONObject(stackIndex); return item == null ? "" : item.optString("id", "card-" + stackIndex); }
         void initStack() {
             Object raw = options.opt("widgets"); JSONArray input = raw instanceof JSONArray ? (JSONArray)raw : null;
@@ -1133,22 +1133,47 @@ final class LayoutPanel extends LinearLayout {
             box.setClickable(true); box.setContentDescription((byCpu ? "Processador" : "Memória") + ". Toque para ver os processos");
             box.setOnClickListener(open); content.setOnClickListener(open); // the ScrollView takes touches on the content, so it needs its own listener
         }
-        AlertDialog procDialog; boolean procByCpu;
+        android.widget.PopupWindow procDialog; LinearLayout procRows; boolean procByCpu;
+        /** In-app sheet in the panel's own style (dim backdrop, dark card, metric-colored title), not a system dialog. */
         void showProcesses(boolean byCpu) {
             procByCpu = byCpu; activity.queue("action:{\"kind\":\"procs\"}"); // the bridge sends the list for the next 30 s
-            procDialog = new AlertDialog.Builder(activity).setTitle(byCpu ? "Processos por CPU" : "Processos por memória").setMessage(processText()).setPositiveButton("OK", null).show();
+            android.widget.FrameLayout dim = new android.widget.FrameLayout(activity); dim.setBackgroundColor(0xb3000000);
+            LinearLayout sheet = new LinearLayout(activity); sheet.setOrientation(VERTICAL); int pad = activity.dp(16); sheet.setPadding(pad, activity.dp(12), pad, pad);
+            android.graphics.drawable.GradientDrawable card = new android.graphics.drawable.GradientDrawable(); card.setColor(colors.get("surface", 0xff111316)); card.setCornerRadius(activity.dp(18)); card.setStroke(activity.dp(1), colors.get("border", 0xff26292e)); activity.background(sheet, card);
+            sheet.setClickable(true); // taps on the card must not reach the backdrop
+            LinearLayout head = new LinearLayout(activity); head.setGravity(Gravity.CENTER_VERTICAL); sheet.addView(head, new LayoutParams(-1, -2));
+            head.addView(pageText("PROCESSOS", 12, colors.get("title", metricColor(byCpu ? "cpu" : "ram")), true));
+            TextView sub = pageText(byCpu ? "por CPU" : "por memória", 12, 0xff91a8be, false); sub.setPadding(activity.dp(8), 0, 0, 0); head.addView(sub, new LayoutParams(0, -2, 1));
+            Button close = activity.actionButton(""); activity.flatButton(close); activity.configuredIcon(close, "lucide:x", colors.get("mutedText", 0xff8a94a3)); if (close.getText().length() == 0) close.setText("×"); close.setContentDescription("Fechar"); head.addView(close, new LayoutParams(activity.dp(40), activity.dp(40)));
+            procRows = new LinearLayout(activity); procRows.setOrientation(VERTICAL); LayoutParams rowsSpace = new LayoutParams(-1, -2); rowsSpace.topMargin = activity.dp(6); sheet.addView(procRows, rowsSpace);
+            int width = Math.min(activity.dp(560), (int)(LayoutPanel.this.getWidth() * .9f));
+            android.widget.FrameLayout.LayoutParams at = new android.widget.FrameLayout.LayoutParams(width, -2, Gravity.CENTER); dim.addView(sheet, at);
+            final android.widget.PopupWindow popup = new android.widget.PopupWindow(dim, -1, -1, true); procDialog = popup;
+            popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0)); // needed for Back to close it on Android 2.3
+            OnClickListener dismiss = new OnClickListener() { public void onClick(View v) { popup.dismiss(); } }; dim.setOnClickListener(dismiss); close.setOnClickListener(dismiss);
+            fillProcesses(); popup.showAtLocation(LayoutPanel.this, Gravity.CENTER, 0, 0);
         }
-        String processText() {
+        void fillProcesses() {
             JSONArray list = payload == null ? null : payload.optJSONArray("processes"); ArrayList<JSONObject> rows = new ArrayList<JSONObject>();
             if (list != null) for (int i = 0; i < list.length(); i++) if (list.optJSONObject(i) != null) rows.add(list.optJSONObject(i));
             final String field = procByCpu ? "cpu" : "memMb";
             Collections.sort(rows, new Comparator<JSONObject>() { public int compare(JSONObject a, JSONObject b) { return Double.compare(b.optDouble(field, 0), a.optDouble(field, 0)); } });
-            StringBuilder text = new StringBuilder();
-            for (JSONObject p : rows) text.append(p.optString("title", p.optString("name"))).append("   ").append(p.optString("cpu", "--")).append("% CPU   ").append(p.optString("memMb", "--")).append(" MB\n");
-            return text.length() == 0 ? "Carregando..." : text.toString().trim();
+            String key = rows.toString(); if (key.equals(procRows.getTag())) return; procRows.setTag(key); procRows.removeAllViews();
+            if (rows.isEmpty()) { procRows.addView(pageText("Carregando...", 14, 0xff91a8be, false)); return; }
+            double top = Math.max(procByCpu ? 1 : 64, rows.get(0).optDouble(field, 0)); int color = metricColor(procByCpu ? "cpu" : "ram");
+            for (JSONObject p : rows) {
+                LinearLayout item = new LinearLayout(activity); item.setOrientation(VERTICAL); LayoutParams space = new LayoutParams(-1, -2); space.topMargin = activity.dp(8);
+                LinearLayout line = new LinearLayout(activity); line.setGravity(Gravity.CENTER_VERTICAL); item.addView(line, new LayoutParams(-1, -2));
+                TextView name = pageText(p.optString("title", p.optString("name")), 14, 0xffedf5ff, false); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END); line.addView(name, new LayoutParams(0, -2, 1));
+                String cpuText = p.optString("cpu", "--") + "%", memText = p.optString("memMb", "--") + " MB";
+                TextView other = pageText(procByCpu ? memText : cpuText, 12, 0xff91a8be, false); other.setPadding(activity.dp(10), 0, activity.dp(10), 0); line.addView(other);
+                TextView main = activity.text(procByCpu ? cpuText : memText, 14, color, true); main.setGravity(Gravity.RIGHT); line.addView(main, new LayoutParams(activity.dp(76), -2));
+                LayoutParams track = new LayoutParams(-1, activity.dp(4)); track.topMargin = activity.dp(4); item.addView(new Bar(activity, (float)Math.min(1, p.optDouble(field, 0) / top), color), track);
+                procRows.addView(item, space);
+            }
         }
         void refresh(JSONObject data) {
-            if (procDialog != null) { if (procDialog.isShowing()) procDialog.setMessage(processText()); else procDialog = null; }
+            if (procDialog != null) { if (procDialog.isShowing()) fillProcesses(); else procDialog = null; }
             bindProcessLink();
             if (type.equals("stack")) { if (stackChild != null) stackChild.refresh(data); return; }
             if (type.equals("html")) { if (html != null) html.refresh(data); return; }
