@@ -207,6 +207,14 @@ public class MainActivity extends Activity {
     }
     private final class FeedbackButton extends Button {
         FeedbackButton() { super(MainActivity.this); }
+        @Override protected void drawableStateChanged() {
+            super.drawableStateChanged();
+            CharSequence value = getText();
+            if (value instanceof android.text.Spanned) {
+                android.text.Spanned spanned = (android.text.Spanned)value;
+                for (CenteredIconSpan span : spanned.getSpans(0, spanned.length(), CenteredIconSpan.class)) span.getDrawable().setAlpha(isEnabled() ? 255 : 100);
+            }
+        }
         @Override public boolean performClick() {
             Button previous = clickedButton; clickedButton = this;
             try { return super.performClick(); } finally { clickedButton = previous; }
@@ -506,8 +514,7 @@ public class MainActivity extends Activity {
         if (list != null) for (int i = 0; i < list.length(); i++) {
             JSONObject item = list.optJSONObject(i); if (item == null) continue;
             if (i % columns == 0) { row = new ButtonRow(this); buttons.addView(row); }
-            final String id = item.optString("id"); Button b = actionButton(item.optString("label", id)); b.setTextSize(14); b.setTextColor(0xffeaf4ff); configuredIcon(b, item.optString("icon", ""));
-            StateListDrawable states = new StateListDrawable(); states.addState(new int[] { android.R.attr.state_pressed }, shape(0xff256451, 0xff54dfbd)); states.addState(new int[] {}, shape(0xff1a2c40, 0xff2c435c)); background(b, states);
+            final String id = item.optString("id"); Button b = actionButton(item.optString("label", id)); b.setTextSize(14); configuredIcon(b, item.optString("icon", ""));
             b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { queue(id); } });
             LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, dp(58), 1); cell.setMargins(0, 0, dp(8), dp(8)); row.addView(b, cell);
         }
