@@ -16,5 +16,6 @@ final class PageColors {
             if (value.matches("#[0-9a-fA-F]{6}")) try { values.put(key, Color.parseColor(value)); } catch (IllegalArgumentException ignored) { }
         }
     }
+    boolean has(String name) { return values.containsKey(name); }
     int get(String name, int fallback) { Integer value = values.get(name); return value == null ? fallback : value; }
 }

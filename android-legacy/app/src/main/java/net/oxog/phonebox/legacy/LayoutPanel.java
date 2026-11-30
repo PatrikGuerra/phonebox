@@ -159,7 +159,9 @@ final class LayoutPanel extends LinearLayout {
         for (Card card : cards) card.dispose(); grid.removeAllViews(); cards.clear(); stackState = "{}"; if (pages.isEmpty()) return;
         JSONObject page = pages.get(pageIndex); selectedId = page.optString("id"); colors = new PageColors(page.optJSONObject("palette"));
         int background = theme.equals("amoled") ? 0xff000000 : theme.equals("warm") ? 0xff0e0907 : theme.equals("graphite") ? 0xff16181c : theme.equals("midnight") ? 0xff060a17 : 0xff0a1422;
-        setBackgroundColor(colors.get("background", background)); navigation.setBackgroundColor(colors.get("headerBackground", android.graphics.Color.TRANSPARENT));
+        if (colors.has("background") || theme.equals("amoled")) setBackgroundColor(colors.get("background", background));
+        else activity.background(this, new PageBackground(background, accent, theme.equals("graphite")));
+        navigation.setBackgroundColor(colors.get("headerBackground", android.graphics.Color.TRANSPARENT));
         title.setTextColor(colors.get("title", 0xfff1f7ff));
         activity.styleButton(previousButton, colors); activity.styleButton(nextButton, colors); activity.styleButton(dashboardButton, colors);
         activity.icon(previousButton, "back", "Página anterior", colors.get("icon", 0xffeaf4ff)); activity.icon(nextButton, "forward", "Próxima página", colors.get("icon", 0xffeaf4ff));
