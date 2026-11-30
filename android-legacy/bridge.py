@@ -526,7 +526,7 @@ class SnapshotCollector:
         batteries = self.panel_data.get("batteries", "/api/batteries", 20).get("devices", [])[:40] if wants({"batteries"}) else []
         sun = self.environment.update(config, "sun") if wants({"sun"}) else None
         air = self.environment.update(config, "air") if wants({"air"}) else None
-        payload = {"pc": state.get("pc"), "ping": state.get("ping"), "media": media, "mediaArt": art, "shortcuts": shortcuts,
+        payload = {"pc": state.get("pc"), "ping": state.get("ping"), "host": state.get("host"), "update": state.get("update"), "media": media, "mediaArt": art, "shortcuts": shortcuts,
                    "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media"}) else None, "processes": processes, "calendar": calendar, "obs": obs, "weather": self.weather.value,
                    "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:], "batteries": batteries, "sun": sun, "air": air,
                    "htmlPush": html_push, "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,

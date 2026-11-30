@@ -1,0 +1,32 @@
+# Visual igual ao app original
+
+Este documento explica como o cliente Android 2.3 copia o visual do app PhoneBox original (`android/app/src/main/assets/www`). A referência é a tela Home vista no preview do editor (`http://127.0.0.1:8765`).
+
+## Fonte das medidas
+
+| Parte | Arquivo original |
+|---|---|
+| Cores do tema | `style.css`, `:root` (`--bg`, `--card`, `--line`, `--cpu`, `--gpu`, `--ram`, `--net`) |
+| Relógio | `style.css` (`.clock`, `.status`, `.date`, `.wx`) e `widgets/basic.js` (`W.clock`) |
+| Mídia | `style.css` (`.w-media`, `.art-wrap`, `.m-app`, `.bar`, `.fill`) |
+| Métricas | `style.css` (`.w-stat`, `.t-label`, `.t-val`, `.t-sub`) e `main.js` (`METRICS`) |
+| Paginação | `style.css` (`#dots`) |
+
+## O que muda
+
+1. **Tema padrão.** Fundo `#06080b`, cartão branco a 4,5 % (`#111316`), borda branca a 8 %, texto `#eef2f6`, texto secundário `#8a94a3`. Os outros temas (amoled, midnight, warm, graphite) não mudam.
+2. **Navegação.** A barra superior sai. Embaixo fica uma linha só: `‹`, bolinhas das páginas, `›` e o ícone de grade que abre o Painel completo. Tocar nas bolinhas abre a lista de páginas. A página atual é uma pílula. O texto de conexão só aparece quando há problema.
+3. **Relógio.** Sem cartão e sem título, como o `bare: true` do original. Linha de status com ponto verde e nome do PC (e a versão nova, quando houver). Hora em fonte fina e grande, ajustada ao tamanho do cartão, com os dois-pontos mais apagados. Clima com ícone e temperatura grandes e duas linhas de detalhe à direita.
+4. **Mídia.** Capa grande e quadrada. Rótulo `MÍDIA` pequeno acima do título. Barra fina branca com tempos embaixo. Anterior, próxima e volume como ícones sem fundo. Reproduzir como círculo branco.
+5. **Métricas (CPU, GPU, RAM, rede).** Rótulo com a cor de cada métrica e sem ícone. Valor grande com unidade pequena. Linha de detalhe (modelo, °C, W, ms). Gráfico pequeno no pé do cartão, a 50 % de opacidade.
+
+## O que não muda
+
+- Os comandos, a ponte e o formato dos dados continuam iguais, com uma exceção: a ponte passa também `host` e `update` do agente para a linha de status.
+- As cores por página (`docs/cores-por-pagina.md`) continuam valendo por cima do tema.
+- O aviso de compatibilidade (⚠) continua nos cartões que têm opções sem suporte. No relógio ele fica no fim da linha de status.
+
+## Limites
+
+- O Android 2.3 não tem fonte fina. O app inclui a Roboto Light (Apache 2.0) em `app/src/main/assets/fonts/`.
+- Não há desfoque, sombra suave nem animação, como no resto do cliente.

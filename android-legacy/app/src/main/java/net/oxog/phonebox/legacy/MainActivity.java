@@ -243,7 +243,19 @@ public class MainActivity extends Activity {
     void styleButton(Button b, PageColors colors) {
         if (colors == null) colors = new PageColors(null);
         b.setTextColor(new android.content.res.ColorStateList(new int[][] { new int[] { -android.R.attr.state_enabled }, new int[] {} }, new int[] { 0xff8091a3, colors.get("buttonText", 0xffeaf4ff) }));
-        StateListDrawable states = new StateListDrawable(); states.addState(new int[] { -android.R.attr.state_enabled }, shape(colors.get("buttonDisabled", 0xff111d2b), 0xff263647)); states.addState(new int[] { android.R.attr.state_pressed }, shape(colors.get("buttonPressed", 0xff256451), 0xff54dfbd)); states.addState(new int[] { android.R.attr.state_focused }, shape(colors.get("buttonPressed", 0xff1c3a3b), 0xff54dfbd)); states.addState(new int[] {}, shape(colors.get("buttonBackground", 0xff1a2c40), 0xff2c435c)); background(b, states);
+        StateListDrawable states = new StateListDrawable(); states.addState(new int[] { -android.R.attr.state_enabled }, shape(colors.get("buttonDisabled", 0xff0d0f12), 0xff1c1e22)); states.addState(new int[] { android.R.attr.state_pressed }, shape(colors.get("buttonPressed", 0xff1d3b37), 0xff2dd4bf)); states.addState(new int[] { android.R.attr.state_focused }, shape(colors.get("buttonPressed", 0xff17302d), 0xff2dd4bf)); states.addState(new int[] {}, shape(colors.get("buttonBackground", 0xff181a1e), 0xff26292e)); background(b, states);
+    }
+    /** Icon button with no fill, like the original's transport and volume icons; a soft pill shows the press. */
+    void flatButton(Button b) {
+        StateListDrawable states = new StateListDrawable(); android.graphics.drawable.GradientDrawable pressed = new android.graphics.drawable.GradientDrawable(); pressed.setColor(0x1affffff); pressed.setCornerRadius(dp(24));
+        states.addState(new int[] { android.R.attr.state_pressed }, pressed); states.addState(new int[] { android.R.attr.state_focused }, pressed); states.addState(new int[] {}, new android.graphics.drawable.ColorDrawable(0)); background(b, states);
+    }
+    /** Filled circle for the main action (play), white with a dark icon like the original. */
+    void roundButton(Button b, int fill) {
+        StateListDrawable states = new StateListDrawable();
+        android.graphics.drawable.GradientDrawable normal = new android.graphics.drawable.GradientDrawable(); normal.setShape(android.graphics.drawable.GradientDrawable.OVAL); normal.setColor(fill);
+        android.graphics.drawable.GradientDrawable down = new android.graphics.drawable.GradientDrawable(); down.setShape(android.graphics.drawable.GradientDrawable.OVAL); down.setColor(fill & 0x00ffffff | 0xb0000000);
+        states.addState(new int[] { android.R.attr.state_pressed }, down); states.addState(new int[] {}, normal); background(b, states);
     }
     void icon(Button button, String kind, String description) {
         icon(button, kind, description, 0xffeaf4ff);
@@ -257,6 +269,12 @@ public class MainActivity extends Activity {
         ((FeedbackButton)button).setContent(null, ""); configuredIcon(button, muted ? "lucide:volume-x" : "lucide:volume-2", color);
         if (button.getText().length() == 0) button.setText(muted ? "Mudo" : "Som");
         button.setContentDescription(muted ? "Áudio mudo. Toque para ativar" : "Áudio ativo. Toque para silenciar");
+    }
+    private Typeface lightFace; private boolean lightTried;
+    /** Thin face for big numbers (clock, temperature); Android 2.3 ships none, so it comes from the assets. */
+    Typeface light() {
+        if (!lightTried) { lightTried = true; try { lightFace = Typeface.createFromAsset(getAssets(), "fonts/Roboto-Light.ttf"); } catch (RuntimeException e) { lightFace = null; } }
+        return lightFace == null ? Typeface.DEFAULT : lightFace;
     }
     void configuredIcon(Button button, String configured) {
         configuredIcon(button, configured, 0xffeaf4ff);
