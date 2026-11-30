@@ -205,8 +205,25 @@ public class MainActivity extends Activity {
         TextView heading = text(label, 13, 0xffe3edf7, true);
         LinearLayout.LayoutParams margin = new LinearLayout.LayoutParams(-1, -2); margin.setMargins(0, dp(18), 0, dp(8)); root.addView(heading, margin);
     }
+    /** House button: icon and label share one centered line and the icon follows the text size. */
     private final class FeedbackButton extends Button {
+        private android.graphics.drawable.Drawable icon; private CharSequence label = "";
         FeedbackButton() { super(MainActivity.this); }
+        void setContent(android.graphics.drawable.Drawable icon, CharSequence label) {
+            this.icon = icon; this.label = label == null ? "" : label;
+            if (icon == null) { setText(this.label); return; }
+            int size = Math.round(getTextSize() * 1.7f); icon.setBounds(0, 0, size, size);
+            android.text.SpannableStringBuilder value = new android.text.SpannableStringBuilder(this.label.length() == 0 ? "\ufffc" : "\ufffc  ");
+            value.setSpan(new CenteredIconSpan(icon), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); value.append(this.label);
+            setText(value); setGravity(Gravity.CENTER); icon.setAlpha(isEnabled() ? 255 : 100);
+        }
+        /** Label without the icon; falls back to the plain text when a caller replaced it. */
+        CharSequence label() {
+            CharSequence value = getText();
+            boolean ours = value instanceof android.text.Spanned && ((android.text.Spanned)value).getSpans(0, value.length(), CenteredIconSpan.class).length > 0;
+            return ours ? label : value;
+        }
+        @Override public void setTextSize(float size) { super.setTextSize(size); if (icon != null) setContent(icon, label); }
         @Override protected void drawableStateChanged() {
             super.drawableStateChanged();
             CharSequence value = getText();
@@ -232,11 +249,14 @@ public class MainActivity extends Activity {
         icon(button, kind, description, 0xffeaf4ff);
     }
     void icon(Button button, String kind, String description, int color) {
+        button.setCompoundDrawables(null, null, null, null); ((FeedbackButton)button).setContent(new PanelIcon(kind, color, dp(20)), "");
         button.setContentDescription(description);
-        android.graphics.drawable.Drawable image = new PanelIcon(kind, color, dp(20));
-        android.text.SpannableString icon = new android.text.SpannableString("\ufffc");
-        icon.setSpan(new CenteredIconSpan(image), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        button.setCompoundDrawables(null, null, null, null); button.setText(icon); button.setGravity(Gravity.CENTER);
+    }
+    /** Icon-only mute toggle that shows the current state; text is the fallback when Lucide is missing. */
+    void muteIcon(Button button, boolean muted, int color) {
+        ((FeedbackButton)button).setContent(null, ""); configuredIcon(button, muted ? "lucide:volume-x" : "lucide:volume-2", color);
+        if (button.getText().length() == 0) button.setText(muted ? "Mudo" : "Som");
+        button.setContentDescription(muted ? "Áudio mudo. Toque para ativar" : "Áudio ativo. Toque para silenciar");
     }
     void configuredIcon(Button button, String configured) {
         configuredIcon(button, configured, 0xffeaf4ff);
@@ -245,11 +265,7 @@ public class MainActivity extends Activity {
         if (configured == null || configured.length() == 0 || lucideUnavailable) return;
         if (lucideIcons == null) try { lucideIcons = new LucideIcons(this); } catch (Exception e) { lucideUnavailable = true; return; }
         android.graphics.drawable.Drawable drawable = lucideIcons.icon(configured, dp(20), color);
-        if (drawable != null) {
-            CharSequence label = button.getText(); android.text.SpannableStringBuilder value = new android.text.SpannableStringBuilder(label.length() == 0 ? "\ufffc" : "\ufffc  ");
-            value.setSpan(new CenteredIconSpan(drawable), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); value.append(label);
-            button.setText(value); button.setContentDescription(label); button.setGravity(Gravity.CENTER);
-        }
+        if (drawable != null) { FeedbackButton b = (FeedbackButton)button; CharSequence label = b.label(); b.setContent(drawable, label); button.setContentDescription(label); }
     }
     private void button(LinearLayout row, String label, final String kind, final String id, final String op) {
         Button b = actionButton(label); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1); p.setMargins(0, 0, dp(6), dp(6)); row.addView(b, p);
@@ -426,7 +442,7 @@ public class MainActivity extends Activity {
             public void onStartTrackingTouch(SeekBar bar) { adjusting = true; }
             public void onStopTrackingTouch(SeekBar bar) { adjusting = false; send(kind, id, "", bar.getProgress(), null); }
         });
-        Button mute = actionButton(muted ? "Ativar" : "Mudo"); row.addView(mute, new LinearLayout.LayoutParams(dp(75), dp(45)));
+        Button mute = actionButton(""); muteIcon(mute, muted, 0xffeaf4ff); row.addView(mute, new LinearLayout.LayoutParams(dp(75), dp(45)));
         mute.setEnabled(!"device".equals(kind) || item.optBoolean("canControl"));
         mute.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { send(kind, id, "", null, !muted); } });
     }

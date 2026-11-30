@@ -535,9 +535,7 @@ final class LayoutPanel extends LinearLayout {
         void setPlayingIcon(boolean playing) { int next = playing ? 1 : 0; if (mediaPlay != null && mediaPlayIcon != next) { mediaPlayIcon = next; activity.icon(mediaPlay, playing ? "pause" : "play", playing ? "Pausar" : "Reproduzir", colors.get("icon", 0xffeaf4ff)); } }
         void setMuteIcon(boolean muted) {
             int next = muted ? 1 : 0; if (mediaMute == null || mediaMuteIcon == next) return; mediaMuteIcon = next;
-            mediaMute.setText(""); activity.configuredIcon(mediaMute, muted ? "lucide:volume-x" : "lucide:volume-2", colors.get("icon", 0xffeaf4ff));
-            if (mediaMute.getText().length() == 0) mediaMute.setText(muted ? "Mudo" : "Som"); // fallback if the Lucide font fails to load
-            mediaMute.setContentDescription(muted ? "Áudio do PC mudo. Toque para ativar" : "Áudio do PC ativo. Toque para silenciar");
+            activity.muteIcon(mediaMute, muted, colors.get("icon", 0xffeaf4ff));
         }
         void renderMedia(JSONObject data) {
             if (mediaVolume != null) { JSONObject audio = data.optJSONObject("audio"); boolean available = audio != null && audio.optBoolean("canControl") && !audio.isNull("volume"); mediaVolume.setEnabled(available); mediaMute.setEnabled(available); if (available && !mediaVolumeDragging) { int volume = Math.max(0, Math.min(100, audio.optInt("volume"))); mediaVolume.setProgress(volume); mediaVolumeValue.setText(String.valueOf(volume)); setMuteIcon(audio.optBoolean("muted")); } else if (!available) mediaVolumeValue.setText("--"); }
@@ -746,7 +744,7 @@ final class LayoutPanel extends LinearLayout {
                     final boolean muted = item.optBoolean("muted"); LinearLayout row = new ButtonRow(activity); row.setGravity(Gravity.CENTER_VERTICAL); content.addView(row);
                     row.addView(pageText(item.optString("name", id), 11, 0xffedf5ff, false), new LayoutParams(0, -2, 2)); SeekBar seek = new SeekBar(activity); seek.setMax(100); seek.setProgress(item.optInt("volume")); row.addView(seek, new LayoutParams(0, activity.dp(48), 2));
                     seek.setEnabled(!kind.equals("device") || item.optBoolean("canControl")); seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { public void onProgressChanged(SeekBar b, int n, boolean user) { } public void onStartTrackingTouch(SeekBar b) { adjusting = true; } public void onStopTrackingTouch(SeekBar b) { adjusting = false; activity.send(kind, id, "", b.getProgress(), null); } });
-                    Button mute = pageButton(muted ? "Som" : "Mudo"); row.addView(mute, new LayoutParams(activity.dp(64), -2)); mute.setEnabled(!kind.equals("device") || item.optBoolean("canControl")); mute.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send(kind, id, "", null, !muted); } });
+                    Button mute = pageButton(""); activity.muteIcon(mute, muted, colors.get("icon", 0xffeaf4ff)); row.addView(mute, new LayoutParams(activity.dp(64), -2)); mute.setEnabled(!kind.equals("device") || item.optBoolean("canControl")); mute.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send(kind, id, "", null, !muted); } });
                 }
             }
             if (content.getChildCount() == 0) content.addView(pageText("Áudio indisponível", 12, 0xff91a8be, false));
@@ -796,8 +794,9 @@ final class LayoutPanel extends LinearLayout {
         boolean selected(JSONArray ids, String id) { if (ids == null || ids.length() == 0) return true; for (int i = 0; i < ids.length(); i++) if (id.equals(ids.optString(i))) return true; return false; }
         void renderPageButtons() {
             String key = pages.toString() + options.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews(); JSONArray ids = options.optJSONArray("ids");
+            LinearLayout list = new ButtonRow(activity); list.setOrientation(VERTICAL); content.addView(list, new LayoutParams(-1, -2));
             for (int i = 0; i < pages.size(); i++) { final int index = i; JSONObject p = pages.get(i); boolean visible = ids == null || ids.length() == 0; if (ids != null) for (int j = 0; j < ids.length(); j++) if (p.optString("id").equals(ids.optString(j))) visible = true; if (!visible) continue;
-                Button b = pageButton(p.optString("title")); activity.configuredIcon(b, p.optString("icon", ""), colors.get("icon", 0xffeaf4ff)); content.addView(b, new LayoutParams(-1, -2)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(index); } }); }
+                Button b = pageButton(p.optString("title")); activity.configuredIcon(b, p.optString("icon", ""), colors.get("icon", 0xffeaf4ff)); list.addView(b, new LayoutParams(-1, -2)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { select(index); } }); }
         }
         void renderShortcuts(JSONObject data) {
             JSONArray all = data.optJSONArray("shortcuts"); String key = (all == null ? "[]" : all.toString()) + options.toString() + ":" + content.getWidth(); if (key.equals(contentKey)) return;

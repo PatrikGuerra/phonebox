@@ -44,7 +44,7 @@ final class LucideIcons {
             this.character = String.valueOf(character); paint.setColor(color); paint.setTypeface(font); paint.setTextSize(size); paint.setTextAlign(Paint.Align.CENTER); setBounds(0, 0, size, size);
         }
         @Override public void draw(Canvas canvas) {
-            Paint.FontMetrics f = paint.getFontMetrics();
+            Paint.FontMetrics f; paint.setTextSize(getBounds().height()); f = paint.getFontMetrics();
             canvas.drawText(character, getBounds().exactCenterX(), getBounds().exactCenterY() - (f.ascent + f.descent) / 2, paint);
         }
         @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
