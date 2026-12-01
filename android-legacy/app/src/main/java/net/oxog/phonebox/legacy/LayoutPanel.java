@@ -388,10 +388,10 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("chart")) allowed = ",metrics,";
         else if (type.equals("shortcuts")) allowed = ",ids,columns,";
         else if (type.equals("button")) allowed = ",id,";
-        else if (type.equals("note") || type.equals("label")) allowed = ",text,";
-        else if (type.equals("push")) allowed = ",key,title,unit,";
+        else if (type.equals("note") || type.equals("label")) allowed = ",text,color,";
+        else if (type.equals("push")) allowed = ",key,title,unit,style,min,max,";
         else if (type.equals("inbox")) allowed = ",";
-        else if (type.equals("panic-mute") || type.equals("mics-camera-off") || type.equals("meeting-status")) allowed = ",title,";
+        else if (type.equals("panic-mute") || type.equals("mics-camera-off")) allowed = ",title,";
         else if (type.equals("docker")) allowed = ",title,filter,stopped,control,";
         else if (type.equals("brightness")) allowed = ",title,device,";
         else if (type.equals("power-plans") || type.equals("system-keys")) allowed = ",title,";
@@ -415,14 +415,15 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("agenda")) allowed = ",title,days,calendars,location,";
         else if (type.equals("nextup")) allowed = ",title,calendars,";
         else if (type.equals("stack")) allowed = ",widgets,interval,showDots,";
-        else if (type.equals("onair")) allowed = ",source,key,text,title,";
+        else if (type.equals("onair") || type.equals("meeting-status")) allowed = ",source,key,text,title,";
         else if (type.equals("media-remote") || type.equals("media-seek")) allowed = ",title,player,";
         else if (type.equals("progress")) allowed = ",";
         else if (type.equals("processes")) allowed = ",allowKill,";
         else if (type.equals("checklist")) allowed = ",items,daily,title,";
-        else if (type.equals("counter")) allowed = ",label,step,daily,";
+        else if (type.equals("counter")) allowed = ",label,step,daily,color,";
         else if (type.equals("stopwatch")) allowed = ",";
-        else if (type.equals("pomodoro")) allowed = ",focus,";
+        else if (type.equals("pomodoro")) allowed = ",focus,break,longBreak,longEvery,";
+        else if (type.equals("timer")) allowed = ",label,presets,color,";
         else if (type.equals("radio") || type.equals("pagebuttons")) allowed = ",title,ids,";
         else if (type.equals("obs") || type.equals("obs-recording") || type.equals("obs-scenes")) allowed = ",control,title,";
         else if (type.equals("audio-mixer") || type.equals("app-volume")) allowed = ",title,application,";
@@ -436,7 +437,6 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("trackpad")) limitation = "arrastar arquivos, gestos avançados e rolagem inercial";
         else if (type.equals("mqtt")) limitation = "controles deslizantes usam entrada numérica";
         else if (type.equals("ha")) limitation = "ícones e algumas opções visuais";
-        else if (type.equals("push")) limitation = "estilos gráficos e valores grandes";
         else if (type.equals("inbox")) limitation = "histórico só enquanto a ponte estiver aberta";
         else if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); int supported = 0; if (metrics != null) for (int i = 0; i < metrics.length(); i++) { String name = metrics.optString(i, ""); if (CHART_METRICS.contains("," + name + ",") && name.length() > 0) supported++; else { if (limitation.length() > 0) limitation += ", "; limitation += name; } } if (limitation.length() > 0) limitation = "métricas indisponíveis: " + limitation; if (supported > 5) limitation += (limitation.length() > 0 ? "; " : "") + "máximo de cinco métricas"; }
         else if (type.equals("media-remote") || type.equals("media-seek")) limitation = "sem seletor de player no tablet; configure no PC";
@@ -678,51 +678,148 @@ final class LayoutPanel extends LinearLayout {
             if (type.equals("weather") || type.equals("forecast") || type.equals("sun") || type.equals("air") || type.equals("moon") || type.equals("calendar")) initSky(scale);
             if (type.equals("agenda") || type.equals("nextup")) initAgenda();
             if (type.equals("volume")) initVolume();
-            if (type.equals("inbox")) { Button clear = pageButton("Limpar"); clear.setContentDescription("Limpar notificações"); LayoutParams space = new LayoutParams(-1, -2); space.topMargin = activity.dp(6); box.addView(clear, space);
-                clear.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.queue("action:{\"kind\":\"inbox-clear\"}"); } }); }
-            if (type.equals("trackpad")) { body.setText(options.optBoolean("control") ? "Arraste para mover\nToque para clicar\nDois dedos ou borda: rolar" : "Ative o controle no PC"); body.setGravity(Gravity.CENTER); body.setMinHeight(activity.dp(100)); if (options.optBoolean("control")) body.setOnTouchListener(new View.OnTouchListener() {
-                float x, y; boolean moved, two, edge;
-                public boolean onTouch(View v, android.view.MotionEvent e) { int a = e.getAction() & android.view.MotionEvent.ACTION_MASK;
-                    if (a == android.view.MotionEvent.ACTION_DOWN) { x = e.getX(); y = e.getY(); moved = false; two = false; String bar = options.optString("scrollBar", "right"); int width = activity.dp(Math.max(20, Math.min(120, options.optInt("scrollBarWidth", 36)))); edge = bar.equals("left") ? x < width : bar.equals("right") && x >= v.getWidth() - width; v.getParent().requestDisallowInterceptTouchEvent(true); return true; }
-                    if (a == android.view.MotionEvent.ACTION_POINTER_DOWN) { two = true; x = e.getX(); y = e.getY(); return true; }
-                    if (a == android.view.MotionEvent.ACTION_MOVE) { float nx = e.getX(), ny = e.getY(), dx = nx - x, dy = ny - y; x = nx; y = ny; if (Math.abs(dx) + Math.abs(dy) > 1) { moved = true; if (two || edge) { double speed = Math.max(.2, Math.min(5, options.optDouble("scrollSpeed", 1))); int d = (int)(dy * speed * (options.optBoolean("naturalScroll") ? 1 : -1)); if (d != 0) activity.sendTrackpad("scroll", 0, 0, Math.max(-500, Math.min(500, d))); } else { double speed = Math.max(.2, Math.min(5, options.optDouble("sensitivity", 1))) * 2; activity.sendTrackpad("move", Math.max(-500, Math.min(500, (int)(dx * speed))), Math.max(-500, Math.min(500, (int)(dy * speed))), 0); } } return true; }
-                    if (a == android.view.MotionEvent.ACTION_UP) { if (!moved && !edge) activity.sendTrackpad(two ? "rightclick" : "click", 0, 0, 0); v.getParent().requestDisallowInterceptTouchEvent(false); return true; } if (a == android.view.MotionEvent.ACTION_CANCEL) v.getParent().requestDisallowInterceptTouchEvent(false); return true;
-                } }); }
-            if (type.equals("timer") || type.equals("pomodoro")) {
-                int initial = Math.max(1, Math.min(180, options.optInt("focus", type.equals("pomodoro") ? 25 : 5))) * 60;
-                android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); String key = timerKey();
-                timerSeconds = prefs.getInt(key + ":left", initial); timerUntil = prefs.getLong(key + ":end", 0);
-                if (timerUntil > android.os.SystemClock.elapsedRealtime() + 10800000L) { timerUntil = 0; timerSeconds = initial; }
-                LinearLayout row = new ButtonRow(activity); content.addView(row);
-                Button start = pageButton("Iniciar / pausar"); row.addView(start, new LayoutParams(0, -2, 1));
-                start.setOnClickListener(new OnClickListener() { public void onClick(View v) { if (timerUntil == 0 && timerSeconds > 0) timerUntil = android.os.SystemClock.elapsedRealtime() + timerSeconds * 1000L; else timerUntil = 0; saveTimer(); tick(); } });
-                Button reset = pageButton("Reiniciar"); row.addView(reset, new LayoutParams(0, -2, 1));
-                reset.setOnClickListener(new OnClickListener() { public void onClick(View v) { timerUntil = 0; timerSeconds = Math.max(1, Math.min(180, options.optInt("focus", type.equals("pomodoro") ? 25 : 5))) * 60; saveTimer(); tick(); } });
-                tick();
-            }
-            if (type.equals("stopwatch")) {
-                android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0);
-                stopwatchStart = prefs.getLong(timerKey() + ":start", 0); stopwatchElapsed = prefs.getLong(timerKey() + ":elapsed", 0);
-                if (stopwatchStart > android.os.SystemClock.elapsedRealtime()) stopwatchStart = 0;
-                LinearLayout row = new ButtonRow(activity); content.addView(row);
-                Button start = pageButton("Iniciar / pausar"); row.addView(start, new LayoutParams(0, -2, 1));
-                start.setOnClickListener(new OnClickListener() { public void onClick(View v) { if (stopwatchStart == 0) stopwatchStart = android.os.SystemClock.elapsedRealtime(); else { stopwatchElapsed += android.os.SystemClock.elapsedRealtime() - stopwatchStart; stopwatchStart = 0; } saveStopwatch(); tick(); } });
-                final Button reset = pageButton("Zerar"); row.addView(reset, new LayoutParams(0, -2, 1));
-                swLaps = new LinearLayout(activity); swLaps.setOrientation(VERTICAL); content.addView(swLaps, new LayoutParams(-1, -2)); swReset = reset;
-                // Like the original: while running the second button marks a lap, while stopped it resets.
-                reset.setOnClickListener(new OnClickListener() { public void onClick(View v) { android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); String laps = prefs.getString(timerKey() + ":laps", "");
-                    if (stopwatchStart != 0) laps = (laps.length() == 0 ? "" : laps + ",") + (stopwatchElapsed + android.os.SystemClock.elapsedRealtime() - stopwatchStart); else { stopwatchElapsed = 0; laps = ""; }
-                    prefs.edit().putString(timerKey() + ":laps", laps).commit(); saveStopwatch(); tick(); } }); tick();
-            }
+            if (type.equals("timer")) { content.removeAllViews(); initTimer(); }
+            if (type.equals("pomodoro")) { content.removeAllViews(); initPomodoro(); }
+            if (type.equals("stopwatch")) { content.removeAllViews(); initStopwatch(); }
+            if (type.equals("note")) styleNote();
+            if (type.equals("label")) styleLabel();
         }
-        LinearLayout swLaps; Button swReset; String swShown = "";
+        // ---- timer, pomodoro, stopwatch, counter, checklist, note and label, after the original's time widgets:
+        //      a dial or a big light number, round icon buttons, state kept in SharedPreferences
+        Ring dial; TextView bigText, phaseText, countText; LinearLayout btnRow; int timerTotal, pomoStep, pomoCount; LinearLayout swLaps; String swShown = "";
+        Button circle(LinearLayout row, String icon, boolean main, int color, OnClickListener l) {
+            Button b = activity.actionButton(""); activity.roundButton(b, main ? color : 0x14ffffff); circleIcon(b, icon, main);
+            int size = activity.dp(46); LayoutParams p = new LayoutParams(size, size); if (row.getChildCount() > 0) p.leftMargin = activity.dp(10); row.addView(b, p); b.setOnClickListener(l); return b;
+        }
+        void circleIcon(Button b, String icon, boolean main) { activity.configuredIcon(b, "lucide:" + icon, main ? 0xff06080b : colors.get("text", 0xffeef2f6)); if (b.getText().length() == 0) b.setText(icon.equals("play") ? ">" : icon.equals("pause") ? "||" : icon.equals("plus") ? "+" : icon.equals("minus") ? "-" : "·"); }
+        void titleRow(String title, int color) { if (caption.getContentDescription() == null) caption.setVisibility(GONE); content.addView(pageText(title.toUpperCase(java.util.Locale.getDefault()), 11, colors.get("title", color), true), new LayoutParams(-1, -2)); }
+        LinearLayout buttonRow() { LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER); LayoutParams p = new LayoutParams(-1, -2); p.topMargin = activity.dp(6); content.addView(row, p); return row; }
+        String clock(long seconds) { return seconds >= 3600 ? String.format(java.util.Locale.US, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60) : String.format(java.util.Locale.US, "%d:%02d", seconds / 60, seconds % 60); }
+        int accentOf(int fallback) { String c = options.optString("color", ""); try { return c.matches("#[0-9a-fA-F]{6}") ? android.graphics.Color.parseColor(c) : fallback; } catch (IllegalArgumentException e) { return fallback; } }
+        void scaleBig(float fraction, int min, int max) { float h = box.getHeight() / activity.getResources().getDisplayMetrics().density; if (bigText != null && h > 0) bigText.setTextSize(Math.max(min, Math.min(max, h * fraction))); }
+        // timer: presets until one is picked, then a dial with clear and pause
+        void initTimer() {
+            titleRow(options.optString("label", "").length() > 0 ? options.optString("label") : "Timer", 0xff38bdf8); dial = ringIn(content, accentOf(0xff38bdf8)); btnRow = buttonRow();
+            android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); String key = timerKey();
+            timerSeconds = prefs.getInt(key + ":left", 0); timerUntil = prefs.getLong(key + ":end", 0); timerTotal = prefs.getInt(key + ":total", 0);
+            if (timerUntil > android.os.SystemClock.elapsedRealtime() + 10800000L) { timerUntil = 0; timerSeconds = 0; timerTotal = 0; }
+            timerButtons(); tickTimer();
+        }
+        void timerButtons() {
+            btnRow.removeAllViews(); final int color = accentOf(0xff38bdf8);
+            if (timerTotal == 0) {
+                String raw = options.optString("presets", "1\n3\n5\n10\n15\n25"); int shown = 0;
+                for (String part : raw.split("[\\n,;]+")) { final int minutes; try { minutes = Integer.parseInt(part.trim()); } catch (NumberFormatException e) { continue; } if (minutes <= 0 || minutes > 180 || shown++ >= 6) continue;
+                    Button chip = activity.actionButton(minutes + "m"); chip.setMinHeight(activity.dp(36)); chip.setMinWidth(activity.dp(44)); chip.setTextSize(13); LayoutParams p = new LayoutParams(-2, activity.dp(36)); p.leftMargin = p.rightMargin = activity.dp(3); btnRow.addView(chip, p);
+                    chip.setOnClickListener(new OnClickListener() { public void onClick(View v) { timerTotal = minutes * 60; timerSeconds = timerTotal; timerUntil = android.os.SystemClock.elapsedRealtime() + timerSeconds * 1000L; saveTimer(); timerButtons(); tickTimer(); } }); }
+                return;
+            }
+            circle(btnRow, "x", false, color, new OnClickListener() { public void onClick(View v) { timerTotal = 0; timerSeconds = 0; timerUntil = 0; saveTimer(); timerButtons(); tickTimer(); } });
+            circle(btnRow, timerUntil > 0 ? "pause" : "play", true, color, new OnClickListener() { public void onClick(View v) {
+                if (timerUntil > 0) { timerSeconds = (int)Math.max(0, (timerUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000); timerUntil = 0; } else if (timerSeconds > 0) timerUntil = android.os.SystemClock.elapsedRealtime() + timerSeconds * 1000L;
+                saveTimer(); timerButtons(); tickTimer(); } });
+        }
+        void tickTimer() {
+            if (dial == null) return; int color = accentOf(0xff38bdf8);
+            if (timerUntil > 0) { timerSeconds = (int)Math.max(0, (timerUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000);
+                if (timerSeconds == 0) { timerUntil = 0; timerTotal = 0; saveTimer(); timerButtons(); Toast.makeText(activity, "Tempo esgotado" + (options.optString("label", "").length() > 0 ? ": " + options.optString("label") : ""), Toast.LENGTH_LONG).show(); } }
+            dial.set(timerTotal > 0 ? 100f * timerSeconds / timerTotal : 0, color, timerTotal > 0 ? clock(timerSeconds) : "-", "", -1);
+        }
+        // pomodoro: focus, break and a long break after every N focus sessions; the dial changes colour with the phase
+        ArrayList<int[]> pomoPlan() {
+            int focus = Math.max(1, Math.min(180, options.optInt("focus", 25))) * 60, brk = Math.max(1, Math.min(60, options.optInt("break", 5))) * 60, longBreak = Math.max(1, Math.min(120, options.optInt("longBreak", 15))) * 60, every = Math.max(0, Math.min(12, options.optInt("longEvery", 0)));
+            ArrayList<int[]> plan = new ArrayList<int[]>(); if (every == 0) { plan.add(new int[] { 0, focus }); plan.add(new int[] { 1, brk }); } else for (int i = 0; i < every; i++) { plan.add(new int[] { 0, focus }); plan.add(i == every - 1 ? new int[] { 2, longBreak } : new int[] { 1, brk }); }
+            return plan;
+        }
+        void initPomodoro() {
+            if (caption.getContentDescription() == null) caption.setVisibility(GONE);
+            dial = ringIn(content, 0xffef4444);
+            phaseText = pageText("Foco", 12, 0xff91a8be, true); phaseText.setGravity(Gravity.CENTER); content.addView(phaseText, new LayoutParams(-1, -2));
+            countText = pageText("", 11, 0xff91a8be, false); countText.setGravity(Gravity.CENTER); content.addView(countText, new LayoutParams(-1, -2)); btnRow = buttonRow();
+            android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); String key = timerKey(); ArrayList<int[]> plan = pomoPlan();
+            String day = String.valueOf(dayStartOf(nowMillis())); pomoStep = prefs.getInt(key + ":step", 0); pomoCount = day.equals(prefs.getString(key + ":day", "")) ? prefs.getInt(key + ":count", 0) : 0; if (pomoStep >= plan.size()) pomoStep = 0;
+            timerSeconds = prefs.getInt(key + ":left", plan.get(pomoStep)[1]); timerUntil = prefs.getLong(key + ":end", 0); if (timerUntil > android.os.SystemClock.elapsedRealtime() + 10800000L) { timerUntil = 0; timerSeconds = plan.get(pomoStep)[1]; }
+            circle(btnRow, "rotate-ccw", false, 0, new OnClickListener() { public void onClick(View v) { pomoStep = 0; timerUntil = 0; timerSeconds = pomoPlan().get(0)[1]; savePomodoro(); tickPomodoro(); } });
+            circle(btnRow, "play", true, 0xffef4444, new OnClickListener() { public void onClick(View v) { Button b = (Button)v;
+                if (timerUntil > 0) { timerSeconds = (int)Math.max(0, (timerUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000); timerUntil = 0; } else if (timerSeconds > 0) timerUntil = android.os.SystemClock.elapsedRealtime() + timerSeconds * 1000L;
+                savePomodoro(); tickPomodoro(); } });
+            circle(btnRow, "skip-forward", false, 0, new OnClickListener() { public void onClick(View v) { pomoStep = (pomoStep + 1) % pomoPlan().size(); timerUntil = 0; timerSeconds = pomoPlan().get(pomoStep)[1]; savePomodoro(); tickPomodoro(); } });
+            tickPomodoro();
+        }
+        void savePomodoro() { String key = timerKey(); activity.getSharedPreferences("widgets", 0).edit().putInt(key + ":step", pomoStep).putInt(key + ":left", timerSeconds).putLong(key + ":end", timerUntil).putInt(key + ":count", pomoCount).putString(key + ":day", String.valueOf(dayStartOf(nowMillis()))).commit(); }
+        void tickPomodoro() {
+            if (dial == null) return; ArrayList<int[]> plan = pomoPlan(); if (pomoStep >= plan.size()) pomoStep = 0;
+            if (timerUntil > 0) { int left = (int)Math.max(0, (timerUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000);
+                if (left == 0) { if (plan.get(pomoStep)[0] == 0) pomoCount++; pomoStep = (pomoStep + 1) % plan.size(); timerSeconds = plan.get(pomoStep)[1]; timerUntil = android.os.SystemClock.elapsedRealtime() + timerSeconds * 1000L; savePomodoro();
+                    Toast.makeText(activity, plan.get(pomoStep)[0] == 0 ? "Hora de focar" : "Hora da pausa", Toast.LENGTH_LONG).show(); } else timerSeconds = left; }
+            int kind = plan.get(pomoStep)[0], total = plan.get(pomoStep)[1], color = kind == 0 ? 0xffef4444 : kind == 1 ? 0xff22c55e : 0xff38bdf8;
+            dial.set(100f * timerSeconds / total, color, clock(timerSeconds), "", -1); phaseText.setText(kind == 0 ? "Foco" : kind == 1 ? "Pausa" : "Pausa longa"); phaseText.setTextColor(color);
+            countText.setText(pomoCount == 0 ? "Nenhum pomodoro hoje" : pomoCount + (pomoCount == 1 ? " pomodoro hoje" : " pomodoros hoje"));
+            if (btnRow.getChildCount() > 1) circleIcon((Button)btnRow.getChildAt(1), timerUntil > 0 ? "pause" : "play", true);
+        }
+        // stopwatch: big light time, flag or reset and play or pause, last laps below
+        void initStopwatch() {
+            titleRow("Cronômetro", 0xff22c55e); bigText = pageText("0:00.0", 40, 0xff91a8be, false); bigText.setTypeface(activity.light()); bigText.setGravity(Gravity.CENTER); bigText.setIncludeFontPadding(false); content.addView(bigText, new LayoutParams(-1, -2));
+            android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); stopwatchStart = prefs.getLong(timerKey() + ":start", 0); stopwatchElapsed = prefs.getLong(timerKey() + ":elapsed", 0); if (stopwatchStart > android.os.SystemClock.elapsedRealtime()) stopwatchStart = 0;
+            btnRow = buttonRow();
+            circle(btnRow, "rotate-ccw", false, 0, new OnClickListener() { public void onClick(View v) { android.content.SharedPreferences p = activity.getSharedPreferences("widgets", 0); String laps = p.getString(timerKey() + ":laps", "");
+                if (stopwatchStart != 0) laps = (laps.length() == 0 ? "" : laps + ",") + (stopwatchElapsed + android.os.SystemClock.elapsedRealtime() - stopwatchStart); else { stopwatchElapsed = 0; laps = ""; }
+                p.edit().putString(timerKey() + ":laps", laps).commit(); saveStopwatch(); tickStopwatch(); } });
+            circle(btnRow, "play", true, 0xff22c55e, new OnClickListener() { public void onClick(View v) { if (stopwatchStart == 0) stopwatchStart = android.os.SystemClock.elapsedRealtime(); else { stopwatchElapsed += android.os.SystemClock.elapsedRealtime() - stopwatchStart; stopwatchStart = 0; } saveStopwatch(); tickStopwatch(); } });
+            swLaps = new LinearLayout(activity); swLaps.setOrientation(VERTICAL); LayoutParams ls = new LayoutParams(-1, 0, 1); ls.topMargin = activity.dp(6); content.addView(swLaps, ls); tickStopwatch();
+        }
+        void tickStopwatch() {
+            if (bigText == null) return; long ms = stopwatchElapsed + (stopwatchStart == 0 ? 0 : android.os.SystemClock.elapsedRealtime() - stopwatchStart), s = ms / 1000; boolean running = stopwatchStart != 0;
+            bigText.setText(running ? clock(s) : clock(s) + "." + ms % 1000 / 100); bigText.setTextColor(running ? colors.get("text", 0xffeef2f6) : colors.get("mutedText", 0xff8a94a3)); scaleBig(.2f, 24, 56);
+            if (btnRow.getChildCount() > 1) { circleIcon((Button)btnRow.getChildAt(0), running ? "flag" : "rotate-ccw", false); circleIcon((Button)btnRow.getChildAt(1), running ? "pause" : "play", true); } renderLaps();
+        }
         void renderLaps() {
-            if (swLaps == null) return; swReset.setText(stopwatchStart != 0 ? "Volta" : "Zerar");
-            String laps = activity.getSharedPreferences("widgets", 0).getString(timerKey() + ":laps", ""); if (laps.equals(swShown)) return; swShown = laps; swLaps.removeAllViews();
+            if (swLaps == null) return; String laps = activity.getSharedPreferences("widgets", 0).getString(timerKey() + ":laps", ""); float d = activity.getResources().getDisplayMetrics().density; int room = Math.max(0, (int)(box.getHeight() / d - 190) / 20); String key = laps + room; if (key.equals(swShown)) return; swShown = key; swLaps.removeAllViews();
             String[] all = laps.length() == 0 ? new String[0] : laps.split(",");
-            for (int i = all.length - 1; i >= Math.max(0, all.length - 6); i--) { long ms; try { ms = Long.parseLong(all[i]); } catch (NumberFormatException e) { continue; } long s = ms / 1000;
-                LinearLayout row = new LinearLayout(activity); row.addView(pageText("#" + (i + 1), 12, 0xff91a8be, false), new LayoutParams(0, -2, 1)); row.addView(pageText(String.format(java.util.Locale.US, "%d:%02d.%d", s / 60, s % 60, ms % 1000 / 100), 12, 0xffedf5ff, false)); swLaps.addView(row); }
+            for (int i = all.length - 1; i >= Math.max(0, all.length - Math.min(6, room)); i--) { long ms; try { ms = Long.parseLong(all[i]); } catch (NumberFormatException e) { continue; } long s = ms / 1000;
+                LinearLayout row = new LinearLayout(activity); row.setPadding(activity.dp(8), 0, activity.dp(8), 0); row.addView(pageText("#" + (i + 1), 12, 0xff91a8be, false), new LayoutParams(0, -2, 1)); row.addView(pageText(clock(s) + "." + ms % 1000 / 100, 12, 0xff91a8be, false)); swLaps.addView(row); }
         }
+        // counter: label and a small reset, a big violet number, minus and plus
+        void renderCounter(JSONObject data) {
+            String clock = data.optString("clock", ""); int at = clock.lastIndexOf(' '); String today = at >= 0 ? clock.substring(at + 1) : "";
+            final String key = "layout-counter:" + pageId + ":" + widget.optString("id") + ":" + (options.optBoolean("daily", true) ? today : "always");
+            if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews(); final int color = accentOf(0xffa78bfa);
+            final android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); if (caption.getContentDescription() == null) caption.setVisibility(GONE);
+            LinearLayout head = new LinearLayout(activity); head.setGravity(Gravity.CENTER_VERTICAL); content.addView(head, new LayoutParams(-1, -2));
+            head.addView(pageText((options.optString("label", "").length() > 0 ? options.optString("label") : "Contador").toUpperCase(java.util.Locale.getDefault()), 11, colors.get("title", 0xff91a8be), true), new LayoutParams(0, -2, 1));
+            final TextView number = pageText(String.valueOf(prefs.getInt(key, 0)), 40, color, false); number.setTypeface(activity.light()); number.setGravity(Gravity.CENTER); number.setIncludeFontPadding(false); bigText = number; scaleBig(.3f, 28, 64); content.addView(number, new LayoutParams(-1, 0, 1));
+            TextView reset = pageText("Zerar", 11, 0xff91a8be, true); reset.setPadding(activity.dp(8), activity.dp(3), activity.dp(8), activity.dp(3)); activity.background(reset, activity.shape(0x12ffffff, 0)); reset.setClickable(true); head.addView(reset);
+            reset.setOnClickListener(new OnClickListener() { public void onClick(View v) { prefs.edit().putInt(key, 0).commit(); number.setText("0"); } });
+            LinearLayout row = buttonRow(); final int step = options.optInt("step", 1) == 0 ? 1 : options.optInt("step", 1);
+            for (int i = 0; i < 2; i++) { final int direction = i == 0 ? -1 : 1; circle(row, i == 0 ? "minus" : "plus", i == 1, color, new OnClickListener() { public void onClick(View v) { int value = prefs.getInt(key, 0) + direction * step; prefs.edit().putInt(key, value).commit(); number.setText(String.valueOf(value)); } }); }
+        }
+        // checklist: green title with n / total, rows with a drawn box and a strike-through when done
+        void renderChecklist(JSONObject data) {
+            JSONArray items = options.optJSONArray("items"); String today = data.optString("clock", ""); int at = today.lastIndexOf(' '); if (at >= 0) today = today.substring(at + 1);
+            final String prefix = "layout-check:" + pageId + ":" + widget.optString("id") + ":" + (options.optBoolean("daily", true) ? today : "always") + ":";
+            final android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); int doneCount = 0; StringBuilder state = new StringBuilder(); if (items != null) for (int i = 0; i < items.length(); i++) { boolean on = prefs.getBoolean(prefix + i, false); state.append(on ? '1' : '0'); if (on) doneCount++; }
+            float d = activity.getResources().getDisplayMetrics().density; int fit = Math.max(1, (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d - 34) / 38);
+            String key = (items == null ? "[]" : items.toString()) + prefix + state + fit; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            TextView sub = skyHeader(options.optString("title", "").length() > 0 ? options.optString("title") : "Hoje", 0xff22c55e); boolean all = items != null && items.length() > 0 && doneCount == items.length();
+            sub.setText(items == null ? "" : doneCount + " / " + items.length()); sub.setTextColor(all ? 0xff22c55e : 0xff5b6472);
+            if (items == null || items.length() == 0) { content.addView(pageText("Configure tarefas no editor", 12, 0xff91a8be, false)); return; }
+            for (int i = 0; i < Math.min(fit, items.length()); i++) { final int index = i; final String id = prefix + i; final boolean done = prefs.getBoolean(id, false);
+                LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(activity.dp(8), 0, activity.dp(8), 0); activity.background(row, activity.shape(0x09ffffff, 0)); LayoutParams rs = new LayoutParams(-1, activity.dp(34)); rs.topMargin = activity.dp(4); content.addView(row, rs);
+                android.widget.ImageView box2 = new android.widget.ImageView(activity); android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(); bg.setCornerRadius(activity.dp(5));
+                if (done) { bg.setColor(0xff22c55e); bg.setStroke(activity.dp(2), 0xff22c55e); android.graphics.drawable.Drawable tick = activity.lucide("lucide:check", activity.dp(14), 0xff06080b); if (tick != null) box2.setImageDrawable(tick); } else { bg.setColor(0x00000000); bg.setStroke(activity.dp(2), 0xff5b6472); }
+                activity.background(box2, bg); box2.setScaleType(android.widget.ImageView.ScaleType.CENTER); LayoutParams bs = new LayoutParams(activity.dp(20), activity.dp(20)); bs.rightMargin = activity.dp(9); row.addView(box2, bs);
+                TextView text = pageText(items.optString(i), 14, done ? 0xff91a8be : 0xffedf5ff, false); text.setSingleLine(true); text.setEllipsize(android.text.TextUtils.TruncateAt.END); if (done) text.setPaintFlags(text.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG); row.addView(text, new LayoutParams(0, -2, 1));
+                row.setClickable(true); row.setOnClickListener(new OnClickListener() { public void onClick(View v) { prefs.edit().putBoolean(id, !done).commit(); contentKey = ""; if (payload != null) refresh(payload); } });
+            }
+        }
+        // note: warm gradient card in the note's colour, text sized by its length; label: plain text, large and vertically centred
+        void styleNote() {
+            int base = accentOf(0xfffbbf24), top = mix(0xff10131a, base, .30f), bottom = mix(0xff0b0d12, base, .14f);
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[] { top, bottom }); g.setCornerRadius(activity.dp(14)); g.setStroke(activity.dp(1), base & 0x00ffffff | 0x66000000);
+            int pl = box.getPaddingLeft(), pt = box.getPaddingTop(), pr = box.getPaddingRight(), pb = box.getPaddingBottom(); activity.background(box, g); box.setPadding(pl, pt, pr, pb);
+            if (caption.getContentDescription() == null) caption.setVisibility(GONE); String text = options.optString("text", ""); body.setTextColor(mix(0xffffffff, base, .25f)); body.setTextSize(text.length() < 25 ? 22 : text.length() < 70 ? 17 : text.length() < 160 ? 14 : 12);
+        }
+        void styleLabel() { if (caption.getContentDescription() == null) caption.setVisibility(GONE); String text = options.optString("text", ""); body.setTextSize(text.length() < 20 ? 30 : text.length() < 50 ? 22 : 16); body.setGravity(Gravity.CENTER_VERTICAL); }
         String timerKey() { return "layout-timer:" + pageId + ":" + widget.optString("id"); }
         void dispose() { if (procDialog != null) { procDialog.dismiss(); procDialog = null; } if (stackChild != null) stackChild.dispose(); if (html != null) { box.removeView(html); html.destroy(); html = null; } }
         String stackChildId() { JSONObject item = stackItems == null ? null : stackItems.optJSONObject(stackIndex); return item == null ? "" : item.optString("id", "card-" + stackIndex); }
@@ -1414,7 +1511,7 @@ final class LayoutPanel extends LinearLayout {
             long position = Math.max(0, Math.min(mediaDuration, m.optLong(deck ? "position" : "posMs", 0))); mediaSeek.setEnabled(m.optBoolean("canSeek") && mediaDuration > 0); if (!mediaDragging) { mediaSeek.setProgress(mediaDuration > 0 ? (int)(position * 1000 / mediaDuration) : 0); times(position, mediaDuration); }
             if (mediaImage != null) { String art = data.optString("mediaArt", ""); if ("null".equals(art)) art = ""; if (!art.equals(mediaArt)) { mediaArt = art; if (art.length() == 0) { mediaImage.setImageDrawable(null); mediaImage.setVisibility(GONE); } else try { byte[] bytes = android.util.Base64.decode(art, android.util.Base64.DEFAULT); android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length); mediaImage.setImageBitmap(bitmap); mediaImage.setVisibility(bitmap == null ? GONE : VISIBLE); } catch (IllegalArgumentException e) { mediaImage.setVisibility(GONE); } } }
         }
-        void saveTimer() { activity.getSharedPreferences("widgets", 0).edit().putLong(timerKey() + ":end", timerUntil).putInt(timerKey() + ":left", timerSeconds).commit(); }
+        void saveTimer() { activity.getSharedPreferences("widgets", 0).edit().putLong(timerKey() + ":end", timerUntil).putInt(timerKey() + ":left", timerSeconds).putInt(timerKey() + ":total", timerTotal).commit(); }
         void saveStopwatch() { activity.getSharedPreferences("widgets", 0).edit().putLong(timerKey() + ":start", stopwatchStart).putLong(timerKey() + ":elapsed", stopwatchElapsed).commit(); }
         void initGlucose(float scale) {
             content.removeAllViews();
@@ -1450,15 +1547,11 @@ final class LayoutPanel extends LinearLayout {
         void tick() {
             if (type.equals("clock")) { updateClock(); return; }
             if (type.equals("countdown")) { renderCountdown(); return; }
-            if ((type.equals("sessions") || type.equals("glucose") || type.equals("worldclock") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar") || type.equals("vikunja")) && payload != null) { refresh(payload); return; }
+            if ((type.equals("inbox") || type.equals("push") || type.equals("sessions") || type.equals("glucose") || type.equals("worldclock") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar") || type.equals("vikunja")) && payload != null) { refresh(payload); return; }
             if (type.equals("stack")) { int interval = Math.max(0, Math.min(600, options.optInt("interval", 10))); if (!stackPaused && interval > 0 && stackItems != null && stackItems.length() > 1 && android.os.SystemClock.elapsedRealtime() - stackLast >= interval * 1000L) rotateStack(1); if (stackChild != null) stackChild.tick(); return; }
-            if (type.equals("stopwatch")) {
-                long seconds = (stopwatchElapsed + (stopwatchStart == 0 ? 0 : android.os.SystemClock.elapsedRealtime() - stopwatchStart)) / 1000;
-                body.setText(String.format(java.util.Locale.US, "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)); renderLaps(); return;
-            }
-            if (!type.equals("timer") && !type.equals("pomodoro")) return;
-            if (timerUntil > 0) { timerSeconds = (int)Math.max(0, (timerUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000); if (timerSeconds == 0) { timerUntil = 0; saveTimer(); Toast.makeText(activity, "Temporizador concluído", Toast.LENGTH_LONG).show(); } }
-            body.setText(String.format(java.util.Locale.US, "%02d:%02d", timerSeconds / 60, timerSeconds % 60));
+            if (type.equals("stopwatch")) { tickStopwatch(); return; }
+            if (type.equals("timer")) { tickTimer(); return; }
+            if (type.equals("pomodoro")) { tickPomodoro(); return; }
         }
         /** Metric tile like the original's W.stat: colored label, big value with small unit, detail line, sparkline. */
         void renderStat(JSONObject data) {
@@ -1631,6 +1724,9 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("topprocs")) { renderTopProcs(data); return; }
             else if (type.equals("vikunja")) { renderVikunja(data); return; }
             else if (type.equals("glucose")) { renderGlucose(data); return; }
+            else if (type.equals("inbox")) { renderInbox(data); return; }
+            else if (type.equals("push")) { renderPush(data); return; }
+            else if (type.equals("onair") || type.equals("meeting-status")) { renderOnAir(data); return; }
             else if (type.equals("sessions")) { renderSessions(data); return; }
             else if (type.equals("github")) { renderGithub(data); return; }
             else if (type.equals("stat") || type.equals("gauge") || type.equals("chart")) {
@@ -1645,24 +1741,6 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("processes")) { renderProcesses(data); return; }
             else if (type.equals("label")) value = options.optString("text", "");
             else if (type.equals("note")) { value = options.optString("text", "Toque para editar"); if (!insideStack) box.setOnClickListener(new OnClickListener() { public void onClick(View v) { editNote(); } }); }
-            else if (type.equals("push")) {
-                String key = options.optString("key", "my-value"); JSONObject pushed = data.optJSONObject("pushed"); JSONObject item = pushed == null ? null : pushed.optJSONObject(key);
-                if (item == null || item.isNull("data")) value = "Sem dados: " + key;
-                else { Object raw = item.opt("data"); JSONObject details = raw instanceof JSONObject ? (JSONObject)raw : null;
-                    if (details == null) value = String.valueOf(raw);
-                    else { StringBuilder text = new StringBuilder(); Object v = details.opt("value"); if (v != null && v != JSONObject.NULL) text.append(v);
-                        String unit = details.optString("unit", options.optString("unit", "")); if (unit.length() > 0) text.append(" ").append(unit);
-                        String sub = details.optString("sub", ""); if (sub.length() > 0) text.append("\n").append(sub);
-                        JSONArray items = details.optJSONArray("items"); if (items != null) for (int i = 0; i < Math.min(20, items.length()); i++) { Object entry = items.opt(i); if (entry instanceof JSONObject) { JSONObject row = (JSONObject)entry; text.append("\n").append(row.optString("label", row.optString("name", row.optString("title", "")))).append(": ").append(row.optString("value", row.optString("status", ""))); } else text.append("\n").append(String.valueOf(entry)); }
-                        value = text.length() == 0 ? details.toString() : text.toString(); }
-                    if (details == null && options.optString("unit", "").length() > 0) value += " " + options.optString("unit"); }
-            }
-            else if (type.equals("inbox")) { JSONArray notes = data.optJSONArray("notifications"); StringBuilder text = new StringBuilder(); if (notes != null) for (int i = 0; i < notes.length(); i++) { JSONObject n = notes.optJSONObject(i); if (n == null) continue; if (text.length() > 0) text.append("\n\n"); text.append(n.optString("title")); if (n.optString("text").length() > 0) { if (n.optString("title").length() > 0) text.append("\n"); text.append(n.optString("text")); } } value = text.length() == 0 ? "Nenhuma notificação" : text.toString(); }
-            else if (type.equals("meeting-status")) { JSONObject privacy = data.optJSONObject("privacy"), status = data.optJSONObject("meetingObs"); value = "Microfone: " + privacyValue(privacy, "mic") + "\nCâmera: " + privacyValue(privacy, "camera") + "\nOBS: " + (status == null ? "indisponível" : status.optBoolean("recording") ? "gravando" : status.optBoolean("streaming") ? "transmitindo" : "parado"); }
-            else if (type.equals("onair")) { JSONObject privacy = data.optJSONObject("privacy"), obs = data.optJSONObject("meetingObs"), pushed = data.optJSONObject("pushed"); String source = options.optString("source", "both"), key = options.optString("key", "onair"); JSONObject item = pushed == null ? null : pushed.optJSONObject(key); Object raw = item == null ? null : item.opt("data"); if (raw instanceof JSONObject) raw = ((JSONObject)raw).opt("value"); String push = raw == null || raw == JSONObject.NULL ? "" : String.valueOf(raw).toLowerCase(java.util.Locale.US); boolean on = raw instanceof Number ? ((Number)raw).doubleValue() != 0 : !push.equals("") && !push.equals("false") && !push.equals("0") && !push.equals("off") && !push.equals("no");
-                if (privacy != null) on |= (source.equals("both") || source.equals("mic")) && privacy.optBoolean("mic") || (source.equals("both") || source.equals("camera")) && privacy.optBoolean("camera");
-                if (obs != null && (source.equals("both") || source.equals("obs"))) on |= obs.optBoolean("streaming") || obs.optBoolean("recording") && !obs.optBoolean("recordPaused");
-                value = on ? options.optString("text", "ON AIR") + "\nEm uso" : (privacy == null && !source.equals("push") && !source.equals("obs")) || (obs == null && source.equals("obs")) ? "Estado indisponível" : "Fora do ar"; body.setTextColor(on ? 0xffff7979 : colors.get("text", 0xffedf5ff)); }
             else if (type.equals("panic-mute") || type.equals("mics-camera-off")) { renderSafety(data); return; }
             else if (type.equals("docker")) { renderDocker(data); return; }
             else if (type.equals("brightness") || type.equals("power-plans") || type.equals("system-keys")) { renderSystem(data); return; }
@@ -1750,16 +1828,6 @@ final class LayoutPanel extends LinearLayout {
             addCommand(row, type.equals("panic-mute") ? "Silenciar tudo" : "Microfones e câmera OBS", "safety", "", type.equals("panic-mute") ? "panic" : "mics-camera-off");
             if (reopen > 0) { LinearLayout restore = new ButtonRow(activity); content.addView(restore); addCommand(restore, "Reativar microfones", "safety", "", "mics-on"); }
         }
-        void renderCounter(JSONObject data) {
-            String clock = data.optString("clock", ""); int at = clock.lastIndexOf(' '); String today = at >= 0 ? clock.substring(at + 1) : "";
-            final String key = "layout-counter:" + pageId + ":" + widget.optString("id") + ":" + (options.optBoolean("daily", true) ? today : "always");
-            if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
-            final android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0);
-            final TextView number = pageText(String.valueOf(prefs.getInt(key, 0)), 24, 0xffedf5ff, true); content.addView(number);
-            LinearLayout row = new ButtonRow(activity); content.addView(row); final int step = options.optInt("step", 1) == 0 ? 1 : options.optInt("step", 1);
-            for (int i = 0; i < 3; i++) { final int direction = i == 0 ? -1 : i == 1 ? 1 : 0; Button b = pageButton(i == 0 ? "−" : i == 1 ? "+" : "Zerar"); row.addView(b, new LayoutParams(0, -2, 1));
-                b.setOnClickListener(new OnClickListener() { public void onClick(View v) { int value = direction == 0 ? 0 : prefs.getInt(key, 0) + direction * step; prefs.edit().putInt(key, value).commit(); number.setText(String.valueOf(value)); } }); }
-        }
         void renderProcesses(JSONObject data) {
             // After the original's W.processes: pink title, totals, CPU/RAM switch, then cards in one or two columns.
             final android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); final boolean byCpu = !"mem".equals(prefs.getString("procSort", "cpu"));
@@ -1846,15 +1914,6 @@ final class LayoutPanel extends LinearLayout {
             if (!type.equals("obs-scenes")) { LinearLayout row = new ButtonRow(activity); content.addView(row); addCommand(row, "Gravar", "obs", "", "record"); addCommand(row, "Transmitir", "obs", "", "stream"); }
             if (!type.equals("obs-recording")) { JSONArray scenes = obs.optJSONArray("scenes"); if (scenes != null) for (int i = 0; i < scenes.length(); i++) { String name = scenes.optString(i); LinearLayout row = new ButtonRow(activity); content.addView(row); addCommand(row, name, "obs", name, "scene"); } }
         }
-        void renderChecklist(JSONObject data) {
-            JSONArray items = options.optJSONArray("items"); String today = data.optString("clock", ""); int at = today.lastIndexOf(' '); if (at >= 0) today = today.substring(at + 1);
-            final String prefix = "layout-check:" + pageId + ":" + widget.optString("id") + ":" + (options.optBoolean("daily", true) ? today : "always") + ":";
-            String key = (items == null ? "[]" : items.toString()) + prefix; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
-            if (items == null || items.length() == 0) { content.addView(pageText("Configure tarefas no editor", 12, 0xff91a8be, false)); return; }
-            final android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0);
-            for (int i = 0; i < items.length(); i++) { final String id = prefix + i; CheckBox check = new CheckBox(activity); check.setText(items.optString(i)); check.setTextColor(colors.get("text", 0xffedf5ff)); check.setChecked(prefs.getBoolean(id, false));
-                check.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean checked) { prefs.edit().putBoolean(id, checked).commit(); } }); content.addView(check); }
-        }
         void renderRadio(JSONObject data) {
             JSONObject controls = data.optJSONObject("controls"); JSONArray actions = controls == null ? null : controls.optJSONArray("actions"); String key = actions == null ? "[]" : actions.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
             JSONArray ids = options.optJSONArray("ids");
@@ -1900,10 +1959,80 @@ final class LayoutPanel extends LinearLayout {
                 else for (int i = 0; i < all.length(); i++) { JSONObject s = all.optJSONObject(i); if (s != null) chosen.add(s); }
             }
             for (JSONObject s : chosen) { final String id = s.optString("id");
-                if (count % columns == 0) { row = new ButtonRow(activity); content.addView(row); }
-                Button b = pageButton(s.optString("label", id)); activity.configuredIcon(b, s.optString("icon", ""), colors.get("icon", 0xffeaf4ff)); row.addView(b, new LayoutParams(0, -2, 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.queue(id); } }); count++;
+                if (count % columns == 0) { row = new ButtonRow(activity); if (type.equals("button")) content.addView(row, new LayoutParams(-1, 0, 1)); else content.addView(row); }
+                Button b = pageButton(s.optString("label", id)); activity.configuredIcon(b, s.optString("icon", ""), colors.get("icon", 0xffeaf4ff)); if (type.equals("button")) b.setTextSize(18); row.addView(b, new LayoutParams(0, type.equals("button") ? -1 : -2, 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.queue(id); } }); count++;
             }
             if (count == 0) content.addView(pageText("Nenhum atalho configurado", 12, 0xff91a8be, false));
+        }
+        // ---- notifications, pushed values and the on-air sign, after the original's W.inbox, W.push and W.onair
+        int levelColor(String level, int fallback) { return level.equals("ok") || level.equals("success") ? 0xff22c55e : level.equals("warn") || level.equals("warning") ? 0xfff59e0b : level.equals("error") || level.equals("fail") || level.equals("failure") ? 0xffef4444 : level.equals("info") ? 0xff60a5fa : fallback; }
+        /** The original's levelOf(): a word such as "ok", "down" or "building" in the value stands for a level. */
+        String levelOf(String declared, Object value) {
+            if (declared != null && declared.length() > 0) return declared; if (!(value instanceof String)) return ""; String v = ((String)value).toLowerCase(java.util.Locale.US);
+            return v.matches("ok|pass|passed|success|green|up|online") ? "ok" : v.matches("fail|failed|failure|error|red|down|offline|broken") ? "error" : v.matches("running|pending|building|warn|warning|yellow") ? "warn" : "";
+        }
+        String fmtValue(Object x) { if (x instanceof Number) { double v = ((Number)x).doubleValue(); return Math.abs(v) >= 100 ? String.valueOf(Math.round(v)) : String.valueOf(Math.round(v * 10) / 10.0).replaceAll("\\.0$", ""); } if (x instanceof Boolean) return ((Boolean)x) ? "Ligado" : "Desligado"; return x == null || x == JSONObject.NULL ? "-" : String.valueOf(x); }
+        void renderInbox(JSONObject data) {
+            JSONArray notes = data.optJSONArray("notifications"); long now = nowMillis(); float d = activity.getResources().getDisplayMetrics().density; int fit = Math.max(1, (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d - 34) / 60);
+            String key = (notes == null ? "" : notes.toString()) + fit + now / 60000; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            TextView clear = skyHeader("Notificações", 0xff8a94a3); clear.setText("Limpar"); clear.setTextColor(0xff91a8be); clear.setGravity(Gravity.CENTER); clear.setPadding(activity.dp(10), activity.dp(3), activity.dp(10), activity.dp(3)); activity.background(clear, activity.shape(0x12ffffff, 0)); clear.setClickable(true); clear.setContentDescription("Limpar notificações");
+            clear.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.queue("action:{\"kind\":\"inbox-clear\"}"); } });
+            if (notes == null || notes.length() == 0) { content.addView(pageText("Nenhuma notificação", 13, 0xff91a8be, false)); return; }
+            for (int i = 0; i < Math.min(fit, notes.length()); i++) { JSONObject n = notes.optJSONObject(i); if (n == null) continue; String title = n.optString("title"), text = n.optString("text");
+                LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); activity.background(row, activity.shape(0x09ffffff, 0)); LayoutParams rs = new LayoutParams(-1, -2); rs.topMargin = activity.dp(5); content.addView(row, rs);
+                View bar = new View(activity); bar.setBackgroundColor(levelColor(n.optString("level"), 0xff5b6472)); row.addView(bar, new LayoutParams(activity.dp(3), activity.dp(44)));
+                LinearLayout col = new LinearLayout(activity); col.setOrientation(VERTICAL); col.setPadding(activity.dp(9), activity.dp(5), activity.dp(9), activity.dp(5)); row.addView(col, new LayoutParams(0, -2, 1));
+                LinearLayout head = new LinearLayout(activity); col.addView(head); TextView t1 = pageText(title.length() > 0 ? title : text, 13, 0xffedf5ff, true); t1.setSingleLine(true); t1.setEllipsize(android.text.TextUtils.TruncateAt.END); head.addView(t1, new LayoutParams(0, -2, 1));
+                if (n.optLong("at") > 0) { TextView age = pageText(shortAge(now - n.optLong("at")), 11, 0xff5b6472, false); age.setPadding(activity.dp(8), 0, 0, 0); head.addView(age); }
+                if (title.length() > 0 && text.length() > 0) { TextView t2 = pageText(text, 12, 0xff91a8be, false); t2.setMaxLines(2); t2.setEllipsize(android.text.TextUtils.TruncateAt.END); col.addView(t2); }
+            }
+        }
+        void renderPush(JSONObject data) {
+            String name = options.optString("key", "my-value"); JSONObject pushed = data.optJSONObject("pushed"); JSONObject item = pushed == null ? null : pushed.optJSONObject(name); long now = nowMillis();
+            String key = (item == null ? "-" : item.toString()) + options.toString() + box.getHeight() + now / 60000; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            Object raw = item == null || item.isNull("data") ? null : item.opt("data"); JSONObject obj = raw instanceof JSONObject ? (JSONObject)raw : null; JSONArray arr = raw instanceof JSONArray ? (JSONArray)raw : null;
+            Object value = obj != null ? first(obj, "value", "state", "status") : arr != null ? null : raw; String sub = obj == null ? null : text(first(obj, "sub", "subtitle", "text", "message")); JSONArray items = obj != null && obj.optJSONArray("items") != null ? obj.optJSONArray("items") : arr;
+            if (obj != null && value == null && items == null && sub == null) value = obj.toString();
+            String title = options.optString("title", "").length() > 0 ? options.optString("title") : obj != null && text(first(obj, "title", "label", "name")) != null ? text(first(obj, "title", "label", "name")) : name;
+            TextView age = skyHeader(title, 0xff8a94a3); if (item != null && item.optLong("at") > 0) age.setText(shortAge(now - item.optLong("at")));
+            if (raw == null && items == null) { content.addView(pageText("Sem dados: " + name, 13, 0xff91a8be, false)); TextView hint = pageText("POST /api/push/" + name, 11, 0xff5b6472, false); content.addView(hint); return; }
+            String level = levelOf(obj == null ? "" : obj.optString("level"), value); String customColor = obj == null ? "" : obj.optString("color"); int color = customColor.matches("#[0-9a-fA-F]{6}") ? android.graphics.Color.parseColor(customColor) : levelColor(level, colors.get("title", 0xff54dfbd));
+            String unit = obj != null && obj.has("unit") ? obj.optString("unit") : options.optString("unit", ""); String style = options.optString("style", "auto"); if (style.equals("auto")) style = items != null ? "list" : "big";
+            double progress = obj != null && obj.has("progress") && !obj.isNull("progress") ? (obj.optDouble("progress") > 1 ? obj.optDouble("progress") / 100 : obj.optDouble("progress")) : Double.NaN;
+            if (style.equals("list")) {
+                float d = activity.getResources().getDisplayMetrics().density; int fit = Math.max(1, (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d - 34) / 28);
+                if (items == null && value != null) { items = new JSONArray(); items.put(value); }
+                for (int i = 0; items != null && i < Math.min(fit, items.length()); i++) { Object x = items.opt(i); LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); LayoutParams rs = new LayoutParams(-1, activity.dp(26)); rs.topMargin = activity.dp(2); content.addView(row, rs); activity.background(row, activity.shape(0x09ffffff, 0)); row.setPadding(activity.dp(8), 0, activity.dp(8), 0);
+                    if (x instanceof JSONObject) { JSONObject xo = (JSONObject)x; Object xv = first(xo, "value", "status"); String l = levelOf(xo.optString("level"), xv); TextView a = pageText(text(first(xo, "label", "title", "name")) == null ? "" : text(first(xo, "label", "title", "name")), 13, 0xffedf5ff, false); a.setSingleLine(true); a.setEllipsize(android.text.TextUtils.TruncateAt.END); row.addView(a, new LayoutParams(0, -2, 1)); row.addView(pageText(fmtValue(xv), 13, levelColor(l, 0xffedf5ff), true)); }
+                    else { TextView a = pageText(fmtValue(x), 13, 0xffedf5ff, false); a.setSingleLine(true); a.setEllipsize(android.text.TextUtils.TruncateAt.END); row.addView(a, new LayoutParams(0, -2, 1)); } }
+            } else if (style.equals("gauge")) {
+                double min = obj != null && obj.has("min") ? obj.optDouble("min") : options.optDouble("min", 0), max = obj != null && obj.has("max") ? obj.optDouble("max") : options.optDouble("max", 100); double num = value instanceof Number ? ((Number)value).doubleValue() : Double.NaN; if (Double.isNaN(num) && value != null) try { num = Double.parseDouble(String.valueOf(value)); } catch (NumberFormatException e) { }
+                double pct = !Double.isNaN(progress) ? progress * 100 : !Double.isNaN(num) ? (num - min) / (max - min == 0 ? 1 : max - min) * 100 : 0;
+                Ring ring = ringIn(content, color); ring.set((float)pct, color, fmtValue(value != null ? value : Math.round(pct)), unit, -1); if (sub != null) { TextView s = pageText(sub, 11, 0xff91a8be, false); s.setGravity(Gravity.CENTER); s.setSingleLine(true); content.addView(s, new LayoutParams(-1, -2)); }
+            } else {
+                bigValue(value, unit, color); if (sub != null) { TextView s = pageText(sub, 13, 0xff91a8be, false); s.setGravity(Gravity.CENTER); content.addView(s, new LayoutParams(-1, -2)); }
+                if (!Double.isNaN(progress)) { LayoutParams bs = new LayoutParams(-1, activity.dp(6)); bs.topMargin = activity.dp(8); content.addView(new Bar(activity, (float)Math.max(0, Math.min(1, progress)), color), bs); }
+            }
+        }
+        void bigValue(Object value, String unit, int color) {
+            String v = fmtValue(value); android.text.SpannableString s = new android.text.SpannableString(unit.length() > 0 ? v + " " + unit : v); if (unit.length() > 0) s.setSpan(new android.text.style.RelativeSizeSpan(.4f), v.length(), s.length(), 0);
+            TextView big = pageText("", 40, color, false); big.setText(s); big.setTypeface(activity.light()); big.setGravity(Gravity.CENTER); big.setIncludeFontPadding(false); bigText = big; scaleBig(.3f, 26, 64); content.addView(big, new LayoutParams(-1, 0, 1));
+        }
+        Object first(JSONObject o, String... keys) { for (String k : keys) if (o.has(k) && !o.isNull(k)) return o.opt(k); return null; }
+        String text(Object o) { return o == null || o == JSONObject.NULL ? null : String.valueOf(o); }
+        // on air: a sign that lights red while the microphone, the camera, OBS or a pushed value say so; meeting status looks the same
+        void renderOnAir(JSONObject data) {
+            JSONObject privacy = data.optJSONObject("privacy"), obs = data.optJSONObject("meetingObs"), pushed = data.optJSONObject("pushed"); String source = options.optString("source", "both"), pushKey = options.optString("key", "onair");
+            boolean mic = (source.equals("both") || source.equals("mic")) && privacy != null && privacy.optBoolean("mic"), cam = (source.equals("both") || source.equals("camera")) && privacy != null && privacy.optBoolean("camera");
+            boolean live = obs != null && (source.equals("both") || source.equals("obs")) && (obs.optBoolean("streaming") || obs.optBoolean("recording") && !obs.optBoolean("recordPaused"));
+            JSONObject item = pushed == null || pushKey.length() == 0 ? null : pushed.optJSONObject(pushKey); Object pv = item == null ? null : item.opt("data"); if (pv instanceof JSONObject) pv = ((JSONObject)pv).opt("value");
+            String ps = pv == null || pv == JSONObject.NULL ? "" : String.valueOf(pv).toLowerCase(java.util.Locale.US); boolean pushedOn = pv instanceof Number ? ((Number)pv).doubleValue() != 0 : !ps.equals("") && !ps.equals("false") && !ps.equals("0") && !ps.equals("off") && !ps.equals("no");
+            boolean on = mic || cam || live || pushedOn; String label = options.optString("text", options.optString("title", "")).length() > 0 ? options.optString("text", options.optString("title", "")) : "NO AR";
+            String state = on ? dots(mic ? "microfone" : "", cam ? "câmera" : "", live ? (obs.optBoolean("streaming") ? "OBS ao vivo" : "OBS gravando") : "", pushedOn && pv instanceof String ? (String)pv : "") : (source.equals("mic") || source.equals("camera")) && privacy != null && privacy.isNull("mic") ? "Não detectável neste PC" : privacy == null && !source.equals("push") && !source.equals("obs") ? "Estado indisponível" : "Fora do ar";
+            String key = label + on + state + box.getHeight() + box.getWidth(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews(); if (caption.getContentDescription() == null) caption.setVisibility(GONE); content.setGravity(Gravity.CENTER);
+            TextView sign = activity.text(label.toUpperCase(java.util.Locale.getDefault()), 26, on ? 0xffffffff : 0xff3f4651, true); sign.setGravity(Gravity.CENTER); sign.setSingleLine(true); float h = box.getHeight() / activity.getResources().getDisplayMetrics().density, w = box.getWidth() / activity.getResources().getDisplayMetrics().density; sign.setTextSize(Math.max(14, Math.min(40, Math.min(h * .26f, w / Math.max(4, label.length() * .95f)))));
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(); g.setCornerRadius(activity.dp(12)); g.setColor(on ? 0xffdc2626 : 0x00000000); g.setStroke(activity.dp(3), on ? 0xfffca5a5 : 0xff3f4651); activity.background(sign, g); sign.setPadding(activity.dp(14), activity.dp(6), activity.dp(14), activity.dp(6)); content.addView(sign, new LayoutParams(-2, -2));
+            TextView sub = pageText(state, 12, on ? 0xfffecaca : 0xff91a8be, false); sub.setGravity(Gravity.CENTER); sub.setSingleLine(true); sub.setEllipsize(android.text.TextUtils.TruncateAt.END); LayoutParams ss = new LayoutParams(-2, -2); ss.topMargin = activity.dp(8); content.addView(sub, ss);
         }
         void editNote() {
             final android.widget.EditText input = new android.widget.EditText(activity); input.setMinLines(3); input.setText(options.optString("text", "")); input.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(500) });

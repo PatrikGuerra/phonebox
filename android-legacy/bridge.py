@@ -623,6 +623,7 @@ class SnapshotCollector:
                     if event.get("kind") == "notify" and isinstance(event.get("data"), dict):
                         item = event["data"]
                         note = {k: str(item.get(k) or "")[:300] for k in ("title", "text", "level")}
+                        note["at"] = int(time.time() * 1000)  # the inbox shows how long ago each one came
                         self.notifications.insert(0, note)
                         message = " · ".join(x for x in (note["title"], note["text"]) if x)
                         if message:
