@@ -1,6 +1,12 @@
 # Plano: widget de glicose com o Lumose
 
-Este documento planeja a integração do PhoneBox com o **Lumose**. Existe um plano irmão para o Nightscout em `docs/NIGHTSCOUT-WIDGET-PLAN.md`. Os dois planos usam o **mesmo widget**, chamado `glucose`, com o mesmo layout. A única diferença é a fonte dos dados. Nada foi programado ainda.
+Este documento planeja a integração do PhoneBox com o **Lumose**. Existe um plano irmão para o Nightscout em `docs/NIGHTSCOUT-WIDGET-PLAN.md`. Os dois planos usam o **mesmo widget**, chamado `glucose`, com o mesmo layout. A única diferença é a fonte dos dados.
+
+## Situação e revisão do plano
+
+Implementação na branch `feature/lumose-glucose`, baseada na branch Nightscout. Validação com dados simulados; não houve teste contra instância Lumose real. O app instalado no tablet ainda não foi atualizado por causa da assinatura descrita em [GLUCOSE.md](GLUCOSE.md). A comparação em um dispositivo com o APK definitivo e a fusão exigida pelo plano permanecem pendentes.
+
+O código oficial consultado aceita `X-API-Key`, mas as rotas examinadas não aplicam `ScopeChecker`. Escopos de leitura, portanto, não são garantia suficiente de restrição no servidor. Os campos de bateria e reservatório são objetos com timestamp; COB não tem timestamp próprio e não é exibido. O resumo é identificado como IA. A implementação não segue o plano quando ele sugere mostrar dados cuja atualidade não pode ser comprovada. Detalhes e referências em [GLUCOSE.md](GLUCOSE.md).
 
 ## O que é o Lumose
 
