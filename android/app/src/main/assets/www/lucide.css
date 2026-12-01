@@ -1,2 +1,5 @@
 @font-face { font-family: PhoneBoxLucide; src: url("lucide.ttf") format("truetype"); font-display: block; }
 .lucide-glyph { font-family: PhoneBoxLucide !important; font-style: normal; font-weight: normal; font-size: 1em; line-height: 1; display: inline-block; width: 1em; height: 1em; vertical-align: -.125em; text-align: center; }
+.lucide-glyph.m { margin-right: .35em; }
+.lucide-glyph::before { content: attr(data-glyph); }
+.key .k-icon .lucide-glyph, .ki .lucide-glyph { margin: 0; }

@@ -8,11 +8,11 @@ window.PhoneBoxLucide = (() => {
     const code = Object.hasOwn ? (Object.hasOwn(codes, name) ? codes[name] : 0) : (Object.prototype.hasOwnProperty.call(codes, name) ? codes[name] : 0);
     if (!Number.isInteger(code) || code < 0xe000 || code > 0xf8ff) return null;
     const el = document.createElement('span'); el.className = 'lucide-glyph' + (cls ? ' ' + cls : '');
-    el.textContent = String.fromCharCode(code); el.dataset.icon = name; el.setAttribute('aria-hidden', 'true'); return el;
+    el.dataset.glyph = String.fromCharCode(code); el.dataset.icon = name; el.setAttribute('aria-hidden', 'true'); return el;
   }
   function rich(text, fallback) {
     const value = String(text == null ? '' : text), fragment = document.createDocumentFragment();
-    const pattern = /(^|[\s(])lucide:([a-z0-9][a-z0-9-]*)/gi; let last = 0, match;
+    const pattern = /(^|[\s(])lucide:([a-z0-9][a-z0-9-]*)/g; let last = 0, match;
     while ((match = pattern.exec(value))) {
       const glyph = make(match[2]); if (!glyph) continue;
       fragment.append(fallback(value.slice(last, match.index) + match[1]), glyph);

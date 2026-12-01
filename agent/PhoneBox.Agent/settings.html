@@ -221,6 +221,13 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .emojis button:hover { background: var(--panel-2); }
 input[type=color] { width: 42px; height: 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); padding: 2px; }
 .icon-input { width: 180px; max-width: 100%; text-align: left; font-size: 14px; }
+.lucide-picker { margin: 6px 0; }
+.lucide-picker summary { cursor: pointer; color: var(--accent); }
+.lucide-search { width: min(100%, 340px); margin: 8px 0; }
+.lucide-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 5px; max-height: 180px; overflow-y: auto; }
+.lucide-results button { min-height: 42px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; font-size: 20px; }
+.lucide-results button:hover, .lucide-results button:focus-visible { border-color: var(--accent); }
+.lucide-warning { display: block; color: var(--warn); }
 .custom-icon-preview { width: 30px; height: 30px; object-fit: contain; border-radius: 6px; background: var(--panel-2); }
 
 /* smart stack builder in inspector */
@@ -1771,10 +1778,11 @@ function renderPageEditor() {
   const pbDim = pb?.dim ?? 45;
   const pbOutput = h('output', { style: { fontVariantNumeric: 'tabular-nums' } }, pbDim + '%');
   const pbRange = h('input', { type: 'range', min: 0, max: 90, step: 5, value: pbDim, 'aria-label': t('s.js.photoBgDim'), style: { flex: '1', minWidth: '120px' }, oninput: (e) => { p.photoBg.dim = Number(e.target.value); pbOutput.textContent = e.target.value + '%'; changed(); } });
+  const pageIcon = h('input', { type: 'text', class: 'icon-input', value: p.icon || '', maxlength: 128, title: 'Icon', 'aria-label': 'Icon', oninput: (e) => { p.icon = e.target.value; changed(); renderTabsOnly(); } });
   $('peHead').replaceChildren(
     h('div', { class: 'card' },
       h('div', { class: 'row', style: { gap: '10px' } },
-        h('input', { type: 'text', class: 'icon-input', value: p.icon || '', maxlength: 128, title: 'Icon', 'aria-label': 'Icon', oninput: (e) => { p.icon = e.target.value; changed(); renderTabsOnly(); } }),
+        pageIcon,
         h('input', { type: 'text', value: p.title || '', placeholder: t('s.js.pageName'), 'aria-label': t('s.js.pageName'), style: { flex: '1', fontSize: '16px', fontWeight: '600' }, oninput: (e) => { p.title = e.target.value; changed(); renderTabsOnly(); } }),
         h('label', { class: 'check', title: t('s.js.showOnPhone') }, h('label', { class: 'switch' },
           h('input', { type: 'checkbox', checked: p.enabled !== false, onchange: (e) => {
@@ -1783,6 +1791,7 @@ function renderPageEditor() {
           } }), h('span')), t('s.js.shown')),
         h('button', { class: 'icon-btn', title: t('s.js.moveEarlier'), disabled: selPage === 0, onclick: () => move(-1) }, icon('chevron-up')),
         h('button', { class: 'icon-btn', title: t('s.js.moveLater'), disabled: selPage === cfg.pages.length - 1, onclick: () => move(1) }, icon('chevron-down'))),
+      lucidePicker(pageIcon),
       h('div', { class: 'row', style: { gap: '6px', marginTop: '10px' } },
         h('button', { class: 'btn sm', onclick: () => openTemplates(selPage) }, t('s.js.replaceTpl')),
         h('button', { class: 'btn sm', onclick: () => { const c = JSON.parse(JSON.stringify(p)); c.id = ''; c.title += t('s.js.dupPageSuffix'); cfg.pages.splice(selPage + 1, 0, c); selPage++; renderPages(); changed(); } }, t('s.js.dupPage')),
@@ -3832,6 +3841,32 @@ function addShortcut() {
   setTimeout(() => document.querySelector('#editor input')?.select(), 0);
 }
 
+// A bounded page of glyphs keeps the editor responsive even with the full offline catalog.
+function lucidePicker(input) {
+  const catalog = window.PhoneBoxLucide;
+  const warning = h('span', { class: 'hint lucide-warning', role: 'status' });
+  const validate = () => { const value = input.value.trim(); warning.textContent = value.startsWith('lucide:') && !catalog?.make(value) ? t('s.lucide.unknown') : ''; };
+  input.addEventListener('input', validate); validate();
+  if (!catalog) return warning;
+  let page = 0;
+  const search = h('input', { class: 'lucide-search', type: 'search', placeholder: t('s.lucide.search'), 'aria-label': t('s.lucide.search') });
+  const results = h('div', { class: 'lucide-results' });
+  const count = h('span', { class: 'hint', role: 'status' });
+  const previous = h('button', { class: 'btn sm', type: 'button', onclick: () => { page--; render(); } }, t('s.lucide.previous'));
+  const next = h('button', { class: 'btn sm', type: 'button', onclick: () => { page++; render(); } }, t('s.lucide.next'));
+  function render() {
+    const query = search.value.trim().toLowerCase(); const matches = catalog.names.filter(name => name.includes(query));
+    const pages = Math.max(1, Math.ceil(matches.length / 60)); page = Math.max(0, Math.min(page, pages - 1));
+    results.replaceChildren(...matches.slice(page * 60, page * 60 + 60).map(name => h('button', { type: 'button', title: name, 'aria-label': name,
+      onclick: () => { input.value = 'lucide:' + name; input.dispatchEvent(new Event('input', { bubbles: true })); } }, catalog.make(name))));
+    previous.disabled = page === 0; next.disabled = page >= pages - 1; count.textContent = `${matches.length} · ${page + 1}/${pages}`;
+  }
+  search.oninput = () => { page = 0; render(); };
+  const details = h('details', { class: 'lucide-picker' }, h('summary', {}, t('s.lucide.choose')), search, results, h('div', { class: 'row' }, previous, next, count));
+  details.addEventListener('toggle', () => { if (details.open && !results.childNodes.length) render(); });
+  return h('div', {}, warning, details);
+}
+
 function renderEditor() {
   const ed = $('editor');
   ed.textContent = '';
@@ -3865,6 +3900,7 @@ function renderEditor() {
       h('div', {},
         text('label', t('s.k.label'), t('s.k.labelHint')),
         h('div', { class: 'field' }, h('label', {}, t('s.z.iconEmoji')), h('div', { class: 'row' }, iconIn),
+          lucidePicker(iconIn),
           h('div', { class: 'emojis' }, ...EMOJIS.map((em) => h('button', { 'data-emoji': em, title: em, 'aria-label': em, onclick: () => { iconIn.value = em; upd('icon', em); } }, rich(em))))),
         customIconField(s),
         iconSizeField(s, upd),
