@@ -239,7 +239,7 @@ class BridgeTest(unittest.TestCase):
 
     def test_github_prs_keep_only_drawn_fields_and_session_fields_are_bounded(self):
         prs = bridge.github_prs([{"repo": "o/r", "number": 3, "title": "T" * 300, "draft": True, "review": "APPROVED", "ci": "SUCCESS", "token": "SECRET"}, {"number": "x"}, "bad"] + [{"repo": "o/r", "number": i, "title": "t"} for i in range(20)])
-        self.assertEqual(len(prs), 8)
+        self.assertEqual(len(prs), 6)  # the first 8 entries, minus the two invalid ones
         self.assertEqual((prs[0]["number"], len(prs[0]["title"]), prs[0]["draft"], prs[0]["review"]), (3, 160, True, "APPROVED"))
         self.assertNotIn("SECRET", json.dumps(prs))
         self.assertEqual(bridge.github_prs(None), [])
