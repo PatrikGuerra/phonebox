@@ -227,6 +227,16 @@ O original tem 81 widgets (`grep "^W\." widgets/*.js`; `codexbar` é `W.quotas`)
 | `quotas`, `codexbar` | `da5a6e1` | cartão `showOverview` e grade compacta para 4 ou mais limites; conferir com limites reais (o PC de teste não manda nenhum) |
 | `quotaring` | `da5a6e1` | conferir com limites reais |
 | `sessions` | `d0c08e9` | lista com ponto de estado, ferramenta, título, modelo e tempo; falta o painel de detalhes e a conversa ao tocar (aviso ⚠ no editor) |
+| `timer` | `8d25a65`, `686ad88` | — (anel, predefinições de minutos, limpar e pausar; alarme só como aviso na tela) |
+| `pomodoro` | `8d25a65`, `686ad88` | sequência própria (`sequence`) e `rounds` não existem; foco, pausa e pausa longa funcionam |
+| `stopwatch` | `8d25a65` | — (tempo grande, voltas, bandeira e zerar) |
+| `counter` | `8d25a65` | — |
+| `checklist` | `8d25a65` | — (caixa desenhada, riscado quando feito) |
+| `note`, `label` | `8d25a65` | — (nota com degradê da cor; texto maior para frases curtas) |
+| `inbox` | `8d25a65`, `686ad88` | — (barra de nível, idade, Limpar) |
+| `push` | `8d25a65` | — (estilos grande, lista e anel; cor pelo nível; barra de progresso) |
+| `onair`, `meeting-status` | `8d25a65` | — (placa NO AR acende em vermelho) |
+| `button` | `8d25a65` | atalho grande que ocupa o cartão; sem os estados de ligar e desligar do original |
 | `github` | `d0c08e9` | revisões pedidas e meus PRs com ponto de CI, repositório, título e estado da revisão |
 | `vikunja` (novo, não existe no original) | `8a0207d`, `c6a09ab`, `e8ec949` | conferir com um Vikunja de verdade; textos só em inglês e pt-BR |
 | `glucose` (novo, Nightscout e Lumose) | PRs [#1](https://github.com/PatrikGuerra/phonebox/pull/1) `b41d82c` e [#2](https://github.com/PatrikGuerra/phonebox/pull/2) `7d614d3` | conferir com um Nightscout e um Lumose de verdade; textos só em inglês e pt-BR |
@@ -255,8 +265,8 @@ Os 10 itens anteriores (`worldclock`, `gauge`, `topprocs`, `countdown`, `progres
 | ✓ | traduzir `vikunja`, `glucose`, cores da página e "Both" nos 22 idiomas | feito em `a9586bc` (`locale-zz-widgets.js`); os 3 testes de tradução passam |
 | 1 | `quotas`: cartão `showOverview` e grade compacta | o agente manda `overview: null` neste PC, então não dá para conferir; precisa de dados do CodexBar |
 | 2 | dividir o `LayoutPanel.java`, segunda parte | seção 8 |
-| 3 | onda 4: `timer`, `pomodoro`, `stopwatch`, `counter`, `checklist`, `note`, `label` | já funcionam, mas ainda com botões e texto simples (conferido no tablet em 01/12) |
-| 4 | ondas 5 a 11 | ver abaixo |
+| ✓ | ondas 4 e 5 | feitas em `8d25a65` e `686ad88` |
+| 3 | ondas 6 a 11 | ver abaixo |
 
 Cada item abaixo é uma tarefa. Para todas vale a lista de aceite da seção 7.
 
@@ -290,7 +300,7 @@ Colunas: **Fonte** é o arquivo e a linha do `W.<nome>` em `android/app/src/main
 
 Antes desta onda, dividir o `LayoutPanel.java` (veja a seção 8). Ele já tem ≈1.600 linhas.
 
-### Onda 4: ferramentas locais
+### Onda 4: ferramentas locais (feita; falta revisar `shortcuts`, `processes`, `stack` e `pagebuttons`)
 
 | Widget | Fonte | Dados | O que fazer |
 |---|---|---|---|
@@ -302,7 +312,7 @@ Antes desta onda, dividir o `LayoutPanel.java` (veja a seção 8). Ele já tem �
 | `note`, `label` | `basic.js:1588`, `1723` | local | Note: fundo amarelado do original, editar ao tocar. Label: texto grande alinhado. |
 | revisar `shortcuts`, `processes`, `stack`, `pagebuttons` | — | — | Comparar com o preview e ajustar espaços, cores e fontes. |
 
-### Onda 5: avisos e controles simples
+### Onda 5: avisos e controles simples (feita)
 
 | Widget | Fonte | Dados | Ponte | O que fazer |
 |---|---|---|---|---|
