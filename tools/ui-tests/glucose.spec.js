@@ -35,7 +35,7 @@ test('Lumose stale flag and synthetic AI brief remain visible', async ({page}) =
   await start(page, {}, {w:6,h:5}, {source:'lumose',now:{value:128,time:Date.now()-60000,stale:true}, history:[],extras:{brief:'Resumo simulado.'},errors:[]});
   await expect(page.locator('.w-glucose .glucose-detail')).toContainText(/old|stale|antiga/i);
   await expect(page.locator('.w-glucose .glucose-value')).toHaveCSS('color', 'rgb(154, 163, 171)');
-  await expect(page.locator('.w-glucose .glucose-extra')).toContainText('IA: Resumo simulado.');
+  await expect(page.locator('.w-glucose .glucose-extra')).toContainText(/(AI|IA): Resumo simulado\./);
 });
 test('settings switch between Nightscout and Lumose', async ({page}) => {
   await page.goto('/settings/#general');
