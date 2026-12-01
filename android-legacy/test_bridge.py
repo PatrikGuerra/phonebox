@@ -237,6 +237,13 @@ class BridgeTest(unittest.TestCase):
             controls["docker"]["control"] = False
             with self.assertRaises(ValueError): bridge.execute('action:{"kind":"docker","id":"abc123","op":"stop"}', [], controls, [])
 
+    def test_github_prs_keep_only_drawn_fields_and_session_fields_are_bounded(self):
+        prs = bridge.github_prs([{"repo": "o/r", "number": 3, "title": "T" * 300, "draft": True, "review": "APPROVED", "ci": "SUCCESS", "token": "SECRET"}, {"number": "x"}, "bad"] + [{"repo": "o/r", "number": i, "title": "t"} for i in range(20)])
+        self.assertEqual(len(prs), 8)
+        self.assertEqual((prs[0]["number"], len(prs[0]["title"]), prs[0]["draft"], prs[0]["review"]), (3, 160, True, "APPROVED"))
+        self.assertNotIn("SECRET", json.dumps(prs))
+        self.assertEqual(bridge.github_prs(None), [])
+
     def test_vikunja_done_requires_control_option_and_a_listed_task(self):
         layout = {"pages":[{"id":"home", "widgets":[{"type":"vikunja", "options":{"control":True}}]}]}
         controls = {"vikunja":{"canDone":True, "ids":[7]}}

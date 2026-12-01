@@ -105,6 +105,16 @@ def glucose_snapshot(raw):
             "error": bool(raw.get("errors"))}
 
 
+def github_prs(items, limit=8):
+    """Pull requests for the GitHub widget: the fields prRow() draws, cut like the other lists."""
+    out = []
+    for pr in (items or [])[:limit]:
+        if not isinstance(pr, dict) or type(pr.get("number")) is not int: continue
+        text = lambda k, n: pr[k][:n] if isinstance(pr.get(k), str) else None
+        out.append({"repo": text("repo", 80), "number": pr["number"], "title": text("title", 160), "draft": pr.get("draft") is True, "review": text("review", 24), "ci": text("ci", 16)})
+    return out
+
+
 def vikunja_tasks(raw, limit=40):
     """Open Vikunja tasks for the tablet: the fields the widget draws, cut like the calendar events."""
     tasks = []
@@ -679,8 +689,9 @@ class SnapshotCollector:
         work = {}
         if wants({"sessions", "github", "html"}):
             raw = self.panel_data.get("work", "/api/work", 5); github = raw.get("github") or {}
-            work = {"sessions": [{k: s.get(k) for k in ("id", "tool", "name", "project", "status", "model")} for s in (raw.get("sessions") or [])[:20]],
-                    "github": {"notifications": github.get("notifications"), "reviews": len(github.get("reviewRequests") or []), "pullRequests": len(github.get("myPrs") or []), "error": github.get("error")}}
+            work = {"sessions": [{k: (s.get(k)[:160] if isinstance(s.get(k), str) else s.get(k) if type(s.get(k)) in (int, float, bool) else None) for k in ("id", "tool", "name", "project", "status", "model", "effort", "title", "since", "recent")} for s in (raw.get("sessions") or [])[:20]],
+                    "github": {"user": github.get("user") if isinstance(github.get("user"), str) else None, "notifications": github.get("notifications"), "reviews": len(github.get("reviewRequests") or []), "pullRequests": len(github.get("myPrs") or []), "error": github.get("error"),
+                               "reviewRequests": github_prs(github.get("reviewRequests")), "myPrs": github_prs(github.get("myPrs"))}}
         if wants({"clock", "weather", "forecast", "html"}): self.weather.update(config)
         html_push = {}
         if wants({"html"}):

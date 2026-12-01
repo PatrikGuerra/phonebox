@@ -441,8 +441,8 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); int supported = 0; if (metrics != null) for (int i = 0; i < metrics.length(); i++) { String name = metrics.optString(i, ""); if (CHART_METRICS.contains("," + name + ",") && name.length() > 0) supported++; else { if (limitation.length() > 0) limitation += ", "; limitation += name; } } if (limitation.length() > 0) limitation = "métricas indisponíveis: " + limitation; if (supported > 5) limitation += (limitation.length() > 0 ? "; " : "") + "máximo de cinco métricas"; }
         else if (type.equals("media-remote") || type.equals("media-seek")) limitation = "sem seletor de player no tablet; configure no PC";
         else if ((type.equals("quotas") || type.equals("codexbar")) && options.optBoolean("showOverview")) limitation = "cartão de visão geral";
-        else if (type.equals("sessions")) limitation = "aprovações e detalhes interativos";
-        else if (type.equals("github")) limitation = "detalhes e ações do GitHub";
+        else if (type.equals("sessions")) limitation = "painel de detalhes e conversa ao tocar";
+        else if (type.equals("github")) limitation = "abrir pull requests no PC";
         else if (type.equals("obs") || type.equals("obs-recording") || type.equals("obs-scenes")) limitation = "controles avançados do OBS";
         else if (type.equals("shortcuts") || type.equals("button")) limitation = "pressão longa e estados";
         else if (type.equals("timer") || type.equals("pomodoro")) limitation = "alarme em outras páginas";
@@ -1140,6 +1140,63 @@ final class LayoutPanel extends LinearLayout {
             String dur = ms < 3600000 ? ms / 60000 + " min" : ms < 86400000 ? ms / 3600000 + " h" : ms / 86400000 + " d";
             return due > now ? "em " + dur : "há " + dur;
         }
+        // ---- AI sessions, after the original's W.sessions (list part): status dot, tool badge, title and folder, how long
+        void renderSessions(JSONObject data) {
+            JSONObject work = data.optJSONObject("work"); JSONArray all = work == null ? null : work.optJSONArray("sessions"); long now = nowMillis();
+            float d = activity.getResources().getDisplayMetrics().density; int fit = Math.max(1, (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d - 34) / 42);
+            ArrayList<JSONObject> list = new ArrayList<JSONObject>(); if (all != null) for (int i = 0; i < all.length(); i++) if (all.optJSONObject(i) != null) list.add(all.optJSONObject(i));
+            java.util.Collections.sort(list, new java.util.Comparator<JSONObject>() { public int compare(JSONObject a, JSONObject b) { int x = sessionOrder(a.optString("status")), y = sessionOrder(b.optString("status")); return x != y ? x - y : Long.signum(b.optLong("since") - a.optLong("since")); } });
+            String key = list.toString() + fit + now / 20000; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            int busy = 0, waiting = 0, idle = 0, done = 0; for (JSONObject s : list) { String st = s.optString("status"); if (st.equals("busy") || st.equals("shell")) busy++; else if (st.equals("waiting")) waiting++; else if (st.equals("idle")) idle++; else done++; }
+            TextView sum = skyHeader("Sessões", 0xffd97757);
+                sum.setText(work == null ? "" : list.isEmpty() ? "nenhuma sessão aberta" : dots(busy > 0 ? busy + " em andamento" : "", waiting > 0 ? waiting + " esperando" : "", idle > 0 ? idle + " ociosa" + (idle > 1 ? "s" : "") : "", done > 0 ? done + " concluída" + (done > 1 ? "s" : "") : ""));
+            if (work == null) { content.addView(pageText("Aguardando dados...", 13, 0xff91a8be, false)); return; }
+            if (list.isEmpty()) { content.addView(pageText("Nenhuma sessão de IA aberta", 13, 0xff91a8be, false)); return; }
+            for (int i = 0; i < Math.min(fit, list.size()); i++) { JSONObject s = list.get(i); String st = s.optString("status"); boolean wait = st.equals("waiting");
+                LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(activity.dp(10), 0, activity.dp(10), 0); LayoutParams rs = new LayoutParams(-1, activity.dp(40)); rs.topMargin = activity.dp(4); content.addView(row, rs);
+                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(); bg.setCornerRadius(activity.dp(10)); bg.setColor(wait ? 0x1aef4444 : 0x09ffffff); bg.setStroke(activity.dp(1), wait ? 0x73ef4444 : 0x00000000); activity.background(row, bg);
+                if (st.equals("idle")) row.setAlpha(.62f);
+                View dot = new View(activity); android.graphics.drawable.GradientDrawable c = new android.graphics.drawable.GradientDrawable(); c.setShape(android.graphics.drawable.GradientDrawable.OVAL); c.setColor(sessionColor(st)); activity.background(dot, c); LayoutParams ds = new LayoutParams(activity.dp(8), activity.dp(8)); ds.rightMargin = activity.dp(8); row.addView(dot, ds);
+                String tool = s.optString("tool"); TextView badge = activity.text(tool.length() > 0 ? tool.substring(0, 1).toUpperCase(java.util.Locale.US) : "?", 11, quotaColor(tool), true); badge.setGravity(Gravity.CENTER); row.addView(badge, new LayoutParams(activity.dp(16), -2));
+                LinearLayout text = new LinearLayout(activity); text.setOrientation(VERTICAL); text.setPadding(activity.dp(6), 0, 0, 0); row.addView(text, new LayoutParams(0, -2, 1));
+                String title = s.isNull("title") || s.optString("title").length() == 0 ? s.optString("project", s.optString("name")) : s.optString("title"); String folder = s.isNull("title") || s.optString("title").length() == 0 ? "" : s.optString("project");
+                TextView nm = pageText(title, 13, 0xffedf5ff, true); nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END); text.addView(nm);
+                String detail = dots(s.isNull("model") ? "" : s.optString("model"), s.isNull("effort") ? "" : s.optString("effort")); if (detail.length() == 0) detail = sessionText(st);
+                TextView meta = pageText(dots(folder, detail), 10, 0xff91a8be, false); meta.setSingleLine(true); meta.setEllipsize(android.text.TextUtils.TruncateAt.END); text.addView(meta);
+                TextView age = pageText(shortAge(now - s.optLong("since")), 11, wait ? 0xfffca5a5 : st.equals("busy") ? 0xfffcd34d : 0xff91a8be, false); age.setPadding(activity.dp(8), 0, 0, 0); row.addView(age);
+            }
+        }
+        int sessionOrder(String s) { return s.equals("waiting") ? 0 : s.equals("busy") ? 1 : s.equals("shell") ? 2 : s.equals("idle") ? 3 : 4; }
+        int sessionColor(String s) { return s.equals("busy") ? 0xfff59e0b : s.equals("shell") ? 0xff60a5fa : s.equals("waiting") ? 0xffef4444 : s.equals("completed") || s.equals("stopped") ? 0xff22c55e : s.equals("failed") ? 0xffef4444 : 0xff6b7280; }
+        String sessionText(String s) { return s.equals("busy") ? "trabalhando" : s.equals("waiting") ? "esperando" : s.equals("shell") ? "shell" : s.equals("completed") ? "concluída" : s.equals("failed") ? "falhou" : s.equals("stopped") ? "parada" : s.equals("idle") ? "ociosa" : "desconhecido"; }
+        String shortAge(long ms) { long s = Math.max(0, ms / 1000); return s < 60 ? "agora" : s < 3600 ? s / 60 + " min" : s < 86400 ? s / 3600 + " h" : s / 86400 + " d"; }
+        // ---- GitHub, after the original's W.github: review requests and my pull requests with CI dot, repo, title and review state
+        void renderGithub(JSONObject data) {
+            JSONObject work = data.optJSONObject("work"), g = work == null ? null : work.optJSONObject("github");
+            float d = activity.getResources().getDisplayMetrics().density; int rows = Math.max(1, (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d - 92) / 25);
+            String key = (g == null ? "-" : g.toString()) + rows; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            TextView sub = skyHeader("GitHub", 0xffc9d1d9);
+            if (g == null || g.isNull("notifications")) { content.addView(pageText("GitHub indisponível", 13, 0xff91a8be, false)); return; }
+            int n = g.optInt("notifications"); sub.setText((g.isNull("user") ? "" : "@" + g.optString("user") + "   ") + "sino " + (n >= 50 ? "50+" : String.valueOf(n)));
+            JSONArray rev = g.optJSONArray("reviewRequests"), mine = g.optJSONArray("myPrs"); int nRev = rev == null ? 0 : rev.length(), nMine = mine == null ? 0 : mine.length();
+            int showRev = Math.min(Math.max(nRev, 1), Math.max(1, rows / 2));
+            githubSection("Revisões pedidas", g.optInt("reviews", nRev), rev, showRev, false, "Nenhuma revisão pedida");
+            githubSection("Meus pull requests", g.optInt("pullRequests", nMine), mine, Math.max(1, rows - showRev), true, "Nenhum pull request aberto");
+            if (!g.isNull("error") && g.optString("error").length() > 0) { TextView e = pageText("GitHub: " + g.optString("error"), 11, 0xfffca5a5, false); content.addView(e); }
+        }
+        void githubSection(String title, int count, JSONArray prs, int max, boolean mine, String empty) {
+            LinearLayout head = new LinearLayout(activity); LayoutParams hs = new LayoutParams(-1, -2); hs.topMargin = activity.dp(6); content.addView(head, hs);
+            head.addView(pageText(title.toUpperCase(java.util.Locale.getDefault()), 10, 0xff91a8be, true), new LayoutParams(0, -2, 1)); head.addView(pageText(String.valueOf(count), 11, 0xffedf5ff, true));
+            if (prs == null || prs.length() == 0) { content.addView(pageText(empty, 12, 0xff91a8be, false)); return; }
+            for (int i = 0; i < Math.min(max, prs.length()); i++) { JSONObject p = prs.optJSONObject(i); if (p == null) continue;
+                LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); LayoutParams rs = new LayoutParams(-1, activity.dp(22)); rs.topMargin = activity.dp(3); content.addView(row, rs);
+                String ci = p.isNull("ci") ? "" : p.optString("ci"); int cc = ci.equals("SUCCESS") ? 0xff4ade80 : ci.equals("FAILURE") || ci.equals("ERROR") ? 0xfff87171 : ci.equals("PENDING") || ci.equals("EXPECTED") ? 0xfffbbf24 : 0xff6b7280;
+                if (mine) { View dot = new View(activity); android.graphics.drawable.GradientDrawable c = new android.graphics.drawable.GradientDrawable(); c.setShape(android.graphics.drawable.GradientDrawable.OVAL); c.setColor(cc); activity.background(dot, c); LayoutParams ds = new LayoutParams(activity.dp(8), activity.dp(8)); ds.rightMargin = activity.dp(7); row.addView(dot, ds); }
+                String repo = p.optString("repo"); TextView rp = pageText(repo.substring(repo.indexOf('/') + 1) + " #" + p.optInt("number"), 12, 0xff91a8be, false); rp.setSingleLine(true); rp.setEllipsize(android.text.TextUtils.TruncateAt.END); rp.setPadding(0, 0, activity.dp(7), 0); row.addView(rp, new LayoutParams(-2, -2));
+                TextView tt = pageText(p.optString("title"), 12, 0xffedf5ff, false); tt.setSingleLine(true); tt.setEllipsize(android.text.TextUtils.TruncateAt.END); if (p.optBoolean("draft")) { tt.setTextColor(0xff91a8be); tt.setTypeface(null, android.graphics.Typeface.ITALIC); } row.addView(tt, new LayoutParams(0, -2, 1));
+                String rv = p.isNull("review") ? "" : p.optString("review"); if (rv.equals("APPROVED") || rv.equals("CHANGES_REQUESTED")) { TextView chip = activity.text(rv.equals("APPROVED") ? "aprovado" : "mudanças", 10, rv.equals("APPROVED") ? 0xff86efac : 0xfffca5a5, false); chip.setPadding(activity.dp(5), activity.dp(1), activity.dp(5), activity.dp(1)); activity.background(chip, activity.shape(rv.equals("APPROVED") ? 0x264ade80 : 0x26f87171, 0)); row.addView(chip); }
+            }
+        }
         // ---- volume, after the original's W.volume (widgets/pc.js): title, the bar with its value, then mute, − and +
         VolumeBar volBar; TextView volValue; LinearLayout volRow; Button volMute, volDown, volUp; Boolean volVertical;
         void initVolume() {
@@ -1394,7 +1451,7 @@ final class LayoutPanel extends LinearLayout {
         void tick() {
             if (type.equals("clock")) { updateClock(); return; }
             if (type.equals("countdown")) { renderCountdown(); return; }
-            if ((type.equals("glucose") || type.equals("worldclock") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar") || type.equals("vikunja")) && payload != null) { refresh(payload); return; }
+            if ((type.equals("sessions") || type.equals("glucose") || type.equals("worldclock") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar") || type.equals("vikunja")) && payload != null) { refresh(payload); return; }
             if (type.equals("stack")) { int interval = Math.max(0, Math.min(600, options.optInt("interval", 10))); if (!stackPaused && interval > 0 && stackItems != null && stackItems.length() > 1 && android.os.SystemClock.elapsedRealtime() - stackLast >= interval * 1000L) rotateStack(1); if (stackChild != null) stackChild.tick(); return; }
             if (type.equals("stopwatch")) {
                 long seconds = (stopwatchElapsed + (stopwatchStart == 0 ? 0 : android.os.SystemClock.elapsedRealtime() - stopwatchStart)) / 1000;
@@ -1428,6 +1485,8 @@ final class LayoutPanel extends LinearLayout {
             if (unit.length() > 0) { text.setSpan(new android.text.style.RelativeSizeSpan(.45f), value.length(), text.length(), 0); text.setSpan(new android.text.style.ForegroundColorSpan(colors.get("mutedText", 0xff8a94a3)), value.length(), text.length(), 0); }
             body.setText(text); statSub.setText(sub); spark.set(history, top);
         }
+        /** Parts joined with " · ", skipping empty ones. */
+        private String dots(String... parts) { StringBuilder b = new StringBuilder(); for (String p : parts) if (p != null && p.length() > 0) b.append(b.length() > 0 ? " \u00b7 " : "").append(p); return b.toString(); }
         private String join(String a, String b) { return a == null ? (b == null ? "" : b) : b == null ? a : a + " · " + b; }
         /** Same as the original's shortCpu: vendor prefix dropped, first four words kept. */
         private String shortCpu(String name) { String[] words = name.replaceFirst("^(AMD|Intel\\(R\\))\\s*", "").split(" "); StringBuilder b = new StringBuilder(); for (int i = 0; i < Math.min(4, words.length); i++) b.append(i == 0 ? "" : " ").append(words[i]); return b.toString(); }
@@ -1573,14 +1632,14 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("topprocs")) { renderTopProcs(data); return; }
             else if (type.equals("vikunja")) { renderVikunja(data); return; }
             else if (type.equals("glucose")) { renderGlucose(data); return; }
+            else if (type.equals("sessions")) { renderSessions(data); return; }
+            else if (type.equals("github")) { renderGithub(data); return; }
             else if (type.equals("stat") || type.equals("gauge") || type.equals("chart")) {
                 String metric = options.optString("metric", "cpu"); if (type.equals("chart")) metric = chartMetrics.optString(0, "");
                 if (!type.equals("chart")) caption.setText(metric.toUpperCase(java.util.Locale.US)); value = metric.length() == 0 ? "Métricas indisponíveis" : metric(pc, gpu, data, metric);
             }
             else if (type.equals("meters")) value = "CPU  " + metric(pc,gpu,data,"cpu") + "\nGPU  " + metric(pc,gpu,data,"gpu") + "\nRAM  " + metric(pc,gpu,data,"ram") + "\nRede  " + metric(pc,gpu,data,"net");
             else if (type.equals("gpu")) value = gpu == null ? "GPU indisponível" : gpu.optString("name") + "\n" + metric(pc,gpu,data,"gpu") + "  •  " + gpu.optString("temp", "--") + " °C";
-            else if (type.equals("sessions")) { JSONObject work = data.optJSONObject("work"); JSONArray sessions = work == null ? null : work.optJSONArray("sessions"); StringBuilder b = new StringBuilder(); if (sessions != null) for (int i = 0; i < sessions.length(); i++) { JSONObject s = sessions.optJSONObject(i); if (s != null) b.append(s.optString("tool")).append(" • ").append(s.optString("project", s.optString("name"))).append("\n").append(s.optString("status")).append("\n"); } value = b.length() == 0 ? "Nenhuma sessão ativa" : b.toString(); }
-            else if (type.equals("github")) { JSONObject work = data.optJSONObject("work"), gh = work == null ? null : work.optJSONObject("github"); value = gh == null || gh.isNull("notifications") ? "GitHub indisponível" : "Notificações: " + gh.optString("notifications") + "\nRevisões: " + gh.optString("reviews") + "\nPull requests: " + gh.optString("pullRequests"); }
             else if (type.equals("weather") || type.equals("forecast")) { JSONObject weather = data.optJSONObject("weather"); value = weather == null ? "Clima indisponível" : weather.optString("city") + "\n" + weather.optString("temperature") + " °C"; }
             else if (type.equals("media") || type.equals("media-remote") || type.equals("media-seek")) { renderMedia(data); return; }
             else if (type.equals("calendar") || type.equals("agenda") || type.equals("nextup")) { JSONObject cal = data.optJSONObject("calendar"); JSONArray events = cal == null ? null : cal.optJSONArray("events"); StringBuilder b = new StringBuilder(); if (events != null) for (int i = 0; i < events.length(); i++) { JSONObject e = events.optJSONObject(i); if (e != null) b.append(e.optString("date")).append("  ").append(e.optString("title")).append("\n"); } value = b.length() == 0 ? "Nenhum evento" : b.toString(); }
