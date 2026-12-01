@@ -13,6 +13,8 @@ test('glucose renders synthetic values, history and safe optional data', async (
   await page.setViewportSize({width:1280,height:900});
   await start(page);
   await expect(page.locator('.w-glucose .glucose-detail')).toContainText('mg/dL');
+  await expect(page.locator('.w-glucose .glucose-value')).toHaveCSS('color', 'rgb(84, 223, 189)');
+  await expect(page.locator('.w-glucose .glucose-direction')).toHaveCSS('color', 'rgb(184, 198, 212)');
   await expect(page.locator('.w-glucose svg polyline')).toHaveCount(1);
   await expect(page.locator('.w-glucose .glucose-extra')).toContainText('IOB 1.2 U');
   await expect(page.locator('.w-glucose .glucose-extra')).toContainText('288');
@@ -21,6 +23,7 @@ test('old and missing synthetic readings have explicit states', async ({page}) =
   await start(page, {}, {w:6,h:5}, {now:{value:128,time:Date.now()-3600000}, history:[], errors:['offline']});
   await expect(page.locator('.w-glucose .glucose-detail')).toContainText(/old|stale|antiga/i);
   await expect(page.locator('.w-glucose .glucose-error')).toBeVisible();
+  await expect(page.locator('.w-glucose .glucose-direction')).toHaveCSS('color', 'rgb(154, 163, 171)');
   await page.close();
 });
 test('missing reading does not invent a value', async ({page}) => {

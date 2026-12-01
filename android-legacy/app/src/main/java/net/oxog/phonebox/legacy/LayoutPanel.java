@@ -1345,7 +1345,9 @@ final class LayoutPanel extends LinearLayout {
             if (Double.isNaN(low) || Double.isNaN(high) || low < 20 || high > 1000 || low >= high) { low = 70; high = 180; }
             long age = Math.max(0, (current - stamp) / 60000); boolean stale = age >= 15;
             String direction = reading.optString("direction", ""); String arrow = direction.equals("DoubleUp") ? "↑↑" : direction.equals("SingleUp") ? "↑" : direction.equals("FortyFiveUp") ? "↗" : direction.equals("Flat") ? "→" : direction.equals("FortyFiveDown") ? "↘" : direction.equals("SingleDown") ? "↓" : direction.equals("DoubleDown") ? "↓↓" : "";
-            glucoseValue.setText(glucoseNumber(value) + "  " + arrow); glucoseValue.setTextColor(stale ? 0xff9aa3ab : value < low ? 0xfffb7185 : value > high ? 0xffffbe68 : 0xff54dfbd);
+            String valueText = glucoseNumber(value); android.text.SpannableString metric = new android.text.SpannableString(valueText + "  " + arrow);
+            if (arrow.length() > 0) metric.setSpan(new android.text.style.ForegroundColorSpan(stale ? 0xff9aa3ab : 0xffb8c6d4), valueText.length(), metric.length(), 0);
+            glucoseValue.setText(metric); glucoseValue.setTextColor(stale ? 0xff9aa3ab : value < low ? 0xfffb7185 : value > high ? 0xffffbe68 : 0xff54dfbd);
             double change = reading.optDouble("delta", Double.NaN); String delta = Double.isNaN(change) ? "--" : (change > 0 ? "+" : "") + glucoseNumber(change);
             glucoseDetail.setText(options.optString("units", "mg/dL") + " · " + delta + " · há " + age + " min" + (stale ? " · leitura antiga" : "") + (g.optBoolean("error") ? " · falha de conexão" : ""));
             if (glucoseChart != null) glucoseChart.update(g.optJSONArray("history"), current, Math.max(1, Math.min(6, options.optInt("hours", 3))), low, high);

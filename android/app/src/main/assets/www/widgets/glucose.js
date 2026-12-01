@@ -43,6 +43,7 @@ W.glucose = {
       const stale = age >= 15, color = stale ? '#9aa3ab' : reading.value < low ? '#fb7185' : reading.value > high ? '#ffbe68' : '#54dfbd';
       const metric = h('div', 'glucose-main', h('strong', 'glucose-value', units(o, reading.value)), h('span', 'glucose-direction', directions[reading.direction] || ''));
       metric.style.color = color;
+      metric.querySelector('.glucose-direction').style.color = stale ? '#9aa3ab' : '#b8c6d4';
       const delta = number(reading.delta) ? `${reading.delta > 0 ? '+' : ''}${units(o, reading.delta)}` : '—';
       const detail = h('div', 'glucose-detail', `${o.units === 'mmol/L' ? 'mmol/L' : 'mg/dL'} · ${delta} · ${t('w.glucose.ago', { n: age })}${stale ? ' · ' + t('w.glucose.stale') : ''}`);
       const chart = h('div', 'glucose-chart', graph(data, o, low, high));
