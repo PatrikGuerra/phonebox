@@ -1,6 +1,7 @@
 """USB bridge for the Android 2.3 panel. Requires a running PhoneBox agent."""
 import getpass
 import base64
+from collections import deque
 import datetime
 import hashlib
 import hmac
@@ -563,6 +564,7 @@ class SnapshotCollector:
         self.generation = 0
         self.event_seq = None
         self.notifications = []
+        self.notification_toasts = deque(maxlen=20)
         self.procs_until = 0  # a tap on a CPU/RAM widget asks for the process list for a while (monotonic deadline)
         self.icons = ProcessIcons()
         self.stopped = False
@@ -586,6 +588,20 @@ class SnapshotCollector:
         with self.lock:
             return self.snapshot, self.generation
 
+    def pending_toast(self):
+        with self.lock:
+            while self.notification_toasts and self.notification_toasts[0][1] <= time.monotonic():
+                self.notification_toasts.popleft()
+            return self.notification_toasts[0] if self.notification_toasts else None
+
+    def delivered_toast(self, item):
+        with self.lock:
+            if self.notification_toasts and self.notification_toasts[0] is item:
+                self.notification_toasts.popleft()
+
+    def clear_toasts(self):
+        with self.lock: self.notification_toasts.clear()
+
     def collect(self, page, stacks=None):
         state = api("/api/state" + ("?ev=" + str(self.event_seq) if self.event_seq is not None else ""))
         seq = state.get("evSeq")
@@ -596,7 +612,11 @@ class SnapshotCollector:
                 for event in state.get("events") or []:
                     if event.get("kind") == "notify" and isinstance(event.get("data"), dict):
                         item = event["data"]
-                        self.notifications.insert(0, {k: str(item.get(k) or "")[:300] for k in ("title", "text", "level")})
+                        note = {k: str(item.get(k) or "")[:300] for k in ("title", "text", "level")}
+                        self.notifications.insert(0, note)
+                        message = " · ".join(x for x in (note["title"], note["text"]) if x)
+                        if message:
+                            with self.lock: self.notification_toasts.append((message[:300], time.monotonic() + 60))
                 del self.notifications[20:]
                 self.event_seq = seq
         response = api("/api/config")
@@ -802,8 +822,11 @@ def main():
                            native_delta(snapshot or {}, delivered_snapshot, known_revision) if generation != delivered_generation or needs_layout else {})
                 if not viewing_original and known_revision and (payload.get("layout") or {}).get("revision") == known_revision:
                     payload.pop("layout", None)
-                payload["result"] = result
+                toast = collector.pending_toast() if not viewing_original and result is None else None
+                payload["result"] = toast[0] if toast else result
                 response = session.exchange(payload)
+                if toast: collector.delivered_toast(toast)
+                if viewing_original: collector.clear_toasts()  # the original panel shows these events itself
                 collector.icons.delivered(payload.get("procIcons"))
                 collector.set_page(response.get("page"), response.get("stacks"))
                 if not viewing_original and (generation != delivered_generation or needs_layout):
