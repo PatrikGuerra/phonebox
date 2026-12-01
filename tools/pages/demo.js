@@ -1012,6 +1012,7 @@
       if (!feedsCanOpen(await config())) return json({ error: 'Opening articles is off: turn on "Open articles on the PC" in the News feeds widget\'s settings' }, 400);
       return DEMO_FEEDS().some((i) => i.id === q.get('id') && i.openable) ? json({ ok: true }) : json({ error: 'That headline is no longer in the list' }, 400);
     }
+    if (path === '/api/glucose') return json({ source: 'nightscout', now: { value: 128, time: now() - 120000, direction: 'FortyFiveUp', delta: 6 }, history: Array.from({ length: 36 }, (_, i) => ({ t: now() - (35 - i) * 300000, v: 100 + 28 * i / 35 })), targets: { low: 70, high: 180 }, timeInRange: { low: 5, in: 80, high: 15, samples: 288 }, iob: 1.2, cob: 12, pump: { reservoir: 84, battery: 62 }, loop: 'looping', extras: { sensorAge: '6d', cannulaAge: '1d' }, updated: now(), errors: [] });
     if (path === '/api/vikunja') { const c = await config(); return json({ tasks: DEMO_VIKUNJA(), updated: now(), error: null, configured: true, canDone: vikunjaCanDone(c) }); }
     if (path === '/api/vikunja/done' && method === 'POST') {
       if (!vikunjaCanDone(await config())) return json({ error: 'Marking tasks done is off: turn on "Mark tasks done from the phone" in the Vikunja widget\'s settings' }, 400);
