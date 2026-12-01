@@ -689,10 +689,14 @@ final class LayoutPanel extends LinearLayout {
         Ring dial; TextView bigText, phaseText, countText; LinearLayout btnRow; int timerTotal, pomoStep, pomoCount; LinearLayout swLaps; String swShown = "";
         Button circle(LinearLayout row, String icon, boolean main, int color, OnClickListener l) {
             Button b = activity.actionButton(""); activity.roundButton(b, main ? color : 0x14ffffff); circleIcon(b, icon, main);
-            int size = activity.dp(46); LayoutParams p = new LayoutParams(size, size); if (row.getChildCount() > 0) p.leftMargin = activity.dp(10); row.addView(b, p); b.setOnClickListener(l); return b;
+            int size = activity.dp(circleSize(circleCount)); LayoutParams p = new LayoutParams(size, size); if (row.getChildCount() > 0) p.leftMargin = activity.dp(8); row.addView(b, p); b.setOnClickListener(l); return b;
         }
         void circleIcon(Button b, String icon, boolean main) { activity.configuredIcon(b, "lucide:" + icon, main ? 0xff06080b : colors.get("text", 0xffeef2f6)); if (b.getText().length() == 0) b.setText(icon.equals("play") ? ">" : icon.equals("pause") ? "||" : icon.equals("plus") ? "+" : icon.equals("minus") ? "-" : "·"); }
-        void titleRow(String title, int color) { if (caption.getContentDescription() == null) caption.setVisibility(GONE); content.addView(pageText(title.toUpperCase(java.util.Locale.getDefault()), 11, colors.get("title", color), true), new LayoutParams(-1, -2)); }
+        void titleRow(String title, int color) { if (caption.getContentDescription() == null) { caption.setVisibility(GONE); content.addView(pageText(title.toUpperCase(java.util.Locale.getDefault()), 11, colors.get("title", color), true), new LayoutParams(-1, -2)); } }
+        /** Width this card gets on the screen, from its grid columns: the card is not laid out yet when its buttons are made. */
+        float cardDp() { android.util.DisplayMetrics m = activity.getResources().getDisplayMetrics(); return m.widthPixels / m.density * Math.max(1, widget.optInt("w", 4)) / 12f - 24; }
+        int circleSize(int count) { return (int)Math.max(34, Math.min(46, (cardDp() - (count - 1) * 8) / count)); }
+        int circleCount = 2;
         LinearLayout buttonRow() { LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER); LayoutParams p = new LayoutParams(-1, -2); p.topMargin = activity.dp(6); content.addView(row, p); return row; }
         String clock(long seconds) { return seconds >= 3600 ? String.format(java.util.Locale.US, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60) : String.format(java.util.Locale.US, "%d:%02d", seconds / 60, seconds % 60); }
         int accentOf(int fallback) { String c = options.optString("color", ""); try { return c.matches("#[0-9a-fA-F]{6}") ? android.graphics.Color.parseColor(c) : fallback; } catch (IllegalArgumentException e) { return fallback; } }
@@ -708,9 +712,9 @@ final class LayoutPanel extends LinearLayout {
         void timerButtons() {
             btnRow.removeAllViews(); final int color = accentOf(0xff38bdf8);
             if (timerTotal == 0) {
-                String raw = options.optString("presets", "1\n3\n5\n10\n15\n25"); int shown = 0;
-                for (String part : raw.split("[\\n,;]+")) { final int minutes; try { minutes = Integer.parseInt(part.trim()); } catch (NumberFormatException e) { continue; } if (minutes <= 0 || minutes > 180 || shown++ >= 6) continue;
-                    Button chip = activity.actionButton(minutes + "m"); chip.setMinHeight(activity.dp(36)); chip.setMinWidth(activity.dp(44)); chip.setTextSize(13); LayoutParams p = new LayoutParams(-2, activity.dp(36)); p.leftMargin = p.rightMargin = activity.dp(3); btnRow.addView(chip, p);
+                String raw = options.optString("presets", "1\n3\n5\n10\n15\n25"); int shown = 0, room = (int)Math.max(2, Math.min(6, cardDp() / 46));
+                for (String part : raw.split("[\\n,;]+")) { final int minutes; try { minutes = Integer.parseInt(part.trim()); } catch (NumberFormatException e) { continue; } if (minutes <= 0 || minutes > 180 || shown++ >= room) continue;
+                    Button chip = activity.actionButton(minutes + "m"); chip.setMinHeight(activity.dp(36)); chip.setMinWidth(activity.dp(38)); chip.setTextSize(13); chip.setSingleLine(true); chip.setPadding(activity.dp(4), 0, activity.dp(4), 0); LayoutParams p = new LayoutParams(-2, activity.dp(36)); p.leftMargin = p.rightMargin = activity.dp(2); btnRow.addView(chip, p);
                     chip.setOnClickListener(new OnClickListener() { public void onClick(View v) { timerTotal = minutes * 60; timerSeconds = timerTotal; timerUntil = android.os.SystemClock.elapsedRealtime() + timerSeconds * 1000L; saveTimer(); timerButtons(); tickTimer(); } }); }
                 return;
             }
@@ -739,12 +743,12 @@ final class LayoutPanel extends LinearLayout {
             android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); String key = timerKey(); ArrayList<int[]> plan = pomoPlan();
             String day = String.valueOf(dayStartOf(nowMillis())); pomoStep = prefs.getInt(key + ":step", 0); pomoCount = day.equals(prefs.getString(key + ":day", "")) ? prefs.getInt(key + ":count", 0) : 0; if (pomoStep >= plan.size()) pomoStep = 0;
             timerSeconds = prefs.getInt(key + ":left", plan.get(pomoStep)[1]); timerUntil = prefs.getLong(key + ":end", 0); if (timerUntil > android.os.SystemClock.elapsedRealtime() + 10800000L) { timerUntil = 0; timerSeconds = plan.get(pomoStep)[1]; }
-            circle(btnRow, "rotate-ccw", false, 0, new OnClickListener() { public void onClick(View v) { pomoStep = 0; timerUntil = 0; timerSeconds = pomoPlan().get(0)[1]; savePomodoro(); tickPomodoro(); } });
+            circleCount = 3; circle(btnRow, "rotate-ccw", false, 0, new OnClickListener() { public void onClick(View v) { pomoStep = 0; timerUntil = 0; timerSeconds = pomoPlan().get(0)[1]; savePomodoro(); tickPomodoro(); } });
             circle(btnRow, "play", true, 0xffef4444, new OnClickListener() { public void onClick(View v) { Button b = (Button)v;
                 if (timerUntil > 0) { timerSeconds = (int)Math.max(0, (timerUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000); timerUntil = 0; } else if (timerSeconds > 0) timerUntil = android.os.SystemClock.elapsedRealtime() + timerSeconds * 1000L;
                 savePomodoro(); tickPomodoro(); } });
             circle(btnRow, "skip-forward", false, 0, new OnClickListener() { public void onClick(View v) { pomoStep = (pomoStep + 1) % pomoPlan().size(); timerUntil = 0; timerSeconds = pomoPlan().get(pomoStep)[1]; savePomodoro(); tickPomodoro(); } });
-            tickPomodoro();
+            circleCount = 2; tickPomodoro();
         }
         void savePomodoro() { String key = timerKey(); activity.getSharedPreferences("widgets", 0).edit().putInt(key + ":step", pomoStep).putInt(key + ":left", timerSeconds).putLong(key + ":end", timerUntil).putInt(key + ":count", pomoCount).putString(key + ":day", String.valueOf(dayStartOf(nowMillis()))).commit(); }
         void tickPomodoro() {
@@ -1977,6 +1981,7 @@ final class LayoutPanel extends LinearLayout {
             String key = (notes == null ? "" : notes.toString()) + fit + now / 60000; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
             TextView clear = skyHeader("Notificações", 0xff8a94a3); clear.setText("Limpar"); clear.setTextColor(0xff91a8be); clear.setGravity(Gravity.CENTER); clear.setPadding(activity.dp(10), activity.dp(3), activity.dp(10), activity.dp(3)); activity.background(clear, activity.shape(0x12ffffff, 0)); clear.setClickable(true); clear.setContentDescription("Limpar notificações");
             clear.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.queue("action:{\"kind\":\"inbox-clear\"}"); } });
+            LinearLayout.LayoutParams cp = (LinearLayout.LayoutParams)clear.getLayoutParams(); cp.width = -2; cp.weight = 0; ((LinearLayout)clear.getParent()).setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL); // a small chip on the right, not a full-width bar
             if (notes == null || notes.length() == 0) { content.addView(pageText("Nenhuma notificação", 13, 0xff91a8be, false)); return; }
             for (int i = 0; i < Math.min(fit, notes.length()); i++) { JSONObject n = notes.optJSONObject(i); if (n == null) continue; String title = n.optString("title"), text = n.optString("text");
                 LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); activity.background(row, activity.shape(0x09ffffff, 0)); LayoutParams rs = new LayoutParams(-1, -2); rs.topMargin = activity.dp(5); content.addView(row, rs);
