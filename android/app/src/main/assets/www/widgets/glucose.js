@@ -1,4 +1,4 @@
-import { api, h, t } from '../main.js';
+import { api, h, t, tp } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
 
@@ -37,7 +37,7 @@ W.glucose = {
     const render = () => {
       const reading = data?.now, age = number(reading?.time) ? Math.floor(Math.max(0, Date.now() - reading.time) / 60000) : null;
       const key = JSON.stringify([data, error, age]); if (key === last) return; last = key;
-      const title = h('div', 'w-title', o.title || 'Glucose');
+      const title = h('div', 'w-title', o.title || tp('Glucose'));
       if (!reading || !number(reading.value) || age === null || reading.time > Date.now() + 300000) { box.replaceChildren(title, h('div', 'empty', t('w.glucose.unavailable'))); return; }
       const low = number(o.low) && o.low >= 20 ? o.low : data.targets?.low ?? 70, high = number(o.high) && o.high > low ? o.high : data.targets?.high ?? 180;
       const stale = age >= 15, color = stale ? '#9aa3ab' : reading.value < low ? '#fb7185' : reading.value > high ? '#ffbe68' : '#54dfbd';
