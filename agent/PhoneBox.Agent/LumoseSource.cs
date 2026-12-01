@@ -76,6 +76,8 @@ internal sealed class LumoseSource(HttpMessageHandler? handler = null) : IDispos
         var reservoir = Get(pump, "reservoir"); var battery = Get(pump, "battery"); var loopData = Get(pump, "loop_status");
         var r = Fresh(Get(reservoir, "timestamp"), now) ? Number(Get(reservoir, "units_remaining")) : null;
         var b = Fresh(Get(battery, "timestamp"), now) ? Number(Get(battery, "percentage")) : null;
+        if (r is < 0 or > 10000) r = null;
+        if (b is < 0 or > 100) b = null;
         var loop = Fresh(Get(loopData, "issued_at"), now) ? Text(Get(loopData, "state")) : null;
         if (loop is not ("looping" or "not_looping" or "failed")) loop = null;
         // COB has no source timestamp of its own in the Lumose response; do not present it as current.
