@@ -108,7 +108,7 @@ A parte **comum** é feita pelo primeiro plano a ser executado. O segundo plano 
 
 ## Situação da implementação
 
-Agente, configuração, widget web, ponte e renderizador Android legado implementados na branch `feature/nightscout-glucose`. Os testes usam exclusivamente respostas simuladas. O APK de depuração foi compilado localmente, mas ainda não foi comparado no tablet: o GitHub Actions está desabilitado no fork e a assinatura da instalação existente não está disponível localmente. Uma instância real também não foi validada. Veja [GLUCOSE.md](GLUCOSE.md) para configuração, privacidade e limitações.
+Agente, configuração, widget web, ponte e renderizador Android legado implementados na branch `feature/nightscout-glucose`. Os testes usam exclusivamente respostas simuladas. Uma demonstração separada foi exibida no tablet; o aplicativo original ainda não foi atualizado, pois a assinatura local é diferente e o GitHub Actions recusou executar o workflow. Uma instância real também não foi validada. Veja [GLUCOSE.md](GLUCOSE.md) para configuração, bloqueio de instalação, privacidade e limitações.
 
 ## Etapas
 
