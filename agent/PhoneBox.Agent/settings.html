@@ -721,11 +721,16 @@ nav a.on::before { color: var(--accent); }
       </div>
 
       <div class="card" id="glucoseCard">
-        <h3 data-i18n="s.glucose.title">Glucose · Nightscout</h3>
-        <p class="hint" data-i18n="s.glucose.hint">Read-only access token from Nightscout Admin Tools. Do not use API_SECRET. The address and token stay on this computer; glucose data is sent to paired devices.</p>
-        <div class="grid2">
+        <h3 data-i18n="s.glucose.title">Glucose</h3>
+        <p class="hint" data-i18n="s.glucose.hint">Credentials stay on this computer; glucose data is sent to paired devices. Use a read-only credential. Nightscout: do not use API_SECRET.</p>
+        <div class="field"><label data-i18n="s.glucose.source">Source</label><select data-bind="glucose.source"><option value="nightscout">Nightscout</option><option value="lumose">Lumose</option></select></div>
+        <div class="grid2" id="glucoseNightscoutFields">
           <div class="field"><label data-i18n="s.glucose.address">Nightscout address</label><input type="url" data-bind="glucose.nightscoutUrl" placeholder="https://nightscout.example" spellcheck="false" autocomplete="off"></div>
           <div class="field"><label data-i18n="s.glucose.token">Read-only token</label><input type="password" data-bind="glucose.nightscoutToken" autocomplete="off"></div>
+        </div>
+        <div class="grid2" id="glucoseLumoseFields" hidden>
+          <div class="field"><label data-i18n="s.glucose.lumoseAddress">Lumose address</label><input type="url" data-bind="glucose.lumoseUrl" placeholder="https://lumose.example" spellcheck="false" autocomplete="off"></div>
+          <div class="field"><label data-i18n="s.glucose.lumoseKey">Lumose API key</label><input type="password" data-bind="glucose.lumoseApiKey" autocomplete="off"></div>
         </div>
         <div class="row"><button class="btn sm" id="glucoseTest" data-i18n="s.test">Test</button><button class="btn sm" id="glucoseClear" data-i18n="s.glucose.clear">Remove token</button><span class="hint" id="glucoseState" role="status"></span></div>
       </div>
@@ -3058,11 +3063,12 @@ $('glucoseTest').onclick = async () => {
   $('glucoseState').textContent = '…';
   try {
     const g = cfg.glucose || {};
-    const r = await fetch('/api/glucose/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nightscoutUrl: g.nightscoutUrl, nightscoutToken: g.nightscoutToken }) });
+    const r = await fetch('/api/glucose/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: g.source, nightscoutUrl: g.nightscoutUrl, nightscoutToken: g.nightscoutToken, lumoseUrl: g.lumoseUrl, lumoseApiKey: g.lumoseApiKey }) });
     const result = await r.json(); $('glucoseState').textContent = result.result || t('s.glucose.failed');
   } catch (_) { $('glucoseState').textContent = t('s.glucose.failed'); }
 };
-$('glucoseClear').onclick = () => { cfg.glucose ||= {}; cfg.glucose.nightscoutToken = ''; changed(); bindForm(); };
+$('glucoseClear').onclick = () => { cfg.glucose ||= {}; cfg.glucose[cfg.glucose.source === 'lumose' ? 'lumoseApiKey' : 'nightscoutToken'] = ''; changed(); bindForm(); };
+function renderGlucoseSource() { const lumose = cfg.glucose?.source === 'lumose'; $('glucoseNightscoutFields').style.display = lumose ? 'none' : ''; $('glucoseLumoseFields').hidden = false; $('glucoseLumoseFields').style.display = lumose ? '' : 'none'; }
 // MQTT: the password is write-only. The page never gets it back, only "passwordSet"; typing one replaces it, and a save
 // without one keeps the stored one. "Remove" sends an empty one.
 function renderMqtt() {
@@ -4627,6 +4633,7 @@ function bindForm() {
     else if (type === 'hour12') el.value = v === true || v === 'true' ? 'true' : v === 'auto' ? 'auto' : 'false';
     else el.value = v ?? '';
     if (p === 'glucose.nightscoutToken') el.placeholder = cfg.glucose?.tokenSet && cfg.glucose?.nightscoutToken !== '' ? t('s.glucose.saved') : '';
+    if (p === 'glucose.lumoseApiKey') el.placeholder = cfg.glucose?.lumoseKeySet && cfg.glucose?.lumoseApiKey !== '' ? t('s.glucose.saved') : '';
     if (p === 'vikunja.token') el.placeholder = cfg.vikunja?.tokenSet ? t('s.vikunja.tokenSaved') : '';
     el.oninput = el.onchange = () => {
       let val = el.type === 'checkbox' ? el.checked : el.value;
@@ -4638,6 +4645,7 @@ function bindForm() {
       if (type === 'hour12') val = val === 'true' ? true : val === 'auto' ? 'auto' : false;
       if (p === 'adbPath' && val === '') val = null;
       if (p === 'glucose.nightscoutToken' && val === '') val = undefined;
+      if (p === 'glucose.lumoseApiKey' && val === '') val = undefined;
       if (p === 'vikunja.token' && val === '') val = undefined; // an emptied field keeps the stored token
       setPath(cfg, p, val);
       if (p === 'libreHardwareMonitorPort') renderLhmSetup();
@@ -4646,6 +4654,7 @@ function bindForm() {
       if (p === 'lan.enabled') renderLanStatus();
       if (p === 'bridge.notifications') renderBridge();
       if (p === 'photos.source' || p === 'photos.immichUrl' || p === 'photos.immichKey') renderPhotoSource();
+      if (p === 'glucose.source') renderGlucoseSource();
       changed();
     };
   });
@@ -4654,6 +4663,7 @@ function bindForm() {
   renderClaudeDirs();
   renderBridge();
   renderPhotoSource();
+  renderGlucoseSource();
   $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';
 }
 

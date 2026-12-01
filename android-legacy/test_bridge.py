@@ -514,6 +514,13 @@ class BridgeTest(unittest.TestCase):
         self.assertIsNone(bridge.glucose_snapshot({"now":{"value":True,"time":123}})["now"])
         self.assertIsNone(bridge.glucose_snapshot({"now":{"value":float("nan"),"time":123}})["now"])
 
+    def test_glucose_lumose_stale_flag_and_brief_are_bounded(self):
+        result = bridge.glucose_snapshot({"now":{"value":128,"time":1700000000000,"stale":True},
+                                         "timeInRange":{"in":80,"samples":300}, "extras":{"brief":"A" * 300}})
+        self.assertTrue(result["now"]["stale"])
+        self.assertEqual(result["timeInRange"]["samples"], 300)
+        self.assertEqual(len(result["extras"]["brief"]), 240)
+
     def test_weather_rejects_invalid_coordinates(self):
         weather = bridge.Weather()
         with patch("bridge.threading.Thread") as thread:

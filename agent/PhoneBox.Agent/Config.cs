@@ -732,6 +732,8 @@ public sealed class GlucoseConfig
     public string Source { get; set; } = "nightscout";
     public string? NightscoutUrl { get; set; }
     public string? NightscoutToken { get; set; }
+    public string? LumoseUrl { get; set; }
+    public string? LumoseApiKey { get; set; }
 }
 
 public sealed class VikunjaConfig
@@ -1165,9 +1167,11 @@ public sealed partial class ConfigStore(string path)
         c.HomeAssistant.Url = string.IsNullOrWhiteSpace(c.HomeAssistant.Url) ? null : c.HomeAssistant.Url.Trim().TrimEnd('/');
         c.HomeAssistant.Token = string.IsNullOrWhiteSpace(c.HomeAssistant.Token) ? null : c.HomeAssistant.Token.Trim();
         c.Glucose ??= new();
-        c.Glucose.Source = "nightscout";
+        c.Glucose.Source = c.Glucose.Source == "lumose" ? "lumose" : "nightscout";
         c.Glucose.NightscoutUrl = NightscoutSource.NormalUrl(c.Glucose.NightscoutUrl);
         c.Glucose.NightscoutToken = string.IsNullOrWhiteSpace(c.Glucose.NightscoutToken) ? null : c.Glucose.NightscoutToken.Trim();
+        c.Glucose.LumoseUrl = NightscoutSource.NormalUrl(c.Glucose.LumoseUrl);
+        c.Glucose.LumoseApiKey = string.IsNullOrWhiteSpace(c.Glucose.LumoseApiKey) ? null : c.Glucose.LumoseApiKey.Trim();
         c.Vikunja ??= new();
         c.Vikunja.Url = VikunjaMonitor.NormalUrl(c.Vikunja.Url);
         c.Vikunja.Token = string.IsNullOrWhiteSpace(c.Vikunja.Token) ? null : c.Vikunja.Token.Trim();

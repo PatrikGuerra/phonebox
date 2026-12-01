@@ -4,12 +4,12 @@ using System.Text.Json.Nodes;
 
 namespace PhoneBox.Agent;
 
-public sealed record GlucoseReading(double Value, long Time, string? Direction, double? Delta);
+public sealed record GlucoseReading(double Value, long Time, string? Direction, double? Delta, bool Stale = false);
 public sealed record GlucosePoint(long T, double V);
 public sealed record GlucoseTargets(double Low, double High);
 public sealed record GlucoseRange(double Low, double In, double High, int Samples);
 public sealed record GlucosePump(double? Reservoir, double? Battery);
-public sealed record GlucoseExtras(string? SensorAge, string? CannulaAge);
+public sealed record GlucoseExtras(string? SensorAge, string? CannulaAge, string? Brief = null);
 public sealed record GlucoseSnapshot(string Source, GlucoseReading? Now, IReadOnlyList<GlucosePoint> History,
     GlucoseTargets Targets, GlucoseRange? TimeInRange, double? Iob, double? Cob, GlucosePump? Pump,
     string? Loop, GlucoseExtras? Extras, long Updated, IReadOnlyList<string> Errors)

@@ -1,6 +1,8 @@
-# Widget de glicose Nightscout
+# Widget de glicose: Nightscout e Lumose
 
 O agente consulta uma instância Nightscout configurada pelo usuário. O widget exibe a última leitura, tendência, variação, idade e, quando houver espaço, histórico e dados opcionais. Ele não gera alarmes, não altera dados e não recomenda tratamentos ou doses. Não use o painel como substituto do sistema de monitoramento ou de decisões clínicas.
+
+Também é possível selecionar uma instância Lumose como fonte. Os dados são consultados somente pelo PC e apresentados no mesmo widget.
 
 ## Configuração
 
@@ -17,6 +19,18 @@ A URL deve usar HTTPS. HTTP é aceito somente para localhost, endereços IP priv
 - O percentual na faixa é uma **estimativa baseada nas amostras** das últimas 24 horas, usando os limites do servidor, mesmo que o widget tenha limites diferentes. Só aparece com pelo menos 200 amostras distribuídas por pelo menos 18 horas. Lacunas podem enviesar a estimativa.
 - IOB, COB, bomba e loop só aparecem quando a resposta contém um horário próprio recente, de até 15 minutos. Plugins ausentes ou sem horário utilizável ficam indisponíveis. Idades do sensor e da cânula dependem dos plugins do servidor.
 - O agente limita cada resposta a 1 MB e a consulta completa a 20 segundos. Redirecionamentos não são seguidos.
+
+## Fonte Lumose
+
+Em Configurações, selecione **Lumose**, informe o endereço base HTTPS e uma chave de API. Crie uma chave com os escopos `read:glucose` e `read:pump`, use **Testar** e salve. A chave fica no PC e é enviada ao Lumose pelo cabeçalho `X-API-Key`; ela não é enviada ao tablet. O botão para remover a credencial afeta apenas a fonte selecionada. HTTP só é aceito em endereços locais e expõe chave e dados à rede.
+
+O agente busca leitura, histórico, tempo na faixa, bomba e eventos. O resumo diário de IA é consultado no máximo a cada 30 minutos e aparece identificado como IA. Pode conter interpretações ou recomendações geradas pelo Lumose: não use o texto para decisões clínicas. O Lumose pode enviar dados a um provedor de IA, conforme sua configuração própria.
+
+O Lumose sinaliza leituras antigas a partir de seu próprio critério; o widget respeita essa sinalização além do limite de 15 minutos. A bomba, bateria, IOB e loop são exibidos apenas com horário próprio recente. O COB não aparece porque a resposta atual não oferece horário independente que permita verificar sua idade. O tempo na faixa do Lumose é uma estimativa por leituras, usando os limites do servidor, e só aparece com pelo menos 200 amostras; essa contagem não garante ausência de lacunas.
+
+**Limitação de segurança do servidor:** na revisão do código oficial Lumose em 30/11/2026, commit `0f9e117a8d57599e99ff3651a43226393e21e443`, as rotas de integração e resumo analisadas usam autenticação e papel do usuário, mas não aplicam o `ScopeChecker` de API keys. Assim, selecionar escopos de leitura não garante por si só que o servidor os imponha nessas rotas ou em outras. O PhoneBox faz apenas requisições GET, mas isso não limita o que outra pessoa com a chave poderia acessar. Confirme a correção na versão instalada e restrinja rede e acesso à chave antes do uso real.
+
+Fontes consultadas: [autenticação e checagem de escopo](https://github.com/lumose-health/GlycemicGPT/blob/0f9e117a8d57599e99ff3651a43226393e21e443/apps/api/src/core/auth.py), [rotas de integração](https://github.com/lumose-health/GlycemicGPT/blob/0f9e117a8d57599e99ff3651a43226393e21e443/apps/api/src/routers/integrations.py) e [resumos](https://github.com/lumose-health/GlycemicGPT/blob/0f9e117a8d57599e99ff3651a43226393e21e443/apps/api/src/routers/briefs.py). A integração foi validada com respostas simuladas, não com um servidor Lumose em execução.
 
 ## Privacidade e validação
 
