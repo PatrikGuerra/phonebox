@@ -31,6 +31,22 @@ test('missing reading does not invent a value', async ({page}) => {
   await expect(page.locator('.w-glucose .empty')).toBeVisible();
   await expect(page.locator('.w-glucose .glucose-value')).toHaveCount(0);
 });
+test('Lumose stale flag and synthetic AI brief remain visible', async ({page}) => {
+  await start(page, {}, {w:6,h:5}, {source:'lumose',now:{value:128,time:Date.now()-60000,stale:true}, history:[],extras:{brief:'Resumo simulado.'},errors:[]});
+  await expect(page.locator('.w-glucose .glucose-detail')).toContainText(/old|stale|antiga/i);
+  await expect(page.locator('.w-glucose .glucose-value')).toHaveCSS('color', 'rgb(154, 163, 171)');
+  await expect(page.locator('.w-glucose .glucose-extra')).toContainText('IA: Resumo simulado.');
+});
+test('settings switch between Nightscout and Lumose', async ({page}) => {
+  await page.goto('/settings/#general');
+  const source = page.locator('[data-bind="glucose.source"]');
+  await expect(source).toHaveValue('nightscout');
+  await expect(page.locator('#glucoseNightscoutFields')).toBeVisible();
+  await source.selectOption('lumose');
+  await expect(page.locator('#glucoseNightscoutFields')).toBeHidden();
+  await expect(page.locator('#glucoseLumoseFields')).toBeVisible();
+  await expect(page.locator('[data-bind="glucose.lumoseApiKey"]')).toHaveAttribute('type', 'password');
+});
 test('glucose converts to mmol/L and supports hiding extras', async ({page}) => {
   await start(page, {units:'mmol/L', showExtras:false});
   await expect(page.locator('.w-glucose .glucose-detail')).toContainText('mmol/L');

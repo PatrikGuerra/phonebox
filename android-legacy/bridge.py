@@ -81,7 +81,7 @@ def glucose_snapshot(raw):
     reading = None
     if value is not None and stamp is not None:
         direction = now.get("direction") if now.get("direction") in ("DoubleUp", "SingleUp", "FortyFiveUp", "Flat", "FortyFiveDown", "SingleDown", "DoubleDown") else None
-        reading = {"value": value, "time": stamp, "direction": direction, "delta": number(now.get("delta"), -980, 980)}
+        reading = {"value": value, "time": stamp, "direction": direction, "delta": number(now.get("delta"), -980, 980), "stale": now.get("stale") is True}
     points = []
     history = raw.get("history") if isinstance(raw.get("history"), list) else []
     for point in history[-288:]:
@@ -92,7 +92,7 @@ def glucose_snapshot(raw):
     low, high = number(target.get("low"), 20, 1000), number(target.get("high"), 20, 1000)
     if low is None or high is None or low >= high: low, high = 70, 180
     tir = raw.get("timeInRange") if isinstance(raw.get("timeInRange"), dict) else {}
-    pct = number(tir.get("in"), 0, 100); samples = number(tir.get("samples"), 1, 288)
+    pct = number(tir.get("in"), 0, 100); samples = number(tir.get("samples"), 1, 8640)
     pump = raw.get("pump") if isinstance(raw.get("pump"), dict) else {}
     extras = raw.get("extras") if isinstance(raw.get("extras"), dict) else {}
     text = lambda x: x[:32] if isinstance(x, str) else None
@@ -100,7 +100,7 @@ def glucose_snapshot(raw):
             "timeInRange": {"in": pct, "samples": samples} if pct is not None and samples is not None else None,
             "iob": number(raw.get("iob"), 0, 1000), "cob": number(raw.get("cob"), 0, 10000),
             "pump": {"reservoir": number(pump.get("reservoir"), 0, 10000), "battery": number(pump.get("battery"), 0, 100)},
-            "loop": text(raw.get("loop")), "extras": {"sensorAge": text(extras.get("sensorAge")), "cannulaAge": text(extras.get("cannulaAge"))},
+            "loop": text(raw.get("loop")), "extras": {"sensorAge": text(extras.get("sensorAge")), "cannulaAge": text(extras.get("cannulaAge")), "brief": extras.get("brief")[:240] if isinstance(extras.get("brief"), str) else None},
             "error": bool(raw.get("errors"))}
 
 

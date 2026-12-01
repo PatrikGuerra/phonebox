@@ -1343,7 +1343,7 @@ final class LayoutPanel extends LinearLayout {
             if (Double.isNaN(value) || stamp > current + 300000) { glucoseValue.setText("--"); glucoseDetail.setText("Glicose indisponível"); return; }
             JSONObject target = g.optJSONObject("targets"); double low = options.optDouble("low", target == null ? 70 : target.optDouble("low", 70)); double high = options.optDouble("high", target == null ? 180 : target.optDouble("high", 180));
             if (Double.isNaN(low) || Double.isNaN(high) || low < 20 || high > 1000 || low >= high) { low = 70; high = 180; }
-            long age = Math.max(0, (current - stamp) / 60000); boolean stale = age >= 15;
+            long age = Math.max(0, (current - stamp) / 60000); boolean stale = age >= 15 || reading.optBoolean("stale", false);
             String direction = reading.optString("direction", ""); String arrow = direction.equals("DoubleUp") ? "↑↑" : direction.equals("SingleUp") ? "↑" : direction.equals("FortyFiveUp") ? "↗" : direction.equals("Flat") ? "→" : direction.equals("FortyFiveDown") ? "↘" : direction.equals("SingleDown") ? "↓" : direction.equals("DoubleDown") ? "↓↓" : "";
             String valueText = glucoseNumber(value); android.text.SpannableString metric = new android.text.SpannableString(valueText + "  " + arrow);
             if (arrow.length() > 0) metric.setSpan(new android.text.style.ForegroundColorSpan(stale ? 0xff9aa3ab : 0xffb8c6d4), valueText.length(), metric.length(), 0);
@@ -1355,7 +1355,7 @@ final class LayoutPanel extends LinearLayout {
                 if (!g.isNull("iob")) out.append("IOB ").append(g.optString("iob")).append(" U  "); if (!g.isNull("cob")) out.append("COB ").append(g.optString("cob")).append(" g  ");
                 JSONObject tir = g.optJSONObject("timeInRange"); if (tir != null && !tir.isNull("in")) out.append("Na faixa do servidor estimada (24h): ").append(Math.round(tir.optDouble("in"))).append("% (").append(tir.optString("samples")).append(" leituras)  ");
                 JSONObject pump = g.optJSONObject("pump"); if (pump != null) { if (!pump.isNull("reservoir")) out.append("Reservatório ").append(pump.optString("reservoir")).append(" U  "); if (!pump.isNull("battery")) out.append("Bateria ").append(pump.optString("battery")).append("%  "); }
-                if (!g.isNull("loop")) out.append("Loop ").append(g.optString("loop")).append("  "); JSONObject extra = g.optJSONObject("extras"); if (extra != null) { if (!extra.isNull("sensorAge")) out.append("Sensor ").append(extra.optString("sensorAge")).append("  "); if (!extra.isNull("cannulaAge")) out.append("Cânula ").append(extra.optString("cannulaAge")); } glucoseExtras.setText(out.toString()); }
+                if (!g.isNull("loop")) out.append("Loop ").append(g.optString("loop")).append("  "); JSONObject extra = g.optJSONObject("extras"); if (extra != null) { if (!extra.isNull("sensorAge")) out.append("Sensor ").append(extra.optString("sensorAge")).append("  "); if (!extra.isNull("cannulaAge")) out.append("Cânula ").append(extra.optString("cannulaAge")).append("  "); if (!extra.isNull("brief")) out.append("IA: ").append(extra.optString("brief")); } glucoseExtras.setText(out.toString()); }
         }
         void tick() {
             if (type.equals("clock")) { updateClock(); return; }

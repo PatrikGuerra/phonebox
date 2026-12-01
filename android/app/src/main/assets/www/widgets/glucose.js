@@ -40,7 +40,7 @@ W.glucose = {
       const title = h('div', 'w-title', o.title || 'Glucose');
       if (!reading || !number(reading.value) || age === null || reading.time > Date.now() + 300000) { box.replaceChildren(title, h('div', 'empty', t('w.glucose.unavailable'))); return; }
       const low = number(o.low) && o.low >= 20 ? o.low : data.targets?.low ?? 70, high = number(o.high) && o.high > low ? o.high : data.targets?.high ?? 180;
-      const stale = age >= 15, color = stale ? '#9aa3ab' : reading.value < low ? '#fb7185' : reading.value > high ? '#ffbe68' : '#54dfbd';
+      const stale = age >= 15 || reading.stale === true, color = stale ? '#9aa3ab' : reading.value < low ? '#fb7185' : reading.value > high ? '#ffbe68' : '#54dfbd';
       const metric = h('div', 'glucose-main', h('strong', 'glucose-value', units(o, reading.value)), h('span', 'glucose-direction', directions[reading.direction] || ''));
       metric.style.color = color;
       metric.querySelector('.glucose-direction').style.color = stale ? '#9aa3ab' : '#b8c6d4';
@@ -56,6 +56,7 @@ W.glucose = {
       if (data.loop) chips.push(`Loop ${data.loop}`);
       if (data.extras?.sensorAge) chips.push(`Sensor ${data.extras.sensorAge}`);
       if (data.extras?.cannulaAge) chips.push(`${t('w.glucose.cannula')} ${data.extras.cannulaAge}`);
+      if (data.extras?.brief) chips.push(`IA: ${data.extras.brief}`);
       const extra = h('div', 'glucose-extra', ...(o.showExtras === false ? [] : chips.map(c => h('span', 'glucose-chip', c))));
       box.replaceChildren(title, metric, detail, chart, extra);
       if (error || data.errors?.length) box.append(h('div', 'glucose-error', t('w.glucose.offline')));
