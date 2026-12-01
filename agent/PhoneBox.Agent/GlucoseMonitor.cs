@@ -40,7 +40,7 @@ public sealed class GlucoseMonitor(ConfigStore config, ILogger<GlucoseMonitor> l
     {
         var saved = config.Get().Glucose; var url = NightscoutSource.NormalUrl(sent.NightscoutUrl);
         var token = sent.NightscoutToken ?? (url is not null && url == saved.NightscoutUrl ? saved.NightscoutToken : null);
-        if (url is null || string.IsNullOrWhiteSpace(token)) return "Enter a valid Nightscout address and read-only token";
+        if (url is null || !NightscoutSource.IsAccessToken(token)) return "Enter a valid Nightscout address and subject access token";
         try { using var source = new NightscoutSource(Handler); var data = await source.FetchAsync(new GlucoseConfig { NightscoutUrl = url, NightscoutToken = token }, ct); return data.Now is null ? "Connected; no recent readings" : $"Connected: {data.Now.Value:0.#} mg/dL"; }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch { return "Nightscout unavailable; check connection and token"; }
@@ -56,5 +56,18 @@ public sealed class GlucoseMonitor(ConfigStore config, ILogger<GlucoseMonitor> l
         if (proposed?.Glucose is not { NightscoutToken: null } g || saved.NightscoutToken is null
             || NightscoutSource.NormalUrl(g.NightscoutUrl) is not { } url || url != saved.NightscoutUrl) return false;
         g.NightscoutToken = saved.NightscoutToken; return true;
+    }
+    internal static bool KeepMissingSection(AgentConfig? proposed, GlucoseConfig saved, string body)
+    {
+        if (proposed is null) return false;
+        try
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(body);
+            if (json.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object ||
+                json.RootElement.EnumerateObject().Any(p => p.Name.Equals("glucose", StringComparison.OrdinalIgnoreCase))) return false;
+            proposed.Glucose = saved;
+            return true;
+        }
+        catch (System.Text.Json.JsonException) { return false; }
     }
 }

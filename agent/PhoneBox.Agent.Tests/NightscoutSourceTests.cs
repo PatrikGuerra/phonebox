@@ -18,6 +18,12 @@ public sealed class NightscoutSourceTests
     [InlineData("file:///tmp/x", false)]
     public void ValidatesConnectionUrl(string url, bool valid) => Assert.Equal(valid, NightscoutSource.NormalUrl(url) is not null);
 
+    [Theory]
+    [InlineData("reader-abcdef0123456789", true)]
+    [InlineData("admin-password-secret", false)]
+    [InlineData("reader-zzzzzzzzzzzzzzzz", false)]
+    public void AcceptsOnlySubjectTokenShape(string token, bool valid) => Assert.Equal(valid, NightscoutSource.IsAccessToken(token));
+
     [Fact]
     public void ParsesRecentReadingsSortsAndDoesNotInventStaleDelta()
     {
@@ -74,7 +80,7 @@ public sealed class NightscoutSourceTests
     [Fact]
     public async Task FetchUsesOnlyThreeReadRequestsAndDoesNotReturnToken()
     {
-        const string token = "readable-test-secret"; var fake = new Fake();
+        const string token = "readable-abcdef0123456789"; var fake = new Fake();
         using var source = new NightscoutSource(fake);
         var data = await source.FetchAsync(new GlucoseConfig { NightscoutUrl = "https://nightscout.example", NightscoutToken = token }, CancellationToken.None);
         Assert.Equal(3, fake.Paths.Count); Assert.All(fake.Paths, p => Assert.Contains("token=", p));
@@ -90,5 +96,15 @@ public sealed class NightscoutSourceTests
         Assert.True(GlucoseMonitor.KeepToken(proposed, saved)); Assert.Equal("secret", proposed.Glucose.NightscoutToken);
         proposed.Glucose = new GlucoseConfig { NightscoutUrl = "https://other.example" };
         Assert.False(GlucoseMonitor.KeepToken(proposed, saved));
+    }
+    [Fact]
+    public void OlderSettingsClientsPreserveMissingGlucoseSection()
+    {
+        var saved = new GlucoseConfig { NightscoutUrl = "https://example.org", NightscoutToken = "reader-abcdef0123456789" };
+        var proposed = new AgentConfig();
+        Assert.True(GlucoseMonitor.KeepMissingSection(proposed, saved, "{\"pages\":[]}"));
+        Assert.Equal(saved.NightscoutToken, proposed.Glucose.NightscoutToken);
+        Assert.False(GlucoseMonitor.KeepMissingSection(proposed, saved, "{\"Glucose\":{}}"));
+        Assert.False(GlucoseMonitor.KeepMissingSection(proposed, saved, "not json"));
     }
 }

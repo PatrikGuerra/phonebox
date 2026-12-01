@@ -31,6 +31,8 @@ internal sealed class NightscoutSource(HttpMessageHandler? handler = null) : IDi
         if (u.Scheme != Uri.UriSchemeHttps && !(u.Scheme == Uri.UriSchemeHttp && Local(u.Host))) return null;
         return u.GetLeftPart(UriPartial.Path).TrimEnd('/');
     }
+    // Nightscout generates a subject token as up to ten word characters, a hyphen and 16 hex digits.
+    internal static bool IsAccessToken(string? token) => token is not null && System.Text.RegularExpressions.Regex.IsMatch(token, @"\A[A-Za-z0-9_]{0,10}-[A-Fa-f0-9]{16}\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     private static bool Local(string host)
     {
         if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)) return true;
@@ -43,14 +45,15 @@ internal sealed class NightscoutSource(HttpMessageHandler? handler = null) : IDi
     internal async Task<GlucoseSnapshot> FetchAsync(GlucoseConfig config, CancellationToken cancel)
     {
         var url = NormalUrl(config.NightscoutUrl);
-        if (url is null || string.IsNullOrWhiteSpace(config.NightscoutToken)) throw new InvalidOperationException("Configure a valid Nightscout address and read-only token");
+        if (url is null || !IsAccessToken(config.NightscoutToken)) throw new InvalidOperationException("Configure a valid Nightscout address and read-only token");
+        var token = config.NightscoutToken!;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel); timeout.CancelAfter(TimeSpan.FromSeconds(20));
         var errors = new List<string>();
-        var entries = await ReadAsync(url, "/api/v1/entries/sgv.json?count=288", config.NightscoutToken, timeout.Token);
+        var entries = await ReadAsync(url, "/api/v1/entries/sgv.json?count=288", token, timeout.Token);
         JsonNode? properties = null, status = null;
-        try { properties = await ReadAsync(url, "/api/v2/properties/bgnow,delta,direction,iob,cob,pump,loop,sage,cage?", config.NightscoutToken, timeout.Token); }
+        try { properties = await ReadAsync(url, "/api/v2/properties/bgnow,delta,direction,iob,cob,pump,loop,sage,cage?", token, timeout.Token); }
         catch (Exception ex) when (ex is not OperationCanceledException) { errors.Add("Optional Nightscout properties unavailable"); }
-        try { status = await ReadAsync(url, "/api/v1/status.json?", config.NightscoutToken, timeout.Token); }
+        try { status = await ReadAsync(url, "/api/v1/status.json?", token, timeout.Token); }
         catch (Exception ex) when (ex is not OperationCanceledException) { errors.Add("Nightscout targets unavailable; defaults used"); }
         return Parse(entries, properties, status, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), errors);
     }

@@ -453,6 +453,7 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     using var r = new StreamReader(req.Body);
     long? expected = long.TryParse(req.Headers["X-Config-Version"], out var v) ? v : null; // scripts may leave it out
     var body = await r.ReadToEndAsync();
+    var originalBody = body;
     if (LanPortCollidesWithLocal(body, Port))
         return Results.BadRequest(new { error = $"Wi-Fi port cannot be the same as the local port ({Port})" });
     if (LanKeysShared(body))
@@ -470,8 +471,10 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     // the Vikunja token is write-only too: a save without one keeps it, for the same address
     if (VikunjaMonitor.KeepToken(proposed, cfg.Get().Vikunja))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-    if (GlucoseMonitor.KeepToken(proposed, cfg.Get().Glucose))
+    if (GlucoseMonitor.KeepMissingSection(proposed, cfg.Get().Glucose, originalBody) || GlucoseMonitor.KeepToken(proposed, cfg.Get().Glucose))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
+    if (proposed?.Glucose?.NightscoutToken is { Length: > 0 } glucoseToken && !NightscoutSource.IsAccessToken(glucoseToken.Trim()))
+        return Results.BadRequest(new { error = "Enter a Nightscout subject access token; API_SECRET is not accepted" });
     if (proposed?.Steam is { } steam)
     {
         steam.SteamId = string.IsNullOrWhiteSpace(steam.SteamId) ? null : steam.SteamId.Trim();
