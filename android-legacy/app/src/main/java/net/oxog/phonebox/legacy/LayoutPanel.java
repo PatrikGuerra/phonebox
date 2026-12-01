@@ -211,9 +211,9 @@ final class LayoutPanel extends LinearLayout {
         int accentColor = colors.get("icon", accent);
         LinearLayout sheet = sheet(holder, "PÁGINAS", pages.size() + (pages.size() == 1 ? " página" : " páginas"), accentColor, activity.dp(640));
         LinearLayout body = (LinearLayout)sheet.getChildAt(1);
-        int columns = pages.size() > 9 ? 4 : 3, tileH = activity.dp(84), gap = activity.dp(8), rows = (pages.size() + columns - 1) / columns;
+        int columns = pages.size() > 9 ? 4 : 3, tileH = activity.dp(76), gap = activity.dp(8), rows = (pages.size() + columns - 1) / columns;
         ScrollView scroll = new ScrollView(activity); scroll.setVerticalScrollBarEnabled(false); LinearLayout grid = new LinearLayout(activity); grid.setOrientation(VERTICAL); scroll.addView(grid);
-        body.addView(scroll, new LinearLayout.LayoutParams(-1, Math.min(rows * (tileH + gap), (int)(getHeight() * .7f))));
+        body.addView(scroll, new LinearLayout.LayoutParams(-1, Math.min(rows * (tileH + gap), (int)(getHeight() * .75f))));
         LinearLayout row = null;
         for (int i = 0; i < pages.size(); i++) {
             final int index = i; JSONObject page = pages.get(i); String name = page.optString("title", page.optString("id")); boolean current = i == pageIndex;
@@ -230,7 +230,7 @@ final class LayoutPanel extends LinearLayout {
             LinearLayout.LayoutParams ts = new LinearLayout.LayoutParams(0, -1, 1); if (i % columns > 0) ts.leftMargin = gap; row.addView(tile, ts);
         }
         for (int i = pages.size() % columns; i > 0 && i < columns; i++) { LinearLayout.LayoutParams ts = new LinearLayout.LayoutParams(0, -1, 1); ts.leftMargin = gap; row.addView(new View(activity), ts); } // keep the last row's tiles the same width
-        final ScrollView scroller = scroll; final int scrollTo = (pageIndex / columns) * (tileH + gap); scroll.post(new Runnable() { public void run() { scroller.scrollTo(0, scrollTo); } }); // current page in view
+        final ScrollView scroller = scroll; final int rowEnd = (pageIndex / columns + 1) * (tileH + gap); scroll.post(new Runnable() { public void run() { scroller.scrollTo(0, Math.max(0, rowEnd - scroller.getHeight())); } }); // scroll only when the current page is below the fold
         holder[0].showAtLocation(this, Gravity.CENTER, 0, 0);
     }
 
