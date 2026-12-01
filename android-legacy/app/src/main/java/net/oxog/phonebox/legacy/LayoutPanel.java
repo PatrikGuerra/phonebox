@@ -694,7 +694,7 @@ final class LayoutPanel extends LinearLayout {
         void circleIcon(Button b, String icon, boolean main) { activity.configuredIcon(b, "lucide:" + icon, main ? 0xff06080b : colors.get("text", 0xffeef2f6)); if (b.getText().length() == 0) b.setText(icon.equals("play") ? ">" : icon.equals("pause") ? "||" : icon.equals("plus") ? "+" : icon.equals("minus") ? "-" : "·"); }
         void titleRow(String title, int color) { if (caption.getContentDescription() == null) { caption.setVisibility(GONE); content.addView(pageText(title.toUpperCase(java.util.Locale.getDefault()), 11, colors.get("title", color), true), new LayoutParams(-1, -2)); } }
         /** Width this card gets on the screen, from its grid columns: the card is not laid out yet when its buttons are made. */
-        float cardDp() { android.util.DisplayMetrics m = activity.getResources().getDisplayMetrics(); return m.widthPixels / m.density * Math.max(1, widget.optInt("w", 4)) / 12f - 24; }
+        float cardDp() { android.util.DisplayMetrics m = activity.getResources().getDisplayMetrics(); return m.widthPixels / m.density * Math.max(1, widget.optInt("w", 4)) / 12f - 40; }
         int circleSize(int count) { return (int)Math.max(34, Math.min(46, (cardDp() - (count - 1) * 8) / count)); }
         int circleCount = 2;
         LinearLayout buttonRow() { LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER); LayoutParams p = new LayoutParams(-1, -2); p.topMargin = activity.dp(6); content.addView(row, p); return row; }
