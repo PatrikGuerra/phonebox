@@ -226,6 +226,8 @@ O original tem 81 widgets (`grep "^W\." widgets/*.js`; `codexbar` é `W.quotas`)
 | `battery` | `da5a6e1`, `c69d609` | — (bateria do tablet em anel) |
 | `quotas`, `codexbar` | `da5a6e1` | cartão `showOverview` e grade compacta para 4 ou mais limites; conferir com limites reais (o PC de teste não manda nenhum) |
 | `quotaring` | `da5a6e1` | conferir com limites reais |
+| `sessions` | `d0c08e9` | lista com ponto de estado, ferramenta, título, modelo e tempo; falta o painel de detalhes e a conversa ao tocar (aviso ⚠ no editor) |
+| `github` | `d0c08e9` | revisões pedidas e meus PRs com ponto de CI, repositório, título e estado da revisão |
 | `vikunja` (novo, não existe no original) | `8a0207d`, `c6a09ab`, `e8ec949` | conferir com um Vikunja de verdade; textos só em inglês e pt-BR |
 | `glucose` (novo, Nightscout e Lumose) | PRs [#1](https://github.com/PatrikGuerra/phonebox/pull/1) `b41d82c` e [#2](https://github.com/PatrikGuerra/phonebox/pull/2) `7d614d3` | conferir com um Nightscout e um Lumose de verdade; textos só em inglês e pt-BR |
 | `shortcuts`, `html`, `trackpad`, `stack`, `pagebuttons` | antes desta revisão | revisar o desenho (onda 4) |
@@ -250,10 +252,11 @@ Os 10 itens anteriores (`worldclock`, `gauge`, `topprocs`, `countdown`, `progres
 
 | # | Item | Por quê |
 |---|---|---|
-| 1 | traduzir `vikunja` e `glucose` nos 22 idiomas | 3 testes de tradução falham hoje |
-| 2 | `quotas`: cartão `showOverview` e grade compacta | únicas partes do original que faltam nas cotas |
-| 3 | dividir o `LayoutPanel.java`, segunda parte | seção 8 |
-| 4 | onda 3 em diante | widgets ainda só em texto ou sem desenho |
+| ✓ | traduzir `vikunja`, `glucose`, cores da página e "Both" nos 22 idiomas | feito em `a9586bc` (`locale-zz-widgets.js`); os 3 testes de tradução passam |
+| 1 | `quotas`: cartão `showOverview` e grade compacta | o agente manda `overview: null` neste PC, então não dá para conferir; precisa de dados do CodexBar |
+| 2 | dividir o `LayoutPanel.java`, segunda parte | seção 8 |
+| 3 | onda 4: `timer`, `pomodoro`, `stopwatch`, `counter`, `checklist`, `note`, `label` | já funcionam, mas ainda com botões e texto simples (conferido no tablet em 01/12) |
+| 4 | ondas 5 a 11 | ver abaixo |
 
 Cada item abaixo é uma tarefa. Para todas vale a lista de aceite da seção 7.
 
@@ -276,7 +279,7 @@ Colunas: **Fonte** é o arquivo e a linha do `W.<nome>` em `android/app/src/main
 | `battery` | `pc.js:1823` | `tick` + bateria do aparelho | não | Bateria do **tablet**: ler `Intent.ACTION_BATTERY_CHANGED` no app. Mostrar % grande e "carregando". |
 | `batteries` | `pc.js:189` | `/api/batteries` | sim | Lista de dispositivos com ícone, nome, % e `Bar`; opção `low` destaca em vermelho. |
 
-### Onda 3: IA e trabalho (dados já chegam)
+### Onda 3: IA e trabalho (feita, menos o cartão `showOverview` e o painel de detalhes das sessões)
 
 | Widget | Fonte | Dados | Ponte | O que fazer |
 |---|---|---|---|---|
