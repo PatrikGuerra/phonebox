@@ -80,7 +80,7 @@ internal sealed class NightscoutSource(HttpMessageHandler? handler = null) : IDi
         var low = Number(Get(thresholds, "bgTargetBottom")) ?? 70; var high = Number(Get(thresholds, "bgTargetTop")) ?? 180;
         if (low < 20 || high > 1000 || low >= high) { low = 70; high = 180; }
         var target = new GlucoseTargets(low, high); GlucoseRange? range = null;
-        if (points.Count > 0) range = new(100.0 * points.Count(x => x.Value < low) / points.Count, 100.0 * points.Count(x => x.Value >= low && x.Value <= high) / points.Count, 100.0 * points.Count(x => x.Value > high) / points.Count, points.Count);
+        if (points.Count >= 200 && points[0].Time - points[^1].Time >= 64_800_000) range = new(100.0 * points.Count(x => x.Value < low) / points.Count, 100.0 * points.Count(x => x.Value >= low && x.Value <= high) / points.Count, 100.0 * points.Count(x => x.Value > high) / points.Count, points.Count);
         var last = points.FirstOrDefault();
         string? direction = last.Direction;
         if (direction is not ("DoubleUp" or "SingleUp" or "FortyFiveUp" or "Flat" or "FortyFiveDown" or "SingleDown" or "DoubleDown")) direction = null;
@@ -88,17 +88,33 @@ internal sealed class NightscoutSource(HttpMessageHandler? handler = null) : IDi
         double? delta = points.Count > 1 && last.Time - points[1].Time <= 900_000 ? last.Value - points[1].Value : null;
         GlucoseReading? reading = points.Count == 0 ? null : new(last.Value, last.Time, direction, delta);
         var history = points.Where(x => x.Time >= now - 21_600_000).Reverse().Select(x => new GlucosePoint(x.Time, x.Value)).ToArray();
-        var iob = Number(Get(Get(properties, "iob"), "iob")); var cob = Number(Get(Get(properties, "cob"), "cob"));
-        var reservoir = Number(Get(Get(properties, "pump"), "reservoir")); var battery = Number(Get(Get(Get(properties, "pump"), "battery"), "percent"));
+        var iobData = Get(properties, "iob"); var cobData = Get(properties, "cob"); var pumpData = Get(properties, "pump"); var loopData = Get(properties, "loop");
+        // Optional clinical data is shown only when its own source timestamp is recent.
+        var iob = Fresh(iobData, now) ? Number(Get(iobData, "iob")) : null; var cob = Fresh(cobData, now) ? Number(Get(cobData, "cob")) : null;
+        var reservoir = Fresh(pumpData, now) ? Number(Get(pumpData, "reservoir")) : null; var battery = Fresh(pumpData, now) ? Number(Get(Get(pumpData, "battery"), "percent")) : null;
         var pump = reservoir is null && battery is null ? null : new GlucosePump(reservoir, battery);
-        string? loop = Text(Get(Get(properties, "loop"), "status")); if (loop is { Length: > 64 }) loop = null;
+        string? loop = Fresh(loopData, now) ? Text(Get(loopData, "status")) : null; if (loop is { Length: > 64 }) loop = null;
         var sensor = Age(Get(Get(properties, "sage"), "display")); var cannula = Age(Get(Get(properties, "cage"), "display"));
         return new("nightscout", reading, history, target, range, iob, cob, pump, loop,
             sensor is null && cannula is null ? null : new(sensor, cannula), now, errors ?? []);
+    }
+    private static bool Fresh(JsonNode? n, long now)
+    {
+        var stamp = Number(Get(n, "mills"));
+        if (stamp is null && DateTimeOffset.TryParse(Text(Get(n, "timestamp")) ?? Text(Get(n, "clock")), out var parsed)) stamp = parsed.ToUnixTimeMilliseconds();
+        return stamp is { } t && t >= now - 900_000 && t <= now + 300_000;
     }
     private static JsonNode? Get(JsonNode? n, string key) => n is JsonObject o ? o[key] : null;
     public void Dispose() => _http.Dispose();
     private static string? Age(JsonNode? n) { var s = Text(n)?.Trim(); return s is { Length: > 0 and <= 32 } && s != "n/a" ? s : null; }
     private static string? Text(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
-    private static double? Number(JsonNode? n) => n is JsonValue v && v.TryGetValue<double>(out var d) && double.IsFinite(d) ? d : null;
+    private static double? Number(JsonNode? n)
+    {
+        if (n is not JsonValue v) return null;
+        if (v.TryGetValue<double>(out var d)) return double.IsFinite(d) ? d : null;
+        if (v.TryGetValue<long>(out var l)) return l;
+        if (v.TryGetValue<int>(out var i)) return i;
+        if (v.TryGetValue<decimal>(out var dec)) return (double)dec;
+        return null;
+    }
 }
