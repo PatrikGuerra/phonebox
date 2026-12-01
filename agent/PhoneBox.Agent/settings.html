@@ -1185,6 +1185,7 @@ nav a.on::before { color: var(--accent); }
 <script src="../panel/locale-ar.js"></script>
 <script src="../panel/locale-zh-Hant.js"></script>
 <script src="../panel/locale-zz-night.js"></script>
+<script src="../panel/locale-zz-widgets.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script>
@@ -4454,7 +4455,7 @@ function pagePaletteEditor(page) {
     ['chart4', 'Chart line 4', 'Linha 4 do gráfico', '#c084fc'], ['chart5', 'Chart line 5', 'Linha 5 do gráfico', '#fb7185'],
   ];
   const pt = String(window.PhoneBoxI18n?.getLang() || '').toLowerCase().startsWith('pt');
-  const tr = (en, br) => pt ? br : en;
+  const tr = (en, br) => pt ? br : tl(en); // the catalog carries the other languages; Portuguese keeps its own text
   const color = (value, fallback) => /^#[0-9a-f]{6}$/i.test(value || '') ? value : fallback;
   const theme = cfg.display?.theme || 'default';
   const themeBackground = { amoled:'#000000', warm:'#0e0907', graphite:'#16181c', midnight:'#060a17' }[theme] || '#0a1422';
