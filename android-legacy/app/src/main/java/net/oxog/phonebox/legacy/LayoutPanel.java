@@ -204,18 +204,52 @@ final class LayoutPanel extends LinearLayout {
 
     private void selectId(String id) { for (int i = 0; i < pages.size(); i++) if (pages.get(i).optString("id").equals(id)) { select(i); return; } }
 
+    /** The page picker, in the app's own style: a sheet with a grid of page tiles, the current one highlighted. */
     private void showPagePicker() {
-        if (pages.isEmpty()) return;
-        final AlertDialog dialog = new AlertDialog.Builder(activity).setTitle("Escolher página").setNegativeButton("Cancelar", null).create();
-        ScrollView scroll = new ScrollView(activity); LinearLayout list = new LinearLayout(activity); list.setOrientation(VERTICAL); scroll.addView(list);
+        if (pages.isEmpty() || getWindowToken() == null) return;
+        final android.widget.PopupWindow[] holder = new android.widget.PopupWindow[1];
+        int accentColor = colors.get("icon", accent);
+        LinearLayout sheet = sheet(holder, "PÁGINAS", pages.size() + (pages.size() == 1 ? " página" : " páginas"), accentColor, activity.dp(640));
+        LinearLayout body = (LinearLayout)sheet.getChildAt(1);
+        int columns = pages.size() > 9 ? 4 : 3, tileH = activity.dp(84), gap = activity.dp(8), rows = (pages.size() + columns - 1) / columns;
+        ScrollView scroll = new ScrollView(activity); scroll.setVerticalScrollBarEnabled(false); LinearLayout grid = new LinearLayout(activity); grid.setOrientation(VERTICAL); scroll.addView(grid);
+        body.addView(scroll, new LinearLayout.LayoutParams(-1, Math.min(rows * (tileH + gap), (int)(getHeight() * .7f))));
+        LinearLayout row = null;
         for (int i = 0; i < pages.size(); i++) {
-            final int index = i; JSONObject page = pages.get(i); String name = page.optString("title", page.optString("id"));
-            Button item = pageButton((i == pageIndex ? "●  " : "") + name); activity.configuredIcon(item, page.optString("icon", ""), colors.get("icon", 0xffeaf4ff));
-            item.setContentDescription(name + (i == pageIndex ? ", página atual" : ""));
-            LinearLayout.LayoutParams space = new LinearLayout.LayoutParams(-1, activity.dp(48)); space.bottomMargin = activity.dp(6); list.addView(item, space);
-            item.setOnClickListener(new OnClickListener() { public void onClick(View v) { dialog.dismiss(); select(index); } });
+            final int index = i; JSONObject page = pages.get(i); String name = page.optString("title", page.optString("id")); boolean current = i == pageIndex;
+            if (i % columns == 0) { row = new LinearLayout(activity); LinearLayout.LayoutParams rs = new LinearLayout.LayoutParams(-1, tileH); rs.bottomMargin = gap; grid.addView(row, rs); }
+            LinearLayout tile = new LinearLayout(activity); tile.setOrientation(VERTICAL); tile.setGravity(Gravity.CENTER); tile.setPadding(activity.dp(6), activity.dp(6), activity.dp(6), activity.dp(6));
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(); bg.setCornerRadius(activity.dp(14));
+            bg.setColor(current ? accentColor & 0x00ffffff | 0x29000000 : 0x0dffffff); bg.setStroke(activity.dp(current ? 2 : 1), current ? accentColor : 0x1fffffff); activity.background(tile, bg);
+            android.graphics.drawable.Drawable glyph = activity.lucide(page.optString("icon", ""), activity.dp(24), current ? accentColor : colors.get("text", 0xffeef2f6));
+            if (glyph == null) glyph = activity.lucide("lucide:layout-grid", activity.dp(24), current ? accentColor : colors.get("mutedText", 0xff8a94a3));
+            if (glyph != null) { android.widget.ImageView iv = new android.widget.ImageView(activity); iv.setImageDrawable(glyph); LinearLayout.LayoutParams is = new LinearLayout.LayoutParams(activity.dp(26), activity.dp(26)); is.bottomMargin = activity.dp(6); tile.addView(iv, is); }
+            TextView label = pageText(name, 13, current ? accentColor : 0xffedf5ff, current); label.setGravity(Gravity.CENTER); label.setMaxLines(2); label.setEllipsize(android.text.TextUtils.TruncateAt.END); tile.addView(label, new LinearLayout.LayoutParams(-1, -2));
+            tile.setContentDescription(name + (current ? ", página atual" : "")); tile.setClickable(true); tile.setFocusable(true);
+            tile.setOnClickListener(new OnClickListener() { public void onClick(View v) { holder[0].dismiss(); if (index != pageIndex) select(index); } });
+            LinearLayout.LayoutParams ts = new LinearLayout.LayoutParams(0, -1, 1); if (i % columns > 0) ts.leftMargin = gap; row.addView(tile, ts);
         }
-        dialog.setView(scroll); dialog.show();
+        for (int i = pages.size() % columns; i > 0 && i < columns; i++) { LinearLayout.LayoutParams ts = new LinearLayout.LayoutParams(0, -1, 1); ts.leftMargin = gap; row.addView(new View(activity), ts); } // keep the last row's tiles the same width
+        final ScrollView scroller = scroll; final int scrollTo = (pageIndex / columns) * (tileH + gap); scroll.post(new Runnable() { public void run() { scroller.scrollTo(0, scrollTo); } }); // current page in view
+        holder[0].showAtLocation(this, Gravity.CENTER, 0, 0);
+    }
+
+    /** A dim backdrop with a dark card: header (title, subtitle, close) and an empty body at index 1. Tap outside, × or Back closes it. */
+    LinearLayout sheet(final android.widget.PopupWindow[] holder, String title, String subtitle, int color, int maxWidth) {
+        android.widget.FrameLayout dim = new android.widget.FrameLayout(activity); dim.setBackgroundColor(0xb3000000);
+        LinearLayout sheet = new LinearLayout(activity); sheet.setOrientation(VERTICAL); int pad = activity.dp(16); sheet.setPadding(pad, activity.dp(12), pad, pad);
+        android.graphics.drawable.GradientDrawable card = new android.graphics.drawable.GradientDrawable(); card.setColor(colors.get("surface", 0xff111316)); card.setCornerRadius(activity.dp(18)); card.setStroke(activity.dp(1), colors.get("border", 0xff26292e)); activity.background(sheet, card);
+        sheet.setClickable(true); // taps on the card must not reach the backdrop
+        LinearLayout head = new LinearLayout(activity); head.setGravity(Gravity.CENTER_VERTICAL); sheet.addView(head, new LayoutParams(-1, -2));
+        TextView t = pageText(title, 12, color, true); t.setSingleLine(true); t.setEllipsize(android.text.TextUtils.TruncateAt.END); head.addView(t, new LayoutParams(-2, -2));
+        TextView sub = pageText(subtitle, 12, 0xff91a8be, false); sub.setSingleLine(true); sub.setEllipsize(android.text.TextUtils.TruncateAt.END); sub.setPadding(activity.dp(8), 0, 0, 0); head.addView(sub, new LayoutParams(0, -2, 1));
+        Button close = activity.actionButton(""); activity.flatButton(close); activity.configuredIcon(close, "lucide:x", colors.get("mutedText", 0xff8a94a3)); if (close.getText().length() == 0) close.setText("×"); close.setContentDescription("Fechar"); head.addView(close, new LayoutParams(activity.dp(40), activity.dp(40)));
+        LinearLayout body = new LinearLayout(activity); body.setOrientation(VERTICAL); LayoutParams bs = new LayoutParams(-1, -2); bs.topMargin = activity.dp(6); sheet.addView(body, bs);
+        int width = Math.min(maxWidth, (int)(LayoutPanel.this.getWidth() * .9f)); dim.addView(sheet, new android.widget.FrameLayout.LayoutParams(width, -2, Gravity.CENTER));
+        final android.widget.PopupWindow popup = new android.widget.PopupWindow(dim, -1, -1, true); holder[0] = popup;
+        popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0)); // needed for Back to close it on Android 2.3
+        OnClickListener dismiss = new OnClickListener() { public void onClick(View v) { popup.dismiss(); } }; dim.setOnClickListener(dismiss); close.setOnClickListener(dismiss);
+        return sheet;
     }
 
     private void rebuild() {
@@ -1730,23 +1764,6 @@ final class LayoutPanel extends LinearLayout {
                     activity.send("kill", p.optString("name"), "", null, null); holder[0].dismiss(); } });
             }
             holder[0].showAtLocation(LayoutPanel.this, Gravity.CENTER, 0, 0);
-        }
-        /** A dim backdrop with a dark card: header (title, subtitle, close) and an empty body at index 1. Tap outside, × or Back closes it. */
-        LinearLayout sheet(final android.widget.PopupWindow[] holder, String title, String subtitle, int color, int maxWidth) {
-            android.widget.FrameLayout dim = new android.widget.FrameLayout(activity); dim.setBackgroundColor(0xb3000000);
-            LinearLayout sheet = new LinearLayout(activity); sheet.setOrientation(VERTICAL); int pad = activity.dp(16); sheet.setPadding(pad, activity.dp(12), pad, pad);
-            android.graphics.drawable.GradientDrawable card = new android.graphics.drawable.GradientDrawable(); card.setColor(colors.get("surface", 0xff111316)); card.setCornerRadius(activity.dp(18)); card.setStroke(activity.dp(1), colors.get("border", 0xff26292e)); activity.background(sheet, card);
-            sheet.setClickable(true); // taps on the card must not reach the backdrop
-            LinearLayout head = new LinearLayout(activity); head.setGravity(Gravity.CENTER_VERTICAL); sheet.addView(head, new LayoutParams(-1, -2));
-            TextView t = pageText(title, 12, color, true); t.setSingleLine(true); t.setEllipsize(android.text.TextUtils.TruncateAt.END); head.addView(t, new LayoutParams(-2, -2));
-            TextView sub = pageText(subtitle, 12, 0xff91a8be, false); sub.setSingleLine(true); sub.setEllipsize(android.text.TextUtils.TruncateAt.END); sub.setPadding(activity.dp(8), 0, 0, 0); head.addView(sub, new LayoutParams(0, -2, 1));
-            Button close = activity.actionButton(""); activity.flatButton(close); activity.configuredIcon(close, "lucide:x", colors.get("mutedText", 0xff8a94a3)); if (close.getText().length() == 0) close.setText("×"); close.setContentDescription("Fechar"); head.addView(close, new LayoutParams(activity.dp(40), activity.dp(40)));
-            LinearLayout body = new LinearLayout(activity); body.setOrientation(VERTICAL); LayoutParams bs = new LayoutParams(-1, -2); bs.topMargin = activity.dp(6); sheet.addView(body, bs);
-            int width = Math.min(maxWidth, (int)(LayoutPanel.this.getWidth() * .9f)); dim.addView(sheet, new android.widget.FrameLayout.LayoutParams(width, -2, Gravity.CENTER));
-            final android.widget.PopupWindow popup = new android.widget.PopupWindow(dim, -1, -1, true); holder[0] = popup;
-            popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0)); // needed for Back to close it on Android 2.3
-            OnClickListener dismiss = new OnClickListener() { public void onClick(View v) { popup.dismiss(); } }; dim.setOnClickListener(dismiss); close.setOnClickListener(dismiss);
-            return sheet;
         }
         void renderAudio(JSONObject data) {
             if (adjusting) return; JSONObject controls = data.optJSONObject("controls"), audio = controls == null ? null : controls.optJSONObject("audio"); String key = audio == null ? "{}" : audio.toString(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
