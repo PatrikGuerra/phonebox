@@ -382,7 +382,7 @@ for (const [language, direction, periods] of [['ar', 'rtl', ['ص', 'م']], ['en'
     const widget = page.locator('.w-clock');
     await expect(widget.locator('.status .dot.on')).toBeVisible();
     await expect(widget.locator('.wx-temp')).toHaveText('16°');
-    await expect(widget.locator('.wx-icon svg')).toBeVisible();
+    await expect(widget.locator('.wx-icon svg, .wx-icon .lucide-glyph')).toBeVisible();
     await expect(widget.locator('.wx-desc')).not.toBeEmpty();
     await expect(widget.locator('.wx-range')).toContainText('15');
     for (const width of [1000, 600]) {

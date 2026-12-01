@@ -512,7 +512,7 @@ nav a.on::before { color: var(--accent); }
   <span class="pill" id="phone"><i></i><span data-i18n="s.phoneStatus">Phone…</span></span>
   <button class="btn sm upd-top" id="updTop" hidden></button>
   <div class="spacer"></div>
-  <select id="langSel" data-i18n-title="lang.label" title="Language" aria-label="Language" style="padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:12.5px;max-width:160px"></select>
+  <select id="langSel" disabled data-i18n-title="lang.label" title="Language" aria-label="Language" style="padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:12.5px;max-width:160px"></select>
   <span class="dirty" role="status" data-i18n-title="s.unsavedChanges" title="Unsaved changes"><i class="dirty-dot"></i><span data-i18n="s.unsavedChanges">Unsaved changes</span></span>
   <button class="btn primary" id="restartBtn" hidden title="Wi-Fi settings change after a restart" data-i18n="s.restartApply" data-i18n-title="s.restartApplyTitle">Restart to apply</button>
   <button class="btn" id="openPhone" data-i18n="s.openOnPhone">Open on phone</button>
@@ -847,7 +847,7 @@ nav a.on::before { color: var(--accent); }
         <h3 data-i18n="s.display.title">Display</h3>
         <div class="row" style="gap:16px;margin-bottom:12px;align-items:flex-end;flex-wrap:wrap">
           <div class="field" style="margin:0"><label data-i18n="lang.label">Language</label>
-            <select data-bind="display.language" id="displayLangSel"></select></div>
+            <select data-bind="display.language" id="displayLangSel" disabled></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.theme">Theme</label>
             <select data-bind="display.theme"><option value="default" data-i18n="s.display.theme.default">Default</option><option value="amoled" data-i18n="s.display.theme.amoled">AMOLED black</option><option value="midnight" data-i18n="s.display.theme.midnight">Midnight blue</option><option value="warm" data-i18n="s.display.theme.warm">Warm</option><option value="graphite" data-i18n="s.display.theme.graphite">Graphite</option></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.accent">Accent colour</label><input type="color" data-bind="display.accent" style="width:56px;height:36px;padding:2px"></div>
@@ -3846,15 +3846,15 @@ function addShortcut() {
 function lucidePicker(input) {
   const catalog = window.PhoneBoxLucide;
   const warning = h('span', { class: 'hint lucide-warning', role: 'status' });
-  const validate = () => { const value = input.value.trim(); warning.textContent = value.startsWith('lucide:') && !catalog?.make(value) ? t('s.lucide.unknown') : ''; };
+  const validate = () => { const value = input.value.trim(); warning.textContent = value.startsWith('lucide:') && !catalog?.make(value) ? t('s.noResults') + ': ' + value : ''; };
   input.addEventListener('input', validate); validate();
   if (!catalog) return warning;
   let page = 0;
-  const search = h('input', { class: 'lucide-search', type: 'search', placeholder: t('s.lucide.search'), 'aria-label': t('s.lucide.search') });
+  const search = h('input', { class: 'lucide-search', type: 'search', placeholder: t('s.weather.searchBtn') + ' · Lucide', 'aria-label': t('s.weather.searchBtn') + ' · Lucide' });
   const results = h('div', { class: 'lucide-results' });
   const count = h('span', { class: 'hint', role: 'status' });
-  const previous = h('button', { class: 'btn sm', type: 'button', onclick: () => { page--; render(); } }, t('s.lucide.previous'));
-  const next = h('button', { class: 'btn sm', type: 'button', onclick: () => { page++; render(); } }, t('s.lucide.next'));
+  const previous = h('button', { class: 'btn sm', type: 'button', onclick: () => { page--; render(); } }, t('s.js.earlier'));
+  const next = h('button', { class: 'btn sm', type: 'button', onclick: () => { page++; render(); } }, t('s.js.later'));
   function render() {
     const query = search.value.trim().toLowerCase(); const matches = catalog.names.filter(name => name.includes(query));
     const pages = Math.max(1, Math.ceil(matches.length / 60)); page = Math.max(0, Math.min(page, pages - 1));
@@ -3863,7 +3863,7 @@ function lucidePicker(input) {
     previous.disabled = page === 0; next.disabled = page >= pages - 1; count.textContent = `${matches.length} · ${page + 1}/${pages}`;
   }
   search.oninput = () => { page = 0; render(); };
-  const details = h('details', { class: 'lucide-picker' }, h('summary', {}, t('s.lucide.choose')), search, results, h('div', { class: 'row' }, previous, next, count));
+  const details = h('details', { class: 'lucide-picker' }, h('summary', {}, t('s.ha.iconTitle') + ' · Lucide'), search, results, h('div', { class: 'row' }, previous, next, count));
   details.addEventListener('toggle', () => { if (details.open && !results.childNodes.length) render(); });
   return h('div', {}, warning, details);
 }
@@ -4656,8 +4656,8 @@ function bindLanguage() {
     if (typeof queuePreview === 'function') queuePreview();
     changed();
   };
-  if ($('langSel')) $('langSel').onchange = (e) => onPick(e.target.value);
-  if ($('displayLangSel')) $('displayLangSel').onchange = (e) => onPick(e.target.value);
+  if ($('langSel')) { $('langSel').onchange = (e) => onPick(e.target.value); $('langSel').disabled = false; }
+  if ($('displayLangSel')) { $('displayLangSel').onchange = (e) => onPick(e.target.value); $('displayLangSel').disabled = false; }
 }
 
 function bindForm() {

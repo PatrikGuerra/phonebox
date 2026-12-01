@@ -7,7 +7,7 @@ window.PhoneBoxLucide = (() => {
     const name = String(value || '').replace(/^lucide:/, '');
     const code = Object.hasOwn ? (Object.hasOwn(codes, name) ? codes[name] : 0) : (Object.prototype.hasOwnProperty.call(codes, name) ? codes[name] : 0);
     if (!Number.isInteger(code) || code < 0xe000 || code > 0xf8ff) return null;
-    const el = document.createElement('span'); el.className = 'lucide-glyph' + (cls ? ' ' + cls : '');
+    const el = document.createElement('i'); el.className = 'ico lucide-glyph' + (cls ? ' ' + cls : '');
     el.dataset.glyph = String.fromCharCode(code); el.dataset.icon = name; el.setAttribute('aria-hidden', 'true'); return el;
   }
   function rich(text, fallback) {
