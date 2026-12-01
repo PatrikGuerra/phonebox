@@ -2,7 +2,7 @@
 
 Este documento é um roteiro de trabalho completo. Ele foi escrito para que outra pessoa ou outra IA, sem contexto anterior, consiga continuar a migração dos widgets do PhoneBox para o tablet Android 2.3 sozinha.
 
-Estado de referência: 30/11/2026, branch `legacy-android-2-3` do fork `PatrikGuerra/phonebox`, commit `98fee73`. Todos os commits citados estão nessa branch. Widgets que já estão na tabela 5.1 aparecem também nas ondas da seção 6 só como referência: não refaça.
+Estado de referência: 30/11/2026, branch `legacy-android-2-3` do fork `PatrikGuerra/phonebox`, commit `f0a96f0`. Todos os commits citados estão nessa branch. Widgets que já estão na tabela 5.1 aparecem também nas ondas da seção 6 só como referência: não refaça.
 
 ## 1. O que é o projeto
 
@@ -226,6 +226,9 @@ O original tem 81 widgets (`grep "^W\." widgets/*.js`; `codexbar` é `W.quotas`)
 | `battery` | `da5a6e1`, `c69d609` | — (bateria do tablet em anel) |
 | `quotas`, `codexbar` | `da5a6e1` | cartão `showOverview` e grade compacta para 4 ou mais limites; conferir com limites reais (o PC de teste não manda nenhum) |
 | `quotaring` | `da5a6e1` | conferir com limites reais |
+| `vikunja` (novo, não existe no original) | `8a0207d`, `c6a09ab`, `e8ec949` | conferir com um Vikunja de verdade; textos só em inglês e pt-BR |
+
+Também entrou o aviso de página (`1bc3ce0`, `537a004`): ao trocar de página, um balão desce do topo com o ícone e o nome dela por 1,5 s.
 | `shortcuts`, `html`, `trackpad`, `stack`, `pagebuttons` | antes desta revisão | revisar o desenho (onda 4) |
 
 ## 6. Roteiro por widget
@@ -324,6 +327,7 @@ A ponte busca com cache (`Environment` serve de modelo), no máximo a cada 5–3
 | `exchange` | `web.js:115` | Pares de moedas com taxa. |
 | `hackernews` | `web.js:6` | Títulos e pontos; tocar abre no PC (`/api/feeds/open`). |
 | `feeds` | `web.js:45` | Itens de RSS; tocar abre no PC. |
+| `glucose` (novo) | `glucose.js` | PRs [#1](https://github.com/PatrikGuerra/phonebox/pull/1) (Nightscout) e [#2](https://github.com/PatrikGuerra/phonebox/pull/2) (Lumose) trazem o widget com desenho nativo no tablet (`GlucoseChart.java`). |
 
 ### Onda 9: ações no PC
 

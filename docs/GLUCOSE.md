@@ -40,10 +40,10 @@ A implementação foi testada com respostas sintéticas. Sem uma instância Nigh
 
 ## Estado da instalação no tablet
 
-Em 30/11/2026, a branch `feature/nightscout-glucose` continha a implementação, mas o app original `net.oxog.phonebox.legacy` ainda não havia sido atualizado. O APK local de depuração usa um certificado diferente do app instalado e o Android rejeita sua instalação como atualização. Não desinstale o app original para contornar a assinatura: isso apagaria seus dados e configurações.
+O APK é compilado e assinado pelo GitHub Actions (workflow `Android Legacy`), com a mesma chave do app instalado. Para testar:
 
-Uma demonstração separada, `net.oxog.phonebox.legacy.glucosedemo`, foi compilada e instalada no tablet. Ela usa apenas leituras fictícias incorporadas à demonstração. Sua captura está em `C:\projetos\phonebox-runtime\tablet-glucose-seta-neutra.png` nesta máquina; essa imagem não faz parte do repositório. A demonstração não valida a integração com uma instância Nightscout real nem atualiza o app original.
+1. Baixe o artefato `phonebox-android-2.3` do run da branch.
+2. Instale por cima com `adb install -r app-debug.apk`. Não desinstale o app: isso apaga o pareamento.
+3. Use uma fonte de teste com leituras fictícias para conferir o desenho sem expor dados reais.
 
-A chave de assinatura foi localizada em `C:\projetos\phonebox-runtime\legacy-signing.jks`, mas a senha não estava disponível no ambiente. Os segredos `PHONEBOX_LEGACY_KEYSTORE` e `PHONEBOX_LEGACY_PASSWORD` estão cadastrados no fork GitHub; em 30/11/2026, o disparo de `legacy-android.yml` retornou `HTTP 422: Actions has been disabled for this repository.`
-
-Para concluir a instalação, restaure o funcionamento do GitHub Actions e execute o workflow na branch, ou forneça a senha da chave ao processo local por variável de ambiente, sem registrá-la em arquivos, logs ou chat. Compile com a chave original, confirme que o certificado do APK corresponde ao instalado e atualize com `adb install -r`. Preserve a instalação existente se a assinatura não corresponder. Depois, prepare uma fonte simulada e um layout de teste para validar a versão real no tablet sem expor dados de saúde.
+A integração com um Nightscout real ainda precisa ser conferida.
