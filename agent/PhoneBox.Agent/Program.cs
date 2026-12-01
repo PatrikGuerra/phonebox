@@ -131,6 +131,7 @@ AddMonitor<SessionMonitor>(builder.Services);
 AddMonitor<OpenCodeApprovals>(builder.Services);
 AddMonitor<FeedMonitor>(builder.Services);
 AddMonitor<VikunjaMonitor>(builder.Services);
+AddMonitor<GlucoseMonitor>(builder.Services);
 builder.Services.AddSingleton<PhotoFrame>();
 builder.Services.AddSingleton<CameraFeeds>();
 AddMonitor<GitHubMonitor>(builder.Services);
@@ -441,6 +442,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     // the MQTT password is write-only for everyone, the desktop settings page included: it gets "passwordSet" instead
     MqttConfig.Redact(settings);
     VikunjaMonitor.RedactSettings(settings);
+    GlucoseMonitor.RedactSettings(settings);
     res.Headers["X-Config-Version"] = cfg.Version.ToString();
     return Results.Text(settings.ToJsonString(ConfigStore.WriteOpts), "application/json; charset=utf-8");
 });
@@ -467,6 +469,8 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     // the Vikunja token is write-only too: a save without one keeps it, for the same address
     if (VikunjaMonitor.KeepToken(proposed, cfg.Get().Vikunja))
+        body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
+    if (GlucoseMonitor.KeepToken(proposed, cfg.Get().Glucose))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     if (proposed?.Steam is { } steam)
     {
@@ -735,6 +739,15 @@ app.MapPost("/api/vikunja/done", async (long? id, VikunjaMonitor vikunja, Cancel
     (id is { } task ? await vikunja.DoneAsync(task, ct) : "No task id") is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 app.MapPost("/api/vikunja/test", async (VikunjaConfig body, VikunjaMonitor vikunja, CancellationToken ct) =>
     Results.Json(new { result = await vikunja.TestAsync(body, ct) }));
+
+// Glucose readings are sensitive: no credentials or server address leave the agent.
+app.MapGet("/api/glucose", (GlucoseMonitor glucose, HttpResponse response) =>
+{
+    response.Headers.CacheControl = "no-store";
+    return Results.Json(glucose.Snapshot());
+});
+app.MapPost("/api/glucose/test", async (GlucoseConfig body, GlucoseMonitor glucose, CancellationToken ct) =>
+    Results.Json(new { result = await glucose.TestAsync(body, ct) }));
 
 // Docker / Podman containers (Docker widget); start / stop / restart only if a widget allows it.
 app.MapGet("/api/docker", async (DockerMonitor docker, CancellationToken ct) =>

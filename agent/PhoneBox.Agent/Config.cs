@@ -70,6 +70,8 @@ public sealed class AgentConfig
     public HomeAssistantConfig HomeAssistant { get; set; } = new();
     /// <summary>Vikunja address and API token for the Vikunja widget (the token never goes to the phone, nor back to Settings).</summary>
     public VikunjaConfig Vikunja { get; set; } = new();
+    /// <summary>Nightscout connection; the token stays on this computer.</summary>
+    public GlucoseConfig Glucose { get; set; } = new();
     /// <summary>OBS Studio's WebSocket server (obs-websocket 5).</summary>
     public ObsConfig Obs { get; set; } = new();
     /// <summary>Discord desktop app (local IPC): the developer application's client id and secret (the secret never goes to the phone).</summary>
@@ -725,6 +727,13 @@ public sealed class HomeAssistantConfig
     public string? Token { get; set; }
 }
 
+public sealed class GlucoseConfig
+{
+    public string Source { get; set; } = "nightscout";
+    public string? NightscoutUrl { get; set; }
+    public string? NightscoutToken { get; set; }
+}
+
 public sealed class VikunjaConfig
 {
     /// <summary>The server's address, without /api/v1 (http://vikunja.local:3456).</summary>
@@ -1155,6 +1164,10 @@ public sealed partial class ConfigStore(string path)
         c.HomeAssistant ??= new();
         c.HomeAssistant.Url = string.IsNullOrWhiteSpace(c.HomeAssistant.Url) ? null : c.HomeAssistant.Url.Trim().TrimEnd('/');
         c.HomeAssistant.Token = string.IsNullOrWhiteSpace(c.HomeAssistant.Token) ? null : c.HomeAssistant.Token.Trim();
+        c.Glucose ??= new();
+        c.Glucose.Source = "nightscout";
+        c.Glucose.NightscoutUrl = NightscoutSource.NormalUrl(c.Glucose.NightscoutUrl);
+        c.Glucose.NightscoutToken = string.IsNullOrWhiteSpace(c.Glucose.NightscoutToken) ? null : c.Glucose.NightscoutToken.Trim();
         c.Vikunja ??= new();
         c.Vikunja.Url = VikunjaMonitor.NormalUrl(c.Vikunja.Url);
         c.Vikunja.Token = string.IsNullOrWhiteSpace(c.Vikunja.Token) ? null : c.Vikunja.Token.Trim();

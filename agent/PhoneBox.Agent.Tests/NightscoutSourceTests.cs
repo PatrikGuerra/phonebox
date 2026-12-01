@@ -1,0 +1,73 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using Xunit;
+
+namespace PhoneBox.Agent.Tests;
+
+public sealed class NightscoutSourceTests
+{
+    [Theory]
+    [InlineData("https://example.org", true)]
+    [InlineData("http://192.168.1.3:8080", true)]
+    [InlineData("http://127.0.0.1:8080", true)]
+    [InlineData("http://myhost.local", true)]
+    [InlineData("http://example.org", false)]
+    [InlineData("https://user:pass@example.org", false)]
+    [InlineData("https://example.org/?token=secret", false)]
+    [InlineData("file:///tmp/x", false)]
+    public void ValidatesConnectionUrl(string url, bool valid) => Assert.Equal(valid, NightscoutSource.NormalUrl(url) is not null);
+
+    [Fact]
+    public void ParsesRecentReadingsSortsAndDoesNotInventStaleDelta()
+    {
+        const long now = 1796000000000;
+        var entries = JsonNode.Parse($$"""[{"sgv":120,"date":{{now-300000}},"direction":"Flat"},{"sgv":130,"date":{{now}},"direction":"SingleUp"},{"sgv":9999,"date":{{now}}}]""");
+        var result = NightscoutSource.Parse(entries, null, null, now);
+        Assert.Equal(130, result.Now!.Value); Assert.Equal(10, result.Now.Delta); Assert.Equal("SingleUp", result.Now.Direction);
+        Assert.Equal(2, result.History.Count); Assert.Equal(2, result.TimeInRange!.Samples);
+        var single = NightscoutSource.Parse(JsonNode.Parse($$"""[{"sgv":120,"date":{{now-3600000}}}]"""), null, null, now);
+        Assert.Null(single.Now!.Delta); Assert.True(now - single.Now.Time > 900000);
+        Assert.Null(NightscoutSource.Parse(new JsonArray(), null, null, now).Now);
+    }
+
+    [Fact]
+    public void BadOrMissingPluginsDoNotBreakReadings()
+    {
+        const long now = 1796000000000;
+        var reading = JsonNode.Parse($$"""[{"sgv":120,"date":{{now}}}]""");
+        var result = NightscoutSource.Parse(reading, JsonNode.Parse("""{"pump":"unknown","iob":null,"sage":null}"""), null, now);
+        Assert.Equal(120, result.Now!.Value); Assert.Null(result.Iob); Assert.Null(result.Pump); Assert.Null(result.Extras);
+    }
+
+    private sealed class Fake : HttpMessageHandler
+    {
+        public List<string> Paths { get; } = [];
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Paths.Add(request.RequestUri!.PathAndQuery);
+            var body = request.RequestUri.AbsolutePath.Contains("entries") ? "[]" : "{}";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+        }
+    }
+    [Fact]
+    public async Task FetchUsesOnlyThreeReadRequestsAndDoesNotReturnToken()
+    {
+        const string token = "readable-test-secret"; var fake = new Fake();
+        using var source = new NightscoutSource(fake);
+        var data = await source.FetchAsync(new GlucoseConfig { NightscoutUrl = "https://nightscout.example", NightscoutToken = token }, CancellationToken.None);
+        Assert.Equal(3, fake.Paths.Count); Assert.All(fake.Paths, p => Assert.Contains("token=", p));
+        Assert.DoesNotContain(token, System.Text.Json.JsonSerializer.Serialize(data));
+    }
+    [Fact]
+    public void TokenIsWriteOnlyAndOnlyPreservedForSameServer()
+    {
+        var redacted = JsonNode.Parse("""{"glucose":{"nightscoutUrl":"https://example.org","nightscoutToken":"secret"}}""")!.AsObject();
+        GlucoseMonitor.RedactSettings(redacted); Assert.Null(redacted["glucose"]!["nightscoutToken"]); Assert.True(redacted["glucose"]!["tokenSet"]!.GetValue<bool>());
+        var saved = new GlucoseConfig { NightscoutUrl = "https://example.org", NightscoutToken = "secret" };
+        var proposed = new AgentConfig { Glucose = new GlucoseConfig { NightscoutUrl = "https://example.org" } };
+        Assert.True(GlucoseMonitor.KeepToken(proposed, saved)); Assert.Equal("secret", proposed.Glucose.NightscoutToken);
+        proposed.Glucose = new GlucoseConfig { NightscoutUrl = "https://other.example" };
+        Assert.False(GlucoseMonitor.KeepToken(proposed, saved));
+    }
+}
