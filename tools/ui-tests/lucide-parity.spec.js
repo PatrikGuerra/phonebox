@@ -12,6 +12,9 @@ test('web uses the legacy catalog, glyph codes, and font', async ({page}) => {
   const result = await page.evaluate(() => ({ names: PhoneBoxLucide.names, codes: PhoneBoxLucide.names.map(n => PhoneBoxLucide.make(n).dataset.glyph.charCodeAt(0)) }));
   expect(result.names).toEqual(Object.keys(expected).sort());
   expect(result.codes).toEqual(result.names.map(n => expected[n]));
+  const emoji = JSON.parse(fs.readFileSync(path.join(legacy, 'emoji.json'), 'utf8'));
+  const actualEmoji = await page.evaluate(keys => keys.map(key => PhoneBoxLucide.emoji(key)?.dataset.glyph.charCodeAt(0)), Object.keys(emoji));
+  expect(actualEmoji).toEqual(Object.values(emoji).map(name => expected[name]));
   const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
   expect(hash(path.join(web, 'lucide.ttf'))).toBe(hash(path.join(legacy, 'lucide.ttf')));
   expect(await page.evaluate(() => document.fonts.load('20px PhoneBoxLucide', String.fromCharCode(PhoneBoxLucide.make('house').dataset.glyph.charCodeAt(0))).then(a => a.length))).toBeGreaterThan(0);
@@ -42,6 +45,11 @@ test('panel renders configured names and mapped emoji with the same glyph', asyn
   await expect(glyph).toHaveCSS('font-family', /PhoneBoxLucide/);
   expect(await page.evaluate(() => PhoneBoxLucide.emoji('🏠').dataset.glyph === PhoneBoxLucide.make('house').dataset.glyph)).toBe(true);
   expect(await page.evaluate(() => PhoneBoxLucide.make('not-an-icon'))).toBeNull();
+  const unknown = await page.evaluate(async () => {
+    const { rich } = await import('/panel/main.js'); const el = document.createElement('div'); el.append(rich('lucide:house.invalid'));
+    return { text: el.textContent, icons: el.querySelectorAll('.lucide-glyph').length };
+  });
+  expect(unknown).toEqual({ text: 'lucide:house.invalid', icons: 0 });
 });
 
 test('shortcut icon can be picked, saved, reloaded and shown on the panel', async ({page}) => {

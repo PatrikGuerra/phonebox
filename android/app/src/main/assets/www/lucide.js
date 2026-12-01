@@ -12,7 +12,7 @@ window.PhoneBoxLucide = (() => {
   }
   function rich(text, fallback) {
     const value = String(text == null ? '' : text), fragment = document.createDocumentFragment();
-    const pattern = /(^|[\s(])lucide:([a-z0-9][a-z0-9-]*)/g; let last = 0, match;
+    const pattern = /(^|[\s(])lucide:([a-z0-9][a-z0-9-]*)(?=$|[\s),])/g; let last = 0, match;
     while ((match = pattern.exec(value))) {
       const glyph = make(match[2]); if (!glyph) continue;
       fragment.append(fallback(value.slice(last, match.index) + match[1]), glyph);
