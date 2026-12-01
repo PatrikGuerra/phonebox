@@ -36,6 +36,21 @@ test('editor searches, selects and previews page icons and flags unknown names',
   await expect(page.locator('#peHead .lucide-warning')).not.toBeEmpty();
 });
 
+test('widget canvas icon is centered without text spacing', async ({page}) => {
+  await page.setViewportSize({width:1280,height:900});
+  await page.goto('/settings/#pages');
+  const icon = page.locator('#canvas .wb-ico .lucide-glyph').first();
+  await expect(icon).toBeVisible();
+  const alignment = await icon.evaluate(el => {
+    const glyph = el.getBoundingClientRect(), box = el.closest('.wb-in').getBoundingClientRect(), row = el.parentElement.getBoundingClientRect();
+    return { dx: glyph.left + glyph.width / 2 - box.left - box.width / 2,
+      dy: glyph.top + glyph.height / 2 - row.top - row.height / 2, margin: getComputedStyle(el).marginRight };
+  });
+  expect(Math.abs(alignment.dx)).toBeLessThan(1);
+  expect(Math.abs(alignment.dy)).toBeLessThan(1);
+  expect(alignment.margin).toBe('0px');
+});
+
 test('panel renders configured names and mapped emoji with the same glyph', async ({page}) => {
   await page.goto('/panel/style.css');
   await page.evaluate(() => localStorage.setItem('pb-demo-config', JSON.stringify({ night:{enabled:false},display:{idleReturnSec:0},shortcuts:[],pages:[{id:'p',title:'Demo',icon:'lucide:heart-pulse',widgets:[]},{id:'q',title:'Other',widgets:[]}]})));
