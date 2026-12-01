@@ -423,9 +423,9 @@ export const emojiIcon = (e) => EMOJI_ICON[String(e == null ? '' : e).replace(/\
 /** A node for one emoji: its icon when we have one, otherwise the text as typed. */
 /** Names a control that holds only an icon (the icons are aria-hidden), and gives it a tooltip. */
 export function labelled(el, text) { el.setAttribute('aria-label', text); el.title = text; return el; }
-export function emo(e, cls = '') { const n = emojiIcon(e); return n ? icon(n, cls) : document.createTextNode(e == null ? '' : String(e)); }
+export function emo(e, cls = '') { if (String(e || '').startsWith('lucide:')) return window.PhoneBoxLucide?.make(e, cls) || document.createTextNode(String(e)); const n = emojiIcon(e); return n ? (window.PhoneBoxLucide?.emoji(e, cls) || icon(n, cls)) : document.createTextNode(e == null ? '' : String(e)); }
 /** A text with every known emoji swapped for its inline icon (a DocumentFragment, ready for append/replaceChildren). */
-export function rich(text) {
+function emojiRich(text) {
   const frag = document.createDocumentFragment(), s = String(text == null ? '' : text);
   let last = 0, m;
   EMOJI_RE.lastIndex = 0;
@@ -435,12 +435,14 @@ export function rich(text) {
       continue;
     }
     if (m.index > last) frag.append(s.slice(last, m.index));
-    frag.append(icon(EMOJI_ICON[m[1]], 'm'));
+    frag.append(window.PhoneBoxLucide?.emoji(m[1], 'm') || icon(EMOJI_ICON[m[1]], 'm'));
     last = m.index + m[0].length;
   }
   if (last < s.length) frag.append(s.slice(last));
   return frag;
 }
+
+export function rich(text) { return window.PhoneBoxLucide ? window.PhoneBoxLucide.rich(text, emojiRich) : emojiRich(text); }
 
 export const pad = (n) => String(n).padStart(2, '0');
 // Clock times follow display.hour12: false ("14:05", default), true ("2:05 PM") or "auto" (follow the phone). Pass hours 0-23.
