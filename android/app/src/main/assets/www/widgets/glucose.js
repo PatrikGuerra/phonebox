@@ -56,7 +56,7 @@ W.glucose = {
       if (data.loop) chips.push(`Loop ${data.loop}`);
       if (data.extras?.sensorAge) chips.push(`Sensor ${data.extras.sensorAge}`);
       if (data.extras?.cannulaAge) chips.push(`${t('w.glucose.cannula')} ${data.extras.cannulaAge}`);
-      if (data.extras?.brief) chips.push(`IA: ${data.extras.brief}`);
+      if (data.extras?.brief) chips.push(`${t('w.glucose.brief')}: ${data.extras.brief}`);
       const extra = h('div', 'glucose-extra', ...(o.showExtras === false ? [] : chips.map(c => h('span', 'glucose-chip', c))));
       box.replaceChildren(title, metric, detail, chart, extra);
       if (error || data.errors?.length) box.append(h('div', 'glucose-error', t('w.glucose.offline')));
