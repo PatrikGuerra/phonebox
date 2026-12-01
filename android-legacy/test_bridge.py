@@ -296,6 +296,20 @@ class BridgeTest(unittest.TestCase):
         self.assertNotIn("/api/push/private", calls)
         self.assertEqual(second["payload"]["notifications"][0]["title"], "CI")
         self.assertEqual(first["payload"]["notifications"], [])
+        toast = collector.pending_toast()
+        self.assertEqual(toast[0], "CI · OK")
+        self.assertIs(collector.pending_toast(), toast)  # retain until the tablet exchange succeeds
+        collector.delivered_toast(toast)
+        self.assertIsNone(collector.pending_toast())
+
+    def test_toasts_expire_and_can_be_cleared_for_original_panel(self):
+        collector = bridge.SnapshotCollector()
+        with patch("bridge.time.monotonic", return_value=100):
+            collector.notification_toasts.append(("old", 99))
+            collector.notification_toasts.append(("current", 110))
+            self.assertEqual(collector.pending_toast()[0], "current")
+            collector.clear_toasts()
+            self.assertIsNone(collector.pending_toast())
 
     def test_collector_recovers_notification_sequence_after_agent_restart(self):
         collector = bridge.SnapshotCollector(); collector.event_seq = 90

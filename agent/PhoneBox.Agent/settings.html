@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PhoneBox Settings</title>
 <link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/panel/lucide.css">
+<script src="/panel/lucide.js"></script>
 <style>
 :root {
   --bg: #f4f5f7; --panel: #ffffff; --panel-2: #f8f9fb; --line: #e3e6eb; --text: #14171c; --muted: #6b7280;
@@ -117,7 +119,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .wb:active { cursor: grabbing; }
 .wb.sel { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); z-index: 2; }
 .wb-in { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4px; gap: 1px; pointer-events: none; }
-.wb-ico { font-size: clamp(14px, 30cqmin, 34px); line-height: 1.1; }
+.wb-ico { display: flex; align-items: center; justify-content: center; font-size: clamp(14px, 30cqmin, 34px); line-height: 1.1; }
+.wb-ico .lucide-glyph.m, .wb-ico .ico.m { margin: 0; }
 .wb b { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .wb small { font-size: 11px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 @container (max-height: 52px) { .wb small { display: none; } }
@@ -218,7 +221,14 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
 .emojis button { border: 0; background: none; font-size: 18px; width: 30px; height: 30px; border-radius: 6px; cursor: pointer; color: inherit; display: inline-grid; place-items: center; }
 .emojis button:hover { background: var(--panel-2); }
 input[type=color] { width: 42px; height: 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); padding: 2px; }
-.icon-input { width: 70px; text-align: center; font-size: 20px; }
+.icon-input { width: 180px; max-width: 100%; text-align: left; font-size: 14px; }
+.lucide-picker { margin: 6px 0; }
+.lucide-picker summary { cursor: pointer; color: var(--accent); }
+.lucide-search { width: min(100%, 340px); margin: 8px 0; }
+.lucide-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 5px; max-height: 180px; overflow-y: auto; }
+.lucide-results button { min-height: 42px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; font-size: 20px; }
+.lucide-results button:hover, .lucide-results button:focus-visible { border-color: var(--accent); }
+.lucide-warning { display: block; color: var(--warn); }
 .custom-icon-preview { width: 30px; height: 30px; object-fit: contain; border-radius: 6px; background: var(--panel-2); }
 
 /* smart stack builder in inspector */
@@ -502,7 +512,7 @@ nav a.on::before { color: var(--accent); }
   <span class="pill" id="phone"><i></i><span data-i18n="s.phoneStatus">Phone…</span></span>
   <button class="btn sm upd-top" id="updTop" hidden></button>
   <div class="spacer"></div>
-  <select id="langSel" data-i18n-title="lang.label" title="Language" aria-label="Language" style="padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:12.5px;max-width:160px"></select>
+  <select id="langSel" disabled data-i18n-title="lang.label" title="Language" aria-label="Language" style="padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:12.5px;max-width:160px"></select>
   <span class="dirty" role="status" data-i18n-title="s.unsavedChanges" title="Unsaved changes"><i class="dirty-dot"></i><span data-i18n="s.unsavedChanges">Unsaved changes</span></span>
   <button class="btn primary" id="restartBtn" hidden title="Wi-Fi settings change after a restart" data-i18n="s.restartApply" data-i18n-title="s.restartApplyTitle">Restart to apply</button>
   <button class="btn" id="openPhone" data-i18n="s.openOnPhone">Open on phone</button>
@@ -837,7 +847,7 @@ nav a.on::before { color: var(--accent); }
         <h3 data-i18n="s.display.title">Display</h3>
         <div class="row" style="gap:16px;margin-bottom:12px;align-items:flex-end;flex-wrap:wrap">
           <div class="field" style="margin:0"><label data-i18n="lang.label">Language</label>
-            <select data-bind="display.language" id="displayLangSel"></select></div>
+            <select data-bind="display.language" id="displayLangSel" disabled></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.theme">Theme</label>
             <select data-bind="display.theme"><option value="default" data-i18n="s.display.theme.default">Default</option><option value="amoled" data-i18n="s.display.theme.amoled">AMOLED black</option><option value="midnight" data-i18n="s.display.theme.midnight">Midnight blue</option><option value="warm" data-i18n="s.display.theme.warm">Warm</option><option value="graphite" data-i18n="s.display.theme.graphite">Graphite</option></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.accent">Accent colour</label><input type="color" data-bind="display.accent" style="width:56px;height:36px;padding:2px"></div>
@@ -1342,20 +1352,21 @@ const icon = (name, cls = '') => {
    labels) stay plain text in the config, and every place that shows one draws the matching icon instead. */
 const EMOJI_ICON = { '🏠': 'house', '☀': 'sun', '🌙': 'moon', '🌤': 'cloud-sun', '⛅': 'cloud-sun', '☁': 'cloudy', '🌫': 'cloud-fog', '🌦': 'cloud-sun-rain', '🌧': 'cloud-rain', '🌨': 'cloud-snow', '❄': 'snowflake', '⛈': 'cloud-lightning', '🌡': 'thermometer', '📱': 'smartphone', '⚡': 'zap', '📹': 'video', '🎙': 'mic', '📶': 'signal', '🎛': 'sliders-horizontal', '💬': 'message-square', '🔋': 'battery', '⏭': 'skip-forward', '⏮': 'skip-back', '⏯': 'play', '🔤': 'type', '🕒': 'clock', '🎵': 'music', '📈': 'trending-up', '⏲': 'timer', '⏱': 'timer', '📊': 'chart-column', '💾': 'hard-drive', '🎮': 'gamepad-2', '✳': 'asterisk', '🤖': 'bot', '🐙': 'github', '⚙': 'settings', '🔘': 'circle-dot', '🌍': 'globe', '🌐': 'globe', '📅': 'calendar', '🍅': 'timer', '⏳': 'hourglass', '📝': 'notebook-pen', '💻': 'laptop', '📡': 'radio-tower', '📬': 'mailbox', '🕰': 'alarm-clock', '📆': 'calendar-days', '🔢': 'hash', '🫁': 'wind', '✅': 'circle-check', '🔥': 'flame', '🎯': 'target', '🔊': 'volume-2', '🌅': 'sunrise', '🍃': 'leaf', '📰': 'newspaper', '🗞': 'newspaper', '🖼': 'image', '💱': 'arrow-left-right', '🪙': 'coins', '🖥': 'monitor', '🎧': 'headphones', '🖱': 'mouse', '⌨': 'keyboard', '🖊': 'pen', '🔇': 'volume-x', '🔕': 'bell-off', '📞': 'phone', '💡': 'lightbulb', '🔌': 'plug', '🌀': 'fan', '🪟': 'app-window', '📜': 'scroll-text', '🎬': 'clapperboard', '🧑': 'user', '🧹': 'brush', '📷': 'camera', '💧': 'droplet', '🚪': 'door-open', '🏃': 'footprints', '🧍': 'person-standing', '🫧': 'cloudy', '🔒': 'lock', '📳': 'vibrate', '🔓': 'lock-open', '⚠': 'warn', '🔴': 'radio', '🕙': 'clock-10', '👀': 'eye', '❌': 'circle-x', '⏸': 'pause', '🔔': 'bell', '📧': 'mail', '🧮': 'calculator', '✂': 'scissors', '🚀': 'rocket', '🐳': 'container', '🧪': 'flask-conical', '🛠': 'wrench', '📦': 'package', '⭐': 'star', '🦊': 'cat', '📁': 'folder', '📺': 'tv', '🚿': 'shower-head', '🛋': 'sofa', '🛏': 'bed', '🍳': 'egg-fried', '☕': 'coffee', '🌱': 'sprout', '🪴': 'flower-2', '🚗': 'car', '🧺': 'washing-machine', '🖨': 'printer', '📻': 'radio', '➕': 'plus', '⬆': 'arrow-up', '◻': 'square', '👋': 'hand', '🧭': 'compass', '🗓': 'calendar-range', '🏖': 'umbrella', '🧩': 'puzzle', '🗂': 'folders', '🎚': 'sliders-vertical', '🔉': 'volume-1', '⏩': 'fast-forward', '🔀': 'shuffle', '📂': 'folder-open', '📽': 'projector', '🎶': 'music-2', '🎹': 'piano', '🎨': 'palette', '🗑': 'trash-2' };
 const EMOJI_RE = new RegExp('(?<!\\u200D)(' + Object.keys(EMOJI_ICON).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\uFE0F?(?![\\u{1F3FB}-\\u{1F3FF}\\u200D\\p{M}])', 'gu');
-const emo = (e, cls = '') => { const n = EMOJI_ICON[String(e == null ? '' : e).replace(/\uFE0F/g, '').trim()]; return n ? icon(n, cls) : document.createTextNode(e == null ? '' : String(e)); };
+const emo = (e, cls = '') => { const n = EMOJI_ICON[String(e == null ? '' : e).replace(/\uFE0F/g, '').trim()]; return n ? (window.PhoneBoxLucide?.emoji(e, cls) || icon(n, cls)) : document.createTextNode(e == null ? '' : String(e)); };
 // A text with its known emoji swapped for inline icons (a DocumentFragment).
-const rich = (text) => {
+const emojiRich = (text) => {
   const frag = document.createDocumentFragment(), s = String(text == null ? '' : text);
   let last = 0, m;
   EMOJI_RE.lastIndex = 0;
   while ((m = EMOJI_RE.exec(s))) {
     if (m.index > last) frag.append(s.slice(last, m.index));
-    frag.append(icon(EMOJI_ICON[m[1]], 'm'));
+    frag.append(window.PhoneBoxLucide?.emoji(m[1], 'm') || icon(EMOJI_ICON[m[1]], 'm'));
     last = m.index + m[0].length;
   }
   if (last < s.length) frag.append(s.slice(last));
   return frag;
 };
+const rich = (text) => window.PhoneBoxLucide ? window.PhoneBoxLucide.rich(text, emojiRich) : emojiRich(text);
 // The same text without those emoji, for places that cannot hold an icon (<option>, title tooltips).
 const plain = (text) => String(text == null ? '' : text).replace(EMOJI_RE, '').replace(/\s+/g, ' ').trim();
 
@@ -1768,10 +1779,11 @@ function renderPageEditor() {
   const pbDim = pb?.dim ?? 45;
   const pbOutput = h('output', { style: { fontVariantNumeric: 'tabular-nums' } }, pbDim + '%');
   const pbRange = h('input', { type: 'range', min: 0, max: 90, step: 5, value: pbDim, 'aria-label': t('s.js.photoBgDim'), style: { flex: '1', minWidth: '120px' }, oninput: (e) => { p.photoBg.dim = Number(e.target.value); pbOutput.textContent = e.target.value + '%'; changed(); } });
+  const pageIcon = h('input', { type: 'text', class: 'icon-input', value: p.icon || '', maxlength: 128, title: 'Icon', 'aria-label': 'Icon', oninput: (e) => { p.icon = e.target.value; changed(); renderTabsOnly(); } });
   $('peHead').replaceChildren(
     h('div', { class: 'card' },
       h('div', { class: 'row', style: { gap: '10px' } },
-        h('input', { type: 'text', class: 'icon-input', value: p.icon || '', maxlength: 8, title: 'Icon', 'aria-label': 'Icon', oninput: (e) => { p.icon = e.target.value; changed(); renderTabsOnly(); } }),
+        pageIcon,
         h('input', { type: 'text', value: p.title || '', placeholder: t('s.js.pageName'), 'aria-label': t('s.js.pageName'), style: { flex: '1', fontSize: '16px', fontWeight: '600' }, oninput: (e) => { p.title = e.target.value; changed(); renderTabsOnly(); } }),
         h('label', { class: 'check', title: t('s.js.showOnPhone') }, h('label', { class: 'switch' },
           h('input', { type: 'checkbox', checked: p.enabled !== false, onchange: (e) => {
@@ -1780,6 +1792,7 @@ function renderPageEditor() {
           } }), h('span')), t('s.js.shown')),
         h('button', { class: 'icon-btn', title: t('s.js.moveEarlier'), disabled: selPage === 0, onclick: () => move(-1) }, icon('chevron-up')),
         h('button', { class: 'icon-btn', title: t('s.js.moveLater'), disabled: selPage === cfg.pages.length - 1, onclick: () => move(1) }, icon('chevron-down'))),
+      lucidePicker(pageIcon),
       h('div', { class: 'row', style: { gap: '6px', marginTop: '10px' } },
         h('button', { class: 'btn sm', onclick: () => openTemplates(selPage) }, t('s.js.replaceTpl')),
         h('button', { class: 'btn sm', onclick: () => { const c = JSON.parse(JSON.stringify(p)); c.id = ''; c.title += t('s.js.dupPageSuffix'); cfg.pages.splice(selPage + 1, 0, c); selPage++; renderPages(); changed(); } }, t('s.js.dupPage')),
@@ -3829,6 +3842,32 @@ function addShortcut() {
   setTimeout(() => document.querySelector('#editor input')?.select(), 0);
 }
 
+// A bounded page of glyphs keeps the editor responsive even with the full offline catalog.
+function lucidePicker(input) {
+  const catalog = window.PhoneBoxLucide;
+  const warning = h('span', { class: 'hint lucide-warning', role: 'status' });
+  const validate = () => { const value = input.value.trim(); warning.textContent = value.startsWith('lucide:') && !catalog?.make(value) ? t('s.noResults') + ': ' + value : ''; };
+  input.addEventListener('input', validate); validate();
+  if (!catalog) return warning;
+  let page = 0;
+  const search = h('input', { class: 'lucide-search', type: 'search', placeholder: t('s.weather.searchBtn') + ' · Lucide', 'aria-label': t('s.weather.searchBtn') + ' · Lucide' });
+  const results = h('div', { class: 'lucide-results' });
+  const count = h('span', { class: 'hint', role: 'status' });
+  const previous = h('button', { class: 'btn sm', type: 'button', onclick: () => { page--; render(); } }, t('s.js.earlier'));
+  const next = h('button', { class: 'btn sm', type: 'button', onclick: () => { page++; render(); } }, t('s.js.later'));
+  function render() {
+    const query = search.value.trim().toLowerCase(); const matches = catalog.names.filter(name => name.includes(query));
+    const pages = Math.max(1, Math.ceil(matches.length / 60)); page = Math.max(0, Math.min(page, pages - 1));
+    results.replaceChildren(...matches.slice(page * 60, page * 60 + 60).map(name => h('button', { type: 'button', title: name, 'aria-label': name,
+      onclick: () => { input.value = 'lucide:' + name; input.dispatchEvent(new Event('input', { bubbles: true })); } }, catalog.make(name))));
+    previous.disabled = page === 0; next.disabled = page >= pages - 1; count.textContent = `${matches.length} · ${page + 1}/${pages}`;
+  }
+  search.oninput = () => { page = 0; render(); };
+  const details = h('details', { class: 'lucide-picker' }, h('summary', {}, t('s.ha.iconTitle') + ' · Lucide'), search, results, h('div', { class: 'row' }, previous, next, count));
+  details.addEventListener('toggle', () => { if (details.open && !results.childNodes.length) render(); });
+  return h('div', {}, warning, details);
+}
+
 function renderEditor() {
   const ed = $('editor');
   ed.textContent = '';
@@ -3840,7 +3879,7 @@ function renderEditor() {
     h('input', { type: 'text', class: key === 'label' ? '' : 'technical-input', value: s[key] ?? '', placeholder: ph, oninput: (e) => upd(key, e.target.value) }),
     hint ? h('span', { class: 'hint' }, hint) : null);
 
-  const iconIn = h('input', { type: 'text', class: 'icon-input', value: s.icon || '', maxlength: 8, oninput: (e) => upd('icon', e.target.value) });
+  const iconIn = h('input', { type: 'text', class: 'icon-input', value: s.icon || '', maxlength: 128, oninput: (e) => upd('icon', e.target.value) });
   const colorIn = h('input', { type: 'color', value: s.color || '#6b7280', oninput: (e) => { upd('color', e.target.value); markSwatch(); } });
   const sw = h('div', { class: 'swatches' }, ...COLORS.map((c) => h('button', { title: c, style: { background: c }, 'data-c': c,
     onclick: () => { colorIn.value = c; upd('color', c); markSwatch(); } })));
@@ -3862,6 +3901,7 @@ function renderEditor() {
       h('div', {},
         text('label', t('s.k.label'), t('s.k.labelHint')),
         h('div', { class: 'field' }, h('label', {}, t('s.z.iconEmoji')), h('div', { class: 'row' }, iconIn),
+          lucidePicker(iconIn),
           h('div', { class: 'emojis' }, ...EMOJIS.map((em) => h('button', { 'data-emoji': em, title: em, 'aria-label': em, onclick: () => { iconIn.value = em; upd('icon', em); } }, rich(em))))),
         customIconField(s),
         iconSizeField(s, upd),
@@ -4616,8 +4656,8 @@ function bindLanguage() {
     if (typeof queuePreview === 'function') queuePreview();
     changed();
   };
-  if ($('langSel')) $('langSel').onchange = (e) => onPick(e.target.value);
-  if ($('displayLangSel')) $('displayLangSel').onchange = (e) => onPick(e.target.value);
+  if ($('langSel')) { $('langSel').onchange = (e) => onPick(e.target.value); $('langSel').disabled = false; }
+  if ($('displayLangSel')) { $('displayLangSel').onchange = (e) => onPick(e.target.value); $('displayLangSel').disabled = false; }
 }
 
 function bindForm() {
