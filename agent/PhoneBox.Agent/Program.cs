@@ -475,6 +475,8 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     if (proposed?.Glucose?.NightscoutToken is { Length: > 0 } glucoseToken && !NightscoutSource.IsAccessToken(glucoseToken.Trim()))
         return Results.BadRequest(new { error = "Enter a Nightscout subject access token; API_SECRET is not accepted" });
+    if (proposed?.Glucose?.LumoseApiKey is { Length: > 0 } lumoseKey && !LumoseSource.ValidKey(lumoseKey.Trim()))
+        return Results.BadRequest(new { error = "Enter a valid Lumose API key" });
     if (proposed?.Steam is { } steam)
     {
         steam.SteamId = string.IsNullOrWhiteSpace(steam.SteamId) ? null : steam.SteamId.Trim();
