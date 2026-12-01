@@ -442,7 +442,6 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("media-remote") || type.equals("media-seek")) limitation = "sem seletor de player no tablet; configure no PC";
         else if ((type.equals("quotas") || type.equals("codexbar")) && options.optBoolean("showOverview")) limitation = "cartão de visão geral";
         else if (type.equals("sessions")) limitation = "painel de detalhes e conversa ao tocar";
-        else if (type.equals("github")) limitation = "abrir pull requests no PC";
         else if (type.equals("obs") || type.equals("obs-recording") || type.equals("obs-scenes")) limitation = "controles avançados do OBS";
         else if (type.equals("shortcuts") || type.equals("button")) limitation = "pressão longa e estados";
         else if (type.equals("timer") || type.equals("pomodoro")) limitation = "alarme em outras páginas";
