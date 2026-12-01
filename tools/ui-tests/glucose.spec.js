@@ -33,3 +33,17 @@ test('glucose converts to mmol/L and supports hiding extras', async ({page}) => 
   await expect(page.locator('.w-glucose .glucose-detail')).toContainText('mmol/L');
   await expect(page.locator('.w-glucose .glucose-chip')).toHaveCount(0);
 });
+test('small, medium and large cards progressively show details', async ({page}) => {
+  await start(page);
+  const card = page.locator('.w-glucose');
+  await card.evaluate(e => { e.style.height = '100px'; });
+  await expect(card.locator('.glucose-value')).toBeVisible();
+  await expect(card.locator('.glucose-chart')).toBeHidden();
+  await expect(card.locator('.glucose-extra')).toBeHidden();
+  await card.evaluate(e => { e.style.height = '200px'; });
+  await expect(card.locator('.glucose-chart')).toBeVisible();
+  await expect(card.locator('.glucose-extra')).toBeHidden();
+  await card.evaluate(e => { e.style.height = '320px'; });
+  await expect(card.locator('.glucose-chart')).toBeVisible();
+  await expect(card.locator('.glucose-extra')).toBeVisible();
+});
