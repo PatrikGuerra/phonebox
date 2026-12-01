@@ -501,6 +501,19 @@ class BridgeTest(unittest.TestCase):
             weather._fetch((1, 2, "Cidade"))
         self.assertIsNone(weather.value["high"])
 
+    def test_glucose_snapshot_is_bounded_and_redacts_unknown_fields(self):
+        raw = {"now":{"value":130,"time":1700000000000,"direction":"Flat","delta":5,"token":"SECRET"},
+               "history":[{"t":1700000000000,"v":120,"secret":"SECRET"}]*300,
+               "targets":{"low":70,"high":180}, "timeInRange":{"in":80,"samples":250},
+               "iob":1.2,"cob":12,"errors":["SECRET"],"token":"SECRET"}
+        result = bridge.glucose_snapshot(raw)
+        self.assertEqual(result["now"]["value"], 130)
+        self.assertEqual(len(result["history"]), 288)
+        self.assertNotIn("SECRET", json.dumps(result))
+        self.assertTrue(result["error"])
+        self.assertIsNone(bridge.glucose_snapshot({"now":{"value":True,"time":123}})["now"])
+        self.assertIsNone(bridge.glucose_snapshot({"now":{"value":float("nan"),"time":123}})["now"])
+
     def test_weather_rejects_invalid_coordinates(self):
         weather = bridge.Weather()
         with patch("bridge.threading.Thread") as thread:
