@@ -4,6 +4,8 @@ O [Vikunja](https://vikunja.io) é um app de tarefas que você mesmo hospeda. Es
 
 Hoje o PhoneBox não tem nada do Vikunja.
 
+**Estado (30/11/2026):** as 3 fases estão feitas na branch `legacy-android-2-3`. Decisões tomadas sem resposta às dúvidas abaixo: aceita Vikunja 1.0 e mais antigo (cai para `tasks/all`), rede local ou internet, mostra todas as tarefas por padrão, e marcar feita fica desligado até ligar a opção `control` no widget. Testado com um servidor Vikunja falso (`/api/v1/tasks`, `/projects`, `/tasks/{id}`), na prévia web e no tablet. Falta testar com um Vikunja de verdade. As traduções existem só em inglês e pt-BR; o teste `i18n-coverage.spec.js` vai pedir os outros idiomas.
+
 ## O que já existe e serve de base
 
 | Parte | Modelo no PhoneBox | Por quê |

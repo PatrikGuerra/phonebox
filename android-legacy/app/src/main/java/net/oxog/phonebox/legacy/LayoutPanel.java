@@ -1071,7 +1071,7 @@ final class LayoutPanel extends LinearLayout {
                 if (until != Long.MAX_VALUE && (t.isNull("due") || t.optLong("due") >= until)) continue;
                 list.add(t); }
             String key = list.toString() + canDone + vkArmed + now / 60000 + (vk == null ? "-" : vk.optString("error") + vk.optBoolean("configured")) + box.getHeight(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
-            String title = options.has("title") && !options.isNull("title") ? options.optString("title") : "Vikunja"; if (title.length() > 0) skyHeader(title, 0xff818cf8);
+            String title = options.has("title") && !options.isNull("title") ? options.optString("title") : "Vikunja"; if (caption.getContentDescription() == null) caption.setVisibility(GONE); if (title.length() > 0) skyHeader(title, 0xff818cf8);
             if (vk == null || vk.length() == 0) { content.addView(pageText("Carregando...", 13, 0xff91a8be, false)); return; }
             if (list.isEmpty()) { String err = vk.isNull("error") ? "" : vk.optString("error"); content.addView(pageText(!vk.optBoolean("configured") ? "Configure o Vikunja em Configurações › Geral" : err.length() > 0 && vk.isNull("updated") ? err : "Nenhuma tarefa aberta", 13, 0xff91a8be, false)); return; }
             String[] dots = VK_PRIORITY.split(",");
