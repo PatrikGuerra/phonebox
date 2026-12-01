@@ -106,6 +106,10 @@ A parte **comum** é feita pelo primeiro plano a ser executado. O segundo plano 
 | Desenho no tablet | `android-legacy/app/src/main/java/net/oxog/phonebox/legacy/LayoutPanel.java`: `type.equals("glucose")` | comum |
 | Documentação | `docs/GLUCOSE.md` (novo) e `PRIVACY.md` | comum + Nightscout |
 
+## Situação da implementação
+
+Agente, configuração, widget web, ponte e renderizador Android legado implementados na branch `feature/nightscout-glucose`. Os testes usam exclusivamente respostas simuladas. O APK de depuração foi compilado localmente, mas ainda não foi comparado no tablet: o GitHub Actions está desabilitado no fork e a assinatura da instalação existente não está disponível localmente. Uma instância real também não foi validada. Veja [GLUCOSE.md](GLUCOSE.md) para configuração, privacidade e limitações.
+
 ## Etapas
 
 1. **Verificar a API.** Com um Nightscout de teste, criar o token `readable` e chamar as três rotas. Guardar as respostas como JSON de exemplo para os testes.

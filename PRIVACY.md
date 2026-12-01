@@ -8,6 +8,7 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
 
 ## What stays on your devices
 
+- **Nightscout glucose**: the server address and subject access token are stored in `config.json` on the computer. The token is write-only in settings and is never sent to the panel or tablet. Glucose readings are held in memory and sent to paired devices when the widget is enabled. The configured Nightscout server receives requests with the token in the URL, which its server or intermediaries may log. HTTPS is required except for local addresses; local HTTP exposes the token and readings to the network. See [glucose documentation](docs/GLUCOSE.md).
 - **Settings and layouts**: `config.json` in `%APPDATA%\PhoneBox` (Windows), `~/.config/PhoneBox` (Linux) or
   `~/Library/Application Support/PhoneBox` (macOS), plus `data.json` (pushed values and notifications) next to it.
   On macOS and Linux these files are readable only by your user (0600).
