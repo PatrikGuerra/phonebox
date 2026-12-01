@@ -2,7 +2,7 @@
 
 Este documento é um roteiro de trabalho completo. Ele foi escrito para que outra pessoa ou outra IA, sem contexto anterior, consiga continuar a migração dos widgets do PhoneBox para o tablet Android 2.3 sozinha.
 
-Estado de referência: 30/11/2026, branch `legacy-android-2-3` do fork `PatrikGuerra/phonebox`, commit `f0a96f0`. Todos os commits citados estão nessa branch. Widgets que já estão na tabela 5.1 aparecem também nas ondas da seção 6 só como referência: não refaça.
+Estado de referência: 01/12/2026, branch `legacy-android-2-3` do fork `PatrikGuerra/phonebox`, commit `d6a18a7`. Todos os commits citados estão nessa branch. Widgets que já estão na tabela 5.1 aparecem também nas ondas da seção 6 só como referência: não refaça.
 
 ## 1. O que é o projeto
 
@@ -197,7 +197,7 @@ O original tem 81 widgets (`grep "^W\." widgets/*.js`; `codexbar` é `W.quotas`)
 
 | Grupo | Quantos | Significado |
 |---|---|---|
-| Igual ao original | 33 | desenho nativo conferido com o preview |
+| Igual ao original | 33 | desenho nativo conferido com o preview (mais 2 novos: `vikunja` e `glucose`) |
 | Só texto | 17 | o tablet mostra os dados, mas como texto simples |
 | Não existe | 31 | o tablet mostra "Widget ainda não adaptado" |
 
@@ -227,9 +227,20 @@ O original tem 81 widgets (`grep "^W\." widgets/*.js`; `codexbar` é `W.quotas`)
 | `quotas`, `codexbar` | `da5a6e1` | cartão `showOverview` e grade compacta para 4 ou mais limites; conferir com limites reais (o PC de teste não manda nenhum) |
 | `quotaring` | `da5a6e1` | conferir com limites reais |
 | `vikunja` (novo, não existe no original) | `8a0207d`, `c6a09ab`, `e8ec949` | conferir com um Vikunja de verdade; textos só em inglês e pt-BR |
-
-Também entrou o aviso de página (`1bc3ce0`, `537a004`): ao trocar de página, um balão desce do topo com o ícone e o nome dela por 1,5 s.
+| `glucose` (novo, Nightscout e Lumose) | PRs [#1](https://github.com/PatrikGuerra/phonebox/pull/1) `b41d82c` e [#2](https://github.com/PatrikGuerra/phonebox/pull/2) `7d614d3` | conferir com um Nightscout e um Lumose de verdade; textos só em inglês e pt-BR |
 | `shortcuts`, `html`, `trackpad`, `stack`, `pagebuttons` | antes desta revisão | revisar o desenho (onda 4) |
+
+### 5.2 Painel e editor
+
+| Mudança | Commit | Estado |
+|---|---|---|
+| Aviso de página: ao trocar, um balão desce do topo com ícone e nome por 1,5 s | `1bc3ce0`, `537a004` | feito |
+| Seletor de páginas do próprio app (grade de blocos, atual em destaque), no lugar da janela do Android | `9b5bb1c`, `a2110b7` | feito, conferido no tablet |
+| Ícones Lucide iguais no editor, no painel web e no tablet; seletor de ícones com busca | PR [#3](https://github.com/PatrikGuerra/phonebox/pull/3) `b9c6c50` | feito |
+| Avisos de notificação do webhook aparecem no tablet | PR [#3](https://github.com/PatrikGuerra/phonebox/pull/3) `59f224b` | feito |
+| Editor: navegação e canvas preservados | `d6a18a7` | feito |
+
+Falta traduzir os textos do `vikunja` e do `glucose` para os outros 22 idiomas. Sem isso, 3 testes de `tools/ui-tests/i18n-coverage.spec.js` falham.
 
 ## 6. Roteiro por widget
 
@@ -239,8 +250,10 @@ Os 10 itens anteriores (`worldclock`, `gauge`, `topprocs`, `countdown`, `progres
 
 | # | Item | Por quê |
 |---|---|---|
-| — | `quotas`: cartão `showOverview` e grade compacta | únicas partes do original que faltam nas cotas |
-| — | dividir o `LayoutPanel.java`, segunda parte | seção 8 |
+| 1 | traduzir `vikunja` e `glucose` nos 22 idiomas | 3 testes de tradução falham hoje |
+| 2 | `quotas`: cartão `showOverview` e grade compacta | únicas partes do original que faltam nas cotas |
+| 3 | dividir o `LayoutPanel.java`, segunda parte | seção 8 |
+| 4 | onda 3 em diante | widgets ainda só em texto ou sem desenho |
 
 Cada item abaixo é uma tarefa. Para todas vale a lista de aceite da seção 7.
 
@@ -327,7 +340,7 @@ A ponte busca com cache (`Environment` serve de modelo), no máximo a cada 5–3
 | `exchange` | `web.js:115` | Pares de moedas com taxa. |
 | `hackernews` | `web.js:6` | Títulos e pontos; tocar abre no PC (`/api/feeds/open`). |
 | `feeds` | `web.js:45` | Itens de RSS; tocar abre no PC. |
-| `glucose` (novo) | `glucose.js` | PRs [#1](https://github.com/PatrikGuerra/phonebox/pull/1) (Nightscout) e [#2](https://github.com/PatrikGuerra/phonebox/pull/2) (Lumose) trazem o widget com desenho nativo no tablet (`GlucoseChart.java`). |
+| `glucose` (novo) | `glucose.js` | Feito: ver 5.1. |
 
 ### Onda 9: ações no PC
 
