@@ -71,6 +71,39 @@ def quota_provider(p):
     return out
 
 
+def glucose_snapshot(raw):
+    """Bounded glucose data only; never pass through credentials or unknown fields."""
+    if not isinstance(raw, dict): return {}
+    def number(value, low, high):
+        return value if type(value) in (int, float) and math.isfinite(value) and low <= value <= high else None
+    now = raw.get("now") if isinstance(raw.get("now"), dict) else {}
+    value, stamp = number(now.get("value"), 20, 1000), number(now.get("time"), 1, 4102444800000)
+    reading = None
+    if value is not None and stamp is not None:
+        direction = now.get("direction") if now.get("direction") in ("DoubleUp", "SingleUp", "FortyFiveUp", "Flat", "FortyFiveDown", "SingleDown", "DoubleDown") else None
+        reading = {"value": value, "time": stamp, "direction": direction, "delta": number(now.get("delta"), -980, 980)}
+    points = []
+    history = raw.get("history") if isinstance(raw.get("history"), list) else []
+    for point in history[-288:]:
+        if not isinstance(point, dict): continue
+        t, v = number(point.get("t"), 1, 4102444800000), number(point.get("v"), 20, 1000)
+        if t is not None and v is not None: points.append({"t": t, "v": v})
+    target = raw.get("targets") if isinstance(raw.get("targets"), dict) else {}
+    low, high = number(target.get("low"), 20, 1000), number(target.get("high"), 20, 1000)
+    if low is None or high is None or low >= high: low, high = 70, 180
+    tir = raw.get("timeInRange") if isinstance(raw.get("timeInRange"), dict) else {}
+    pct = number(tir.get("in"), 0, 100); samples = number(tir.get("samples"), 1, 288)
+    pump = raw.get("pump") if isinstance(raw.get("pump"), dict) else {}
+    extras = raw.get("extras") if isinstance(raw.get("extras"), dict) else {}
+    text = lambda x: x[:32] if isinstance(x, str) else None
+    return {"now": reading, "history": points, "targets": {"low": low, "high": high},
+            "timeInRange": {"in": pct, "samples": samples} if pct is not None and samples is not None else None,
+            "iob": number(raw.get("iob"), 0, 1000), "cob": number(raw.get("cob"), 0, 10000),
+            "pump": {"reservoir": number(pump.get("reservoir"), 0, 10000), "battery": number(pump.get("battery"), 0, 100)},
+            "loop": text(raw.get("loop")), "extras": {"sensorAge": text(extras.get("sensorAge")), "cannulaAge": text(extras.get("cannulaAge"))},
+            "error": bool(raw.get("errors"))}
+
+
 def vikunja_tasks(raw, limit=40):
     """Open Vikunja tasks for the tablet: the fields the widget draws, cut like the calendar events."""
     tasks = []
@@ -615,6 +648,7 @@ class SnapshotCollector:
         raw_calendar = optional("/api/calendar", {}) if wants({"calendar", "agenda", "nextup"}) else {}
         calendar = {"events": calendar_events(raw_calendar), "updated": raw_calendar.get("updated"), "errors": len(raw_calendar.get("errors") or [])} if raw_calendar else {}
         vikunja = vikunja_tasks(self.panel_data.get("vikunja", "/api/vikunja", 10)) if wants({"vikunja"}) else {}
+        glucose = glucose_snapshot(self.panel_data.get("glucose", "/api/glucose", 60)) if wants({"glucose"}) else {}
         if vikunja: controls["vikunja"] = {"canDone": vikunja["canDone"], "ids": [t["id"] for t in vikunja["tasks"]]}
         raw_obs = optional("/api/controls/obs", {}) if wants({"obs", "obs-recording", "obs-scenes"}) else {}
         obs = {"connected": bool(raw_obs.get("connected")), "scenes": [s for s in raw_obs.get("scenes", [])[:50] if isinstance(s, str) and len(s) <= 256]}
@@ -642,7 +676,7 @@ class SnapshotCollector:
         sun = self.environment.update(config, "sun") if wants({"sun"}) else None
         air = self.environment.update(config, "air") if wants({"air"}) else None
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "host": state.get("host"), "update": state.get("update"), "media": media, "mediaArt": art, "shortcuts": shortcuts,
-                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media", "volume"}) else None, "processes": processes, "procsSummary": procs_summary, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "vikunja": vikunja, "obs": obs, "weather": self.weather.value,
+                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media", "volume"}) else None, "processes": processes, "procsSummary": procs_summary, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "vikunja": vikunja, "glucose": glucose, "obs": obs, "weather": self.weather.value,
                    "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:], "batteries": batteries, "sun": sun, "air": air,
                    "htmlPush": html_push, "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,
                    "meetingObs": state.get("obs") if wants({"meeting-status", "onair"}) else None,

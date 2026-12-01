@@ -374,6 +374,7 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("gauge")) allowed = ",metric,";
         else if (type.equals("topprocs")) allowed = ",sort,";
         else if (type.equals("vikunja")) allowed = ",title,project,due,limit,control,";
+        else if (type.equals("glucose")) allowed = ",title,units,low,high,hours,showExtras,";
         else if (type.equals("quotas") || type.equals("codexbar")) allowed = ",providers,rotate,pageSize,rotateInterval,"; // showOverview is not drawn yet
         else if (type.equals("quotaring")) allowed = ",provider,limit,";
         else if (type.equals("gpu")) allowed = ",adapter,";
@@ -551,6 +552,7 @@ final class LayoutPanel extends LinearLayout {
         final LinearLayout box, content;
         final TextView caption, body;
         Spark spark; TextView statSub;
+        TextView glucoseValue, glucoseDetail, glucoseExtras; GlucoseChart glucoseChart;
         String contentKey = "";
         HistoryChart chart;
         JSONArray chartMetrics;
@@ -634,6 +636,7 @@ final class LayoutPanel extends LinearLayout {
                 content.removeView(body); chartSub = skyHeader("Memória", colors.get("title", metricColor("ram")));
                 metersList = new LinearLayout(activity); metersList.setOrientation(VERTICAL); LayoutParams listSpace = new LayoutParams(-1, 0, 1); listSpace.topMargin = activity.dp(8); content.addView(metersList, listSpace);
             }
+            if (type.equals("glucose")) initGlucose(scale);
             if (type.equals("clock")) initClock(scale);
             if (type.equals("analog")) { content.removeView(body); if (caption.getContentDescription() == null) caption.setVisibility(GONE); content.addView(new AnalogClock(options), new LayoutParams(-1, 0, 1));
                 String label = options.optString("label", "").trim(); if (label.length() > 0) { TextView l = pageText(label.toUpperCase(java.util.Locale.getDefault()), 13, 0xff91a8be, true); l.setGravity(Gravity.CENTER_HORIZONTAL); content.addView(l, new LayoutParams(-1, -2)); } }
@@ -1323,10 +1326,41 @@ final class LayoutPanel extends LinearLayout {
         }
         void saveTimer() { activity.getSharedPreferences("widgets", 0).edit().putLong(timerKey() + ":end", timerUntil).putInt(timerKey() + ":left", timerSeconds).commit(); }
         void saveStopwatch() { activity.getSharedPreferences("widgets", 0).edit().putLong(timerKey() + ":start", stopwatchStart).putLong(timerKey() + ":elapsed", stopwatchElapsed).commit(); }
+        void initGlucose(float scale) {
+            content.removeAllViews();
+            boolean compact = widget.optInt("h", 1) <= 1;
+            if (compact && caption.getContentDescription() == null) caption.setVisibility(GONE);
+            glucoseValue = pageText("--", 30, colors.get("text", 0xffedf5ff), true); glucoseValue.setTextSize((compact ? 22 : 30) * scale); content.addView(glucoseValue);
+            glucoseDetail = pageText("Glicose indisponível", 11, 0xff91a8be, false); content.addView(glucoseDetail);
+            if (widget.optInt("h", 1) >= 2) { glucoseChart = new GlucoseChart(activity); content.addView(glucoseChart, new LayoutParams(-1, activity.dp(50))); }
+            if (widget.optInt("h", 1) >= 3 && options.optBoolean("showExtras", true)) { glucoseExtras = pageText("", 11, 0xff91a8be, false); content.addView(glucoseExtras); }
+        }
+        String glucoseNumber(double value) { return options.optString("units", "mg/dL").equals("mmol/L") ? String.format(java.util.Locale.US, "%.1f", value / 18) : String.format(java.util.Locale.US, "%.0f", value); }
+        void renderGlucose(JSONObject data) {
+            JSONObject g = data.optJSONObject("glucose"), reading = g == null ? null : g.optJSONObject("now");
+            if (reading == null || reading.isNull("value") || reading.optLong("time", 0) <= 0) { glucoseValue.setText("--"); glucoseValue.setTextColor(0xff9aa3ab); glucoseDetail.setText("Glicose indisponível"); if (glucoseChart != null) glucoseChart.update(null, 0, 3, 70, 180); if (glucoseExtras != null) glucoseExtras.setText(""); return; }
+            double value = reading.optDouble("value", Double.NaN); long stamp = reading.optLong("time", 0), current = nowMillis();
+            if (Double.isNaN(value) || stamp > current + 300000) { glucoseValue.setText("--"); glucoseDetail.setText("Glicose indisponível"); return; }
+            JSONObject target = g.optJSONObject("targets"); double low = options.optDouble("low", target == null ? 70 : target.optDouble("low", 70)); double high = options.optDouble("high", target == null ? 180 : target.optDouble("high", 180));
+            if (Double.isNaN(low) || Double.isNaN(high) || low < 20 || high > 1000 || low >= high) { low = 70; high = 180; }
+            long age = Math.max(0, (current - stamp) / 60000); boolean stale = age >= 15;
+            String direction = reading.optString("direction", ""); String arrow = direction.equals("DoubleUp") ? "↑↑" : direction.equals("SingleUp") ? "↑" : direction.equals("FortyFiveUp") ? "↗" : direction.equals("Flat") ? "→" : direction.equals("FortyFiveDown") ? "↘" : direction.equals("SingleDown") ? "↓" : direction.equals("DoubleDown") ? "↓↓" : "";
+            String valueText = glucoseNumber(value); android.text.SpannableString metric = new android.text.SpannableString(valueText + "  " + arrow);
+            if (arrow.length() > 0) metric.setSpan(new android.text.style.ForegroundColorSpan(stale ? 0xff9aa3ab : 0xffb8c6d4), valueText.length(), metric.length(), 0);
+            glucoseValue.setText(metric); glucoseValue.setTextColor(stale ? 0xff9aa3ab : value < low ? 0xfffb7185 : value > high ? 0xffffbe68 : 0xff54dfbd);
+            double change = reading.optDouble("delta", Double.NaN); String delta = Double.isNaN(change) ? "--" : (change > 0 ? "+" : "") + glucoseNumber(change);
+            glucoseDetail.setText(options.optString("units", "mg/dL") + " · " + delta + " · há " + age + " min" + (stale ? " · leitura antiga" : "") + (g.optBoolean("error") ? " · falha de conexão" : ""));
+            if (glucoseChart != null) glucoseChart.update(g.optJSONArray("history"), current, Math.max(1, Math.min(6, options.optInt("hours", 3))), low, high);
+            if (glucoseExtras != null) { StringBuilder out = new StringBuilder();
+                if (!g.isNull("iob")) out.append("IOB ").append(g.optString("iob")).append(" U  "); if (!g.isNull("cob")) out.append("COB ").append(g.optString("cob")).append(" g  ");
+                JSONObject tir = g.optJSONObject("timeInRange"); if (tir != null && !tir.isNull("in")) out.append("Na faixa do servidor estimada (24h): ").append(Math.round(tir.optDouble("in"))).append("% (").append(tir.optString("samples")).append(" leituras)  ");
+                JSONObject pump = g.optJSONObject("pump"); if (pump != null) { if (!pump.isNull("reservoir")) out.append("Reservatório ").append(pump.optString("reservoir")).append(" U  "); if (!pump.isNull("battery")) out.append("Bateria ").append(pump.optString("battery")).append("%  "); }
+                if (!g.isNull("loop")) out.append("Loop ").append(g.optString("loop")).append("  "); JSONObject extra = g.optJSONObject("extras"); if (extra != null) { if (!extra.isNull("sensorAge")) out.append("Sensor ").append(extra.optString("sensorAge")).append("  "); if (!extra.isNull("cannulaAge")) out.append("Cânula ").append(extra.optString("cannulaAge")); } glucoseExtras.setText(out.toString()); }
+        }
         void tick() {
             if (type.equals("clock")) { updateClock(); return; }
             if (type.equals("countdown")) { renderCountdown(); return; }
-            if ((type.equals("worldclock") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar") || type.equals("vikunja")) && payload != null) { refresh(payload); return; }
+            if ((type.equals("glucose") || type.equals("worldclock") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar") || type.equals("vikunja")) && payload != null) { refresh(payload); return; }
             if (type.equals("stack")) { int interval = Math.max(0, Math.min(600, options.optInt("interval", 10))); if (!stackPaused && interval > 0 && stackItems != null && stackItems.length() > 1 && android.os.SystemClock.elapsedRealtime() - stackLast >= interval * 1000L) rotateStack(1); if (stackChild != null) stackChild.tick(); return; }
             if (type.equals("stopwatch")) {
                 long seconds = (stopwatchElapsed + (stopwatchStart == 0 ? 0 : android.os.SystemClock.elapsedRealtime() - stopwatchStart)) / 1000;
@@ -1504,6 +1538,7 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("batteries")) { renderBatteries(data); return; }
             else if (type.equals("topprocs")) { renderTopProcs(data); return; }
             else if (type.equals("vikunja")) { renderVikunja(data); return; }
+            else if (type.equals("glucose")) { renderGlucose(data); return; }
             else if (type.equals("stat") || type.equals("gauge") || type.equals("chart")) {
                 String metric = options.optString("metric", "cpu"); if (type.equals("chart")) metric = chartMetrics.optString(0, "");
                 if (!type.equals("chart")) caption.setText(metric.toUpperCase(java.util.Locale.US)); value = metric.length() == 0 ? "Métricas indisponíveis" : metric(pc, gpu, data, metric);

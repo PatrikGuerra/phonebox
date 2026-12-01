@@ -131,6 +131,7 @@ AddMonitor<SessionMonitor>(builder.Services);
 AddMonitor<OpenCodeApprovals>(builder.Services);
 AddMonitor<FeedMonitor>(builder.Services);
 AddMonitor<VikunjaMonitor>(builder.Services);
+AddMonitor<GlucoseMonitor>(builder.Services);
 builder.Services.AddSingleton<PhotoFrame>();
 builder.Services.AddSingleton<CameraFeeds>();
 AddMonitor<GitHubMonitor>(builder.Services);
@@ -441,6 +442,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     // the MQTT password is write-only for everyone, the desktop settings page included: it gets "passwordSet" instead
     MqttConfig.Redact(settings);
     VikunjaMonitor.RedactSettings(settings);
+    GlucoseMonitor.RedactSettings(settings);
     res.Headers["X-Config-Version"] = cfg.Version.ToString();
     return Results.Text(settings.ToJsonString(ConfigStore.WriteOpts), "application/json; charset=utf-8");
 });
@@ -451,6 +453,7 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     using var r = new StreamReader(req.Body);
     long? expected = long.TryParse(req.Headers["X-Config-Version"], out var v) ? v : null; // scripts may leave it out
     var body = await r.ReadToEndAsync();
+    var originalBody = body;
     if (LanPortCollidesWithLocal(body, Port))
         return Results.BadRequest(new { error = $"Wi-Fi port cannot be the same as the local port ({Port})" });
     if (LanKeysShared(body))
@@ -468,6 +471,10 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     // the Vikunja token is write-only too: a save without one keeps it, for the same address
     if (VikunjaMonitor.KeepToken(proposed, cfg.Get().Vikunja))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
+    if (GlucoseMonitor.KeepMissingSection(proposed, cfg.Get().Glucose, originalBody) || GlucoseMonitor.KeepToken(proposed, cfg.Get().Glucose))
+        body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
+    if (proposed?.Glucose?.NightscoutToken is { Length: > 0 } glucoseToken && !NightscoutSource.IsAccessToken(glucoseToken.Trim()))
+        return Results.BadRequest(new { error = "Enter a Nightscout subject access token; API_SECRET is not accepted" });
     if (proposed?.Steam is { } steam)
     {
         steam.SteamId = string.IsNullOrWhiteSpace(steam.SteamId) ? null : steam.SteamId.Trim();
@@ -735,6 +742,15 @@ app.MapPost("/api/vikunja/done", async (long? id, VikunjaMonitor vikunja, Cancel
     (id is { } task ? await vikunja.DoneAsync(task, ct) : "No task id") is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 app.MapPost("/api/vikunja/test", async (VikunjaConfig body, VikunjaMonitor vikunja, CancellationToken ct) =>
     Results.Json(new { result = await vikunja.TestAsync(body, ct) }));
+
+// Glucose readings are sensitive: no credentials or server address leave the agent.
+app.MapGet("/api/glucose", (GlucoseMonitor glucose, HttpResponse response) =>
+{
+    response.Headers.CacheControl = "no-store";
+    return Results.Json(glucose.Snapshot());
+});
+app.MapPost("/api/glucose/test", async (GlucoseConfig body, GlucoseMonitor glucose, CancellationToken ct) =>
+    Results.Json(new { result = await glucose.TestAsync(body, ct) }));
 
 // Docker / Podman containers (Docker widget); start / stop / restart only if a widget allows it.
 app.MapGet("/api/docker", async (DockerMonitor docker, CancellationToken ct) =>

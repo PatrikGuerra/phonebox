@@ -1,5 +1,6 @@
 import { $, API, I18n, LOCALE, PANEL_HEADERS, ago, api, h, haptic, icon, safeFetch, shortDur, sizeCanvas, store, t, tick, toast, tp } from '../main.js';
 import { W } from '../registry.js';
+import './glucose.js';
 import { cached, every, fmtNum, lines, pctSpan, sparkLine } from './helpers.js';
 
 // ---------------------------------------------------------------- the internet

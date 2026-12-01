@@ -720,6 +720,16 @@ nav a.on::before { color: var(--accent); }
         <div class="row"><button class="btn sm" id="vikunjaTest" data-i18n="s.test">Test</button><span class="hint" id="vikunjaState"></span></div>
       </div>
 
+      <div class="card" id="glucoseCard">
+        <h3 data-i18n="s.glucose.title">Glucose · Nightscout</h3>
+        <p class="hint" data-i18n="s.glucose.hint">Read-only access token from Nightscout Admin Tools. Do not use API_SECRET. The address and token stay on this computer; glucose data is sent to paired devices.</p>
+        <div class="grid2">
+          <div class="field"><label data-i18n="s.glucose.address">Nightscout address</label><input type="url" data-bind="glucose.nightscoutUrl" placeholder="https://nightscout.example" spellcheck="false" autocomplete="off"></div>
+          <div class="field"><label data-i18n="s.glucose.token">Read-only token</label><input type="password" data-bind="glucose.nightscoutToken" autocomplete="off"></div>
+        </div>
+        <div class="row"><button class="btn sm" id="glucoseTest" data-i18n="s.test">Test</button><button class="btn sm" id="glucoseClear" data-i18n="s.glucose.clear">Remove token</button><span class="hint" id="glucoseState" role="status"></span></div>
+      </div>
+
       <div class="card" id="mqttCard">
         <h3>MQTT</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="mqtt.enabled" aria-labelledby="mqttEnabledLabel"><span></span></label> <span id="mqttEnabledLabel" data-i18n="s.mqtt.enable">Connect to an MQTT broker</span></div>
@@ -3044,6 +3054,15 @@ $('vikunjaTest').onclick = async () => {
     $('vikunjaState').textContent = r.result;
   } catch (_) { $('vikunjaState').textContent = 'Could not check'; }
 };
+$('glucoseTest').onclick = async () => {
+  $('glucoseState').textContent = '…';
+  try {
+    const g = cfg.glucose || {};
+    const r = await fetch('/api/glucose/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nightscoutUrl: g.nightscoutUrl, nightscoutToken: g.nightscoutToken }) });
+    const result = await r.json(); $('glucoseState').textContent = result.result || t('s.glucose.failed');
+  } catch (_) { $('glucoseState').textContent = t('s.glucose.failed'); }
+};
+$('glucoseClear').onclick = () => { cfg.glucose ||= {}; cfg.glucose.nightscoutToken = ''; changed(); bindForm(); };
 // MQTT: the password is write-only. The page never gets it back, only "passwordSet"; typing one replaces it, and a save
 // without one keeps the stored one. "Remove" sends an empty one.
 function renderMqtt() {
@@ -4607,6 +4626,7 @@ function bindForm() {
     else if (type === 'device-serials' || type === 'stock-symbols') el.value = (Array.isArray(v) ? v : []).join('\n');
     else if (type === 'hour12') el.value = v === true || v === 'true' ? 'true' : v === 'auto' ? 'auto' : 'false';
     else el.value = v ?? '';
+    if (p === 'glucose.nightscoutToken') el.placeholder = cfg.glucose?.tokenSet && cfg.glucose?.nightscoutToken !== '' ? t('s.glucose.saved') : '';
     if (p === 'vikunja.token') el.placeholder = cfg.vikunja?.tokenSet ? t('s.vikunja.tokenSaved') : '';
     el.oninput = el.onchange = () => {
       let val = el.type === 'checkbox' ? el.checked : el.value;
@@ -4617,6 +4637,7 @@ function bindForm() {
       if (type === 'stock-symbols') val = [...new Set(val.toLowerCase().split(/[\n,;]+/).map(s => s.trim()).filter(Boolean))];
       if (type === 'hour12') val = val === 'true' ? true : val === 'auto' ? 'auto' : false;
       if (p === 'adbPath' && val === '') val = null;
+      if (p === 'glucose.nightscoutToken' && val === '') val = undefined;
       if (p === 'vikunja.token' && val === '') val = undefined; // an emptied field keeps the stored token
       setPath(cfg, p, val);
       if (p === 'libreHardwareMonitorPort') renderLhmSetup();
@@ -4773,6 +4794,7 @@ async function loadInfo() {
 // The form reads every section it binds and renders, so a config without one — an older export, or a
 // hand-trimmed paste in Apply JSON — gets the same defaults a fresh load does before anything renders.
 function fillDefaults() {
+  cfg.glucose ??= { source: "nightscout" };
   cfg.libreHardwareMonitorPort ??= 8085;
   cfg.nvidiaSmi ??= true;
   cfg.batteries ??= { corsair: false };
