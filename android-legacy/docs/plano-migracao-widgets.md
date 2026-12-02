@@ -362,9 +362,11 @@ A ponte busca com cache (`Environment` serve de modelo), no máximo a cada 5–3
 | `feeds` | `web.js:45` | Itens de RSS; tocar abre no PC. |
 | `glucose` (novo) | `glucose.js` | Feito: ver 5.1. |
 
-### Onda 9: ações no PC (feita em parte)
+### Onda 9: ações no PC (feita)
 
-Testada no tablet: `command` (saída do comando; um toque executa agora), `rules` (as ativas primeiro; o botão pausa e retoma as regras no agente, confirmado), `chargecare` (bateria do tablet com a faixa da proteção de carga do PC), `pcswitch` (mostra só este PC: o tablet fala por USB com um computador) e `apps` (só um aviso, porque o agente lista apps apenas no macOS). Regras e faixa de carga foram vistas com dados falsos (`PHONEBOX_FIXTURE`), pois este PC não tem regras. **Falta `app-console`**: precisa das teclas e do botão giratório do app em foco, e o agente exige o aparelho cadastrado.
+Testada no tablet: `command` (saída do comando; um toque executa agora), `rules` (as ativas primeiro; o botão pausa e retoma as regras no agente, confirmado), `chargecare` (bateria do tablet com a faixa da proteção de carga do PC), `pcswitch` (mostra só este PC: o tablet fala por USB com um computador) e `apps` (só um aviso, porque o agente lista apps apenas no macOS). Regras e faixa de carga foram vistas com dados falsos (`PHONEBOX_FIXTURE`), pois este PC não tem regras.
+
+`app-console` (feito depois): botões das teclas do perfil do app em foco e um botão giratório (a cada 24 graus de giro vai um clique, até 5 por envio; um toque no centro aperta). A ponte só repassa teclas se o widget tem "Enviar teclas ao computador" ligado e a tecla é do perfil atual. Visto no tablet com um perfil de teste; o envio real de teclas não foi exercitado, pois este PC não tem perfis de console configurados.
 
 | Widget | Fonte | API do agente | O que fazer |
 |---|---|---|---|
