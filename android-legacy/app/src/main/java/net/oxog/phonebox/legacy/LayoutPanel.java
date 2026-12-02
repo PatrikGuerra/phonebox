@@ -402,6 +402,8 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("worldclock")) allowed = ",zones,";
         else if (type.equals("breathe")) allowed = ",pattern,";
         else if (type.equals("hackernews")) allowed = ",";
+        else if (type.equals("apps") || type.equals("pcswitch") || type.equals("command") || type.equals("rules")) allowed = ",title,";
+        else if (type.equals("chargecare")) allowed = ",";
         else if (type.equals("exchange")) allowed = ",base,symbols,";
         else if (type.equals("crypto")) allowed = ",coins,currency,";
         else if (type.equals("stocks")) allowed = ",colours,";
@@ -1561,7 +1563,7 @@ final class LayoutPanel extends LinearLayout {
         void tick() {
             if (type.equals("clock")) { updateClock(); return; }
             if (type.equals("countdown")) { renderCountdown(); return; }
-            if ((type.equals("mqtt") || type.equals("ha") || type.equals("obs") || type.equals("inbox") || type.equals("push") || type.equals("sessions") || type.equals("glucose") || type.equals("worldclock") || type.equals("hackernews") || type.equals("exchange") || type.equals("crypto") || type.equals("stocks") || type.equals("feeds") || type.equals("wordclock") || type.equals("quote") || type.equals("water-intake") || type.equals("meeting-timer") || type.equals("focushistory") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar") || type.equals("vikunja")) && payload != null) { refresh(payload); return; }
+            if ((type.equals("mqtt") || type.equals("ha") || type.equals("obs") || type.equals("inbox") || type.equals("push") || type.equals("sessions") || type.equals("glucose") || type.equals("worldclock") || type.equals("apps") || type.equals("pcswitch") || type.equals("command") || type.equals("rules") || type.equals("chargecare") || type.equals("hackernews") || type.equals("exchange") || type.equals("crypto") || type.equals("stocks") || type.equals("feeds") || type.equals("wordclock") || type.equals("quote") || type.equals("water-intake") || type.equals("meeting-timer") || type.equals("focushistory") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar") || type.equals("vikunja")) && payload != null) { refresh(payload); return; }
             if (type.equals("stack")) { int interval = Math.max(0, Math.min(600, options.optInt("interval", 10))); if (!stackPaused && interval > 0 && stackItems != null && stackItems.length() > 1 && android.os.SystemClock.elapsedRealtime() - stackLast >= interval * 1000L) rotateStack(1); if (stackChild != null) stackChild.tick(); return; }
             if (type.equals("stopwatch")) { tickStopwatch(); return; }
             if (type.equals("timer")) { tickTimer(); return; }
@@ -1772,6 +1774,11 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("volume") || type.equals("audio-mixer") || type.equals("app-volume") || type.equals("device-volume") || type.equals("microphone") || type.equals("audio-inputs") || type.equals("audio-outputs")) { renderAudio(data); return; }
             else if (type.equals("obs")) { renderObsWidget(data); return; }
             else if (type.equals("obs-recording") || type.equals("obs-scenes")) { renderObs(data); return; }
+            else if (type.equals("apps")) { renderApps(data); return; }
+            else if (type.equals("pcswitch")) { renderPcSwitch(data); return; }
+            else if (type.equals("command")) { renderCommand(data); return; }
+            else if (type.equals("rules")) { renderRules(data); return; }
+            else if (type.equals("chargecare")) { renderChargeCare(data); return; }
             else if (type.equals("hackernews")) { renderHackerNews(data); return; }
             else if (type.equals("exchange")) { renderExchange(data); return; }
             else if (type.equals("crypto")) { renderCrypto(data); return; }
@@ -2337,6 +2344,61 @@ final class LayoutPanel extends LinearLayout {
                 if (it.optBoolean("openable")) { row.setClickable(true); row.setOnClickListener(new OnClickListener() { public void onClick(View v) {
                     if (!canOpen) { Toast.makeText(activity, "Ative \"Abrir no PC\" nas opções do widget", Toast.LENGTH_LONG).show(); return; }
                     activity.send("feeds", id, "open", null, null); markFeedRead(id); Toast.makeText(activity, "Abrindo no PC", Toast.LENGTH_SHORT).show(); contentKey = ""; if (payload != null) refresh(payload); } }); } }
+        }
+        // ---- wave 9, after the original's W.command, W.rules, W.chargecare, W.pcswitch and W.apps. The app console is not drawn yet.
+        String hostName(JSONObject data) { Object h = data.opt("host"); return h instanceof JSONObject ? ((JSONObject)h).optString("name", ((JSONObject)h).optString("hostname", "")) : h == null || h == JSONObject.NULL ? "" : String.valueOf(h); }
+        void renderApps(JSONObject data) {
+            String key = "apps" + box.getHeight(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            skyHeader(options.optString("title", "").length() > 0 ? options.optString("title") : "Apps", 0xff38bdf8); content.addView(pageText("A lista de apps só existe no macOS por enquanto", 13, 0xff91a8be, false));
+        }
+        void renderPcSwitch(JSONObject data) {
+            String name = hostName(data); String key = "pcs" + name + box.getHeight(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            if (options.optString("title", "x").length() > 0) skyHeader(options.optString("title", "").length() > 0 ? options.optString("title") : "Computadores", 0xff38bdf8);
+            LinearLayout pc = pill(10, 0x1438bdf8, 0x8038bdf8); pc.setPadding(activity.dp(12), 0, activity.dp(12), 0); LayoutParams ps = new LayoutParams(-1, activity.dp(40)); ps.topMargin = activity.dp(6); content.addView(pc, ps);
+            pc.addView(pageText(name.length() > 0 ? name : "Este computador", 14, 0xffedf5ff, true));
+            content.addView(pageText("Cabo USB conectado: o painel usa este computador", 11, 0xff91a8be, false), new LayoutParams(-1, -2));
+        }
+        // command: the output of a command the PC runs (the agent keeps it fresh); a tap runs it now
+        void renderCommand(JSONObject data) {
+            JSONObject all = data.optJSONObject("commands"), res = all == null ? null : all.optJSONObject(pageId + "/" + widget.optString("id")); long at = res == null ? 0 : res.optLong("at");
+            String key = String.valueOf(res) + nowMillis() / 1000 + box.getHeight(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            skyHeader(options.optString("title", "").length() > 0 ? options.optString("title") : "Comando", 0xff38bdf8);
+            String out = res == null ? "…" : res.optString("output"); if (res != null && out.length() == 0) out = res.optBoolean("running") ? "Executando..." : "Sem saída"; boolean big = res != null && out.length() <= 14 && out.indexOf('\n') < 0 && out.length() > 0;
+            TextView text = pageText(out, big ? 34 : 12, res != null && !res.optBoolean("ok", true) ? 0xfff87171 : 0xffedf5ff, big); text.setTypeface(big ? activity.light() : android.graphics.Typeface.MONOSPACE); if (big) text.setGravity(Gravity.CENTER); content.addView(text, new LayoutParams(-1, 0, 1));
+            if (res != null && at > 0) { TextView foot = pageText((res.optBoolean("running") ? "atualizando · " : "") + shortAge(nowMillis() - at) + (res.optDouble("durationMs") > 0 ? " · " + Math.round(res.optDouble("durationMs")) + " ms" : ""), 11, 0xff91a8be, false); content.addView(foot, new LayoutParams(-1, -2)); }
+            if (!insideStack) box.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send("command", pageId + "/" + widget.optString("id"), "run", null, null); } });
+        }
+        // rules: the PC's automation rules, the ones that hold now first, and a button that pauses them all for an hour
+        void renderRules(JSONObject data) {
+            JSONObject rules = data.optJSONObject("rules"); JSONArray list = rules == null ? null : rules.optJSONArray("list"), active = rules == null ? null : rules.optJSONArray("active"); long until = rules == null || rules.isNull("pausedUntil") ? 0 : rules.optLong("pausedUntil"); final boolean paused = until > nowMillis();
+            float d = activity.getResources().getDisplayMetrics().density; int fit = Math.max(1, (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d - 80) / 34);
+            String key = String.valueOf(rules) + paused + fit; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            LinearLayout head = new LinearLayout(activity); head.setGravity(Gravity.CENTER_VERTICAL); content.addView(head, new LayoutParams(-1, -2));
+            TextView title = pageText((options.optString("title", "").length() > 0 ? options.optString("title") : "Regras").toUpperCase(java.util.Locale.getDefault()), 11, colors.get("title", 0xff22c55e), true); head.addView(title, new LayoutParams(0, -2, 1));
+            if (rules == null) { content.addView(pageText("Carregando...", 13, 0xff91a8be, false)); return; }
+            TextView pause = pageText(paused ? "Retomar" : "Pausar 1 h", 12, 0xffedf5ff, true); pause.setPadding(activity.dp(10), activity.dp(4), activity.dp(10), activity.dp(4)); activity.background(pause, activity.shape(0x14ffffff, 0)); pause.setClickable(true); head.addView(pause);
+            pause.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send("rules", "", paused ? "resume" : "pause", null, null); } });
+            if (list == null || list.length() == 0) { content.addView(pageText("Adicione regras nas configurações do PC", 12, 0xff91a8be, false)); return; }
+            if (paused) { java.text.SimpleDateFormat hm = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()); hm.setTimeZone(hostZone()); content.addView(pageText("Pausadas até " + hm.format(new java.util.Date(until)), 11, 0xfff59e0b, false), new LayoutParams(-1, -2)); }
+            java.util.HashSet<String> on = new java.util.HashSet<String>(); if (active != null) for (int j = 0; j < active.length(); j++) on.add(active.optString(j));
+            ArrayList<JSONObject> sorted = new ArrayList<JSONObject>(), rest = new ArrayList<JSONObject>();
+            for (int i = 0; i < list.length(); i++) { JSONObject r = list.optJSONObject(i); if (r == null) continue; if (on.contains(r.optString("id"))) sorted.add(r); else rest.add(r); }
+            sorted.addAll(rest);
+            for (int i = 0; i < Math.min(fit, sorted.size()); i++) { JSONObject r = sorted.get(i); boolean lit = on.contains(r.optString("id")) && !paused;
+                LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(activity.dp(8), 0, activity.dp(8), 0); activity.background(row, activity.shape(lit ? 0x1a22c55e : 0x09ffffff, 0)); LayoutParams rs = new LayoutParams(-1, activity.dp(30)); rs.topMargin = activity.dp(4); content.addView(row, rs);
+                TextView name = pageText(r.optString("name").length() > 0 ? r.optString("name") : r.optString("when"), 14, lit ? 0xffedf5ff : 0xff91a8be, false); name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END); row.addView(name, new LayoutParams(0, -2, 1));
+                row.addView(dot(lit ? 0xff22c55e : 0xff3f4651, 8)); }
+        }
+        // chargecare: this tablet's battery with the charge guard's band from the PC's settings
+        Ring careRing; TextView careText;
+        void renderChargeCare(JSONObject data) {
+            JSONObject ch = data.optJSONObject("charge"); boolean enabled = ch != null && ch.optBoolean("enabled"); int min = ch == null ? 50 : ch.optInt("min", 50), max = ch == null ? 80 : ch.optInt("max", 80);
+            android.content.Intent b = activity.registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)); if (b == null) return;
+            int level = b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / Math.max(1, b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100)); boolean plugged = b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0; float temp = b.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) / 10f;
+            if (careRing == null) { content.removeAllViews(); skyHeader("Cuidado da bateria", 0xff22c55e); careRing = ringIn(content, 0xff22c55e); careText = pageText("", 11, 0xff91a8be, false); careText.setGravity(Gravity.CENTER); careText.setSingleLine(true); careText.setEllipsize(android.text.TextUtils.TruncateAt.END); content.addView(careText, new LayoutParams(-1, -2)); }
+            int color = level <= 20 ? 0xffef4444 : enabled && level > max ? 0xfff59e0b : plugged ? 0xff22c55e : accent;
+            careRing.band(enabled ? min : -1, enabled ? max : -1); careRing.set(Math.max(0, level), color, level < 0 ? "—" : String.valueOf(level), level < 0 ? "" : "%", -1);
+            careText.setText(!enabled ? "Cuidado desligado" + (temp > 0 ? " · " + Math.round(temp) + "°C" : "") : plugged ? "Carrega até " + max + "%" + (level >= max ? " · desliga logo" : "") : "Volta a carregar em " + min + "%");
         }
         void editNote() {
             final android.widget.EditText input = new android.widget.EditText(activity); input.setMinLines(3); input.setText(options.optString("text", "")); input.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(500) });

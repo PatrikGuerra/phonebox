@@ -307,6 +307,20 @@ class BridgeTest(unittest.TestCase):
         cache.load(entry, 60, lambda: {"v":1}); self.assertEqual(entry["value"], {"v":1})
         cache.load(entry, 60, lambda: (_ for _ in ()).throw(OSError())); self.assertEqual(entry["value"], {"v":1})
 
+    def test_command_rules_and_charge_views_are_typed_and_actions_are_gated(self):
+        self.assertEqual(bridge.command_view({"output":"x"*3000, "ok":False, "at":"bad"}), {"output":"x"*2000, "ok":False, "running":False, "at":0, "durationMs":0})
+        rules = bridge.rules_view({"rules":[{"id":"a", "name":"A", "when":"idle"}, {"id":"b", "enabled":False}, "junk"]}, {"rules":["a", 5], "rulesPaused":-1})
+        self.assertEqual((len(rules["list"]), rules["active"], rules["pausedUntil"]), (1, ["a"], None))
+        self.assertEqual(bridge.charge_view({"charge":{"enabled":True, "min":"x", "max":90}}), {"enabled":True, "min":50, "max":90})
+        layout = {"pages":[{"id":"home", "widgets":[{"id":"c1", "type":"command"}, {"id":"r", "type":"rules"}]}]}
+        with patch("bridge.api", return_value={"ok":True}) as api:
+            bridge.execute('action:{"kind":"command","id":"home/c1","op":"run"}', [], {}, [], layout=layout)
+            api.assert_called_once_with("/api/widget/home/c1?force=true")
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"command","id":"home/zz","op":"run"}', [], {}, [], layout=layout)
+            bridge.execute('action:{"kind":"rules","id":"","op":"pause"}', [], {}, [], layout=layout)
+            api.assert_called_with("/api/rules/pause?minutes=60", post=True)
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"rules","id":"","op":"pause"}', [], {}, [], layout={"pages":[{"id":"home", "widgets":[]}]})
+
     def test_vikunja_is_fetched_only_with_the_widget_and_cut_to_40_tasks(self):
         config = {"pages":[{"id":"home", "widgets":[{"type":"stat"}]}, {"id":"tasks", "widgets":[{"type":"vikunja"}]}], "shortcuts":[]}
         raw = {"tasks":[{"id":i, "title":"T" * 300, "due":1700000000000, "priority":9, "project":"Casa"} for i in range(60)] + [{"id":"x", "title":"bad"}], "configured":True, "canDone":True}

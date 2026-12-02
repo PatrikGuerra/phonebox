@@ -276,6 +276,28 @@ def feeds_view(raw, limit=60):
             "errors": [str(e)[:200] for e in (raw.get("errors") or [])[:5]]}
 
 
+def command_view(raw):
+    """What a command widget draws: its output (cut), whether it failed, and when it ran."""
+    raw = raw if isinstance(raw, dict) else {}
+    num = lambda k: raw[k] if type(raw.get(k)) in (int, float) and math.isfinite(raw[k]) else 0
+    return {"output": raw["output"][:2000] if isinstance(raw.get("output"), str) else "", "ok": raw.get("ok") is not False, "running": raw.get("running") is True, "at": num("at"), "durationMs": num("durationMs")}
+
+
+def rules_view(config, state):
+    """The rules of the agent's config and which hold now, for the rules widget."""
+    listed = [{"id": r["id"][:64], "name": str(r.get("name") or "")[:80], "when": str(r.get("when") or "")[:40]}
+              for r in (config.get("rules") or [])[:40] if isinstance(r, dict) and isinstance(r.get("id"), str) and r.get("enabled") is not False]
+    active = [i[:64] for i in (state.get("rules") or [])[:40] if isinstance(i, str)] if isinstance(state.get("rules"), list) else []
+    paused = state.get("rulesPaused")
+    return {"list": listed, "active": active, "pausedUntil": paused if type(paused) in (int, float) and 0 < paused <= 4102444800000 else None}
+
+
+def charge_view(config):
+    charge = config.get("charge") if isinstance(config.get("charge"), dict) else {}
+    pct = lambda k, d: charge[k] if type(charge.get(k)) is int and 0 <= charge[k] <= 100 else d
+    return {"enabled": charge.get("enabled") is True, "min": pct("min", 50), "max": pct("max", 80)}
+
+
 def calendar_events(calendar, limit=40):
     """Upcoming events for the agenda widgets: the fields W.agenda draws, cut to a size the USB link carries easily."""
     events = []
@@ -508,6 +530,14 @@ def execute(command, shortcuts, controls, processes, obs=None, layout=None, onli
                 or not re.fullmatch(r"[0-9]{1,18}", ident) or int(ident) not in vikunja.get("ids", []):
             raise ValueError("Marcar tarefa indisponível")
         path = "/api/vikunja/done?" + urllib.parse.urlencode({"id": ident})
+    elif kind == "command" and op == "run":
+        page_id, _, widget_id = ident.partition("/")
+        if not layout or not any(w.get("id") == widget_id for p in layout.get("pages", []) if p.get("enabled", True) and p.get("id") == page_id for w in (p.get("widgets") or []) if w.get("type") == "command"):
+            raise ValueError("Comando indisponível")
+        api("/api/widget/" + urllib.parse.quote(page_id, safe="") + "/" + urllib.parse.quote(widget_id, safe="") + "?force=true")
+        return None
+    elif kind == "rules" and op in {"pause", "resume"} and layout and has_widget(layout, {"rules"}):
+        path = "/api/rules/pause?minutes=" + ("60" if op == "pause" else "0")
     elif kind == "feeds" and op == "open":
         feeds = controls.get("feeds") or {}
         if not layout or not feeds.get("canOpen") or not any((w.get("options") or {}).get("open") is True for w in visible_widgets(layout, None, "feeds")) or ident not in feeds.get("ids", []):
@@ -841,6 +871,15 @@ class SnapshotCollector:
         stocks = stocks_view(self.panel_data.get("stocks", "/api/stocks", 30)) if wants({"stocks"}) else {}
         feeds = feeds_view(self.panel_data.get("feeds", "/api/feeds", 60)) if wants({"feeds"}) else {}
         if feeds: controls["feeds"] = {"canOpen": feeds["canOpen"], "ids": [i["id"] for i in feeds["items"] if i["openable"]]}
+        commands = {}
+        for p in active.get("pages", []):
+            if p.get("enabled", True) and (all_data or p.get("id") == page):
+                for w in p.get("widgets") or []:
+                    if w.get("type") == "command" and isinstance(w.get("id"), str) and isinstance(p.get("id"), str) and len(commands) < 12:
+                        ident = p["id"] + "/" + w["id"]
+                        commands[ident] = command_view(self.panel_data.get("cmd:" + ident, "/api/widget/" + urllib.parse.quote(p["id"], safe="") + "/" + urllib.parse.quote(w["id"], safe=""), 5))
+        rules = rules_view(config, state) if wants({"rules"}) else {}
+        charge = charge_view(config) if wants({"chargecare"}) else {}
         raw_obs = optional("/api/controls/obs", {}) if wants({"obs", "obs-recording", "obs-scenes"}) else {}
         obs = obs_view(raw_obs, optional("/api/obs", {}) if wants({"obs"}) else {})
         quotas = {}
@@ -868,7 +907,7 @@ class SnapshotCollector:
         sun = self.environment.update(config, "sun") if wants({"sun"}) else None
         air = self.environment.update(config, "air") if wants({"air"}) else None
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "host": state.get("host"), "update": state.get("update"), "media": media, "mediaArt": art, "shortcuts": shortcuts,
-                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media", "volume"}) else None, "processes": processes, "procsSummary": procs_summary, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "vikunja": vikunja, "glucose": glucose, "web": web, "stocks": stocks, "feeds": feeds, "obs": obs, "weather": self.weather.value,
+                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media", "volume"}) else None, "processes": processes, "procsSummary": procs_summary, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "vikunja": vikunja, "glucose": glucose, "commands": commands, "rules": rules, "charge": charge, "web": web, "stocks": stocks, "feeds": feeds, "obs": obs, "weather": self.weather.value,
                    "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:], "batteries": batteries, "sun": sun, "air": air,
                    "htmlPush": html_push, "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,
                    "meetingObs": state.get("obs") if wants({"meeting-status", "onair"}) else None,
