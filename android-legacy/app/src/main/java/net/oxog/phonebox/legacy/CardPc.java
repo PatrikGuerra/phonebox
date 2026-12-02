@@ -33,7 +33,7 @@ abstract class CardPc extends CardMedia {
         void renderStat(JSONObject data) {
             String metric = options.optString("metric", "cpu"); JSONObject pc = data.optJSONObject("pc"), gpu = pc == null ? null : pc.optJSONObject("gpu"), ping = data.optJSONObject("ping");
             String label = metric.equals("net") ? "REDE" : metric.equals("down") ? "DOWNLOAD" : metric.equals("up") ? "UPLOAD" : metric.toUpperCase(java.util.Locale.US), value = "—", unit = "", sub = " ";
-            ArrayList<Float> history = metric.equals("gpu") ? LayoutPanel.this.gpu : metric.equals("ram") ? outer.ram : metric.equals("net") || metric.equals("down") ? outer.down : metric.equals("up") ? outer.up : outer.cpu; float top = 100;
+            ArrayList<Float> history = metric.equals("gpu") ? outer.gpu : metric.equals("ram") ? outer.ram : metric.equals("net") || metric.equals("down") ? outer.down : metric.equals("up") ? outer.up : outer.cpu; float top = 100;
             if (pc != null) {
                 if (metric.equals("cpu")) { if (!pc.isNull("cpu")) value = String.valueOf(Math.round(pc.optDouble("cpu"))); unit = "%";
                     String parts = join(pc.isNull("cpuTemp") ? null : Math.round(pc.optDouble("cpuTemp")) + "°C", pc.isNull("cpuPower") ? null : Math.round(pc.optDouble("cpuPower")) + " W");
@@ -55,12 +55,12 @@ abstract class CardPc extends CardMedia {
         }
 
         /** Parts joined with " · ", skipping empty ones. */
-        private String dots(String... parts) { StringBuilder b = new StringBuilder(); for (String p : parts) if (p != null && p.length() > 0) b.append(b.length() > 0 ? " \u00b7 " : "").append(p); return b.toString(); }
+        String dots(String... parts) { StringBuilder b = new StringBuilder(); for (String p : parts) if (p != null && p.length() > 0) b.append(b.length() > 0 ? " \u00b7 " : "").append(p); return b.toString(); }
 
         String join(String a, String b) { return a == null ? (b == null ? "" : b) : b == null ? a : a + " · " + b; }
 
         /** Same as the original's shortCpu: vendor prefix dropped, first four words kept. */
-        private String shortCpu(String name) { String[] words = name.replaceFirst("^(AMD|Intel\\(R\\))\\s*", "").split(" "); StringBuilder b = new StringBuilder(); for (int i = 0; i < Math.min(4, words.length); i++) b.append(i == 0 ? "" : " ").append(words[i]); return b.toString(); }
+        String shortCpu(String name) { String[] words = name.replaceFirst("^(AMD|Intel\\(R\\))\\s*", "").split(" "); StringBuilder b = new StringBuilder(); for (int i = 0; i < Math.min(4, words.length); i++) b.append(i == 0 ? "" : " ").append(words[i]); return b.toString(); }
 
         /** Values above the history, like the original W.chart: one big value and a chip, or one colored value per metric. */
         void renderChart(JSONObject data) {
@@ -171,7 +171,7 @@ abstract class CardPc extends CardMedia {
             android.widget.PopupWindow[] holder = new android.widget.PopupWindow[1];
             LinearLayout sheet = outer.sheet(holder, "PROCESSOS", byCpu ? "por CPU" : "por memória", outer.colors.get("title", outer.metricColor(byCpu ? "cpu" : "ram")), outer.activity.dp(560));
             procRows = (LinearLayout)sheet.getChildAt(1); procDialog = holder[0];
-            fillProcesses(); procDialog.showAtLocation(LayoutPanel.this, Gravity.CENTER, 0, 0);
+            fillProcesses(); procDialog.showAtLocation(outer, Gravity.CENTER, 0, 0);
         }
 
         void fillProcesses() {
@@ -369,7 +369,7 @@ abstract class CardPc extends CardMedia {
                     if (!armed) { armed = true; kill.setText("Toque de novo para encerrar · dados não salvos se perdem"); return; }
                     outer.activity.send("kill", p.optString("name"), "", null, null); holder[0].dismiss(); } });
             }
-            holder[0].showAtLocation(LayoutPanel.this, Gravity.CENTER, 0, 0);
+            holder[0].showAtLocation(outer, Gravity.CENTER, 0, 0);
         }
 
         void renderAudio(JSONObject data) {

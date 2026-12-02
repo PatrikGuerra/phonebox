@@ -32,7 +32,7 @@ abstract class CardMedia extends CardQuota {
         void initVolume() {
             content.removeAllViews(); skyHeader(options.optString("title", "").length() > 0 ? options.optString("title") : "Volume", 0xff8a94a3);
             volRow = new LinearLayout(outer.activity); volRow.setGravity(Gravity.CENTER); LayoutParams rs = new LayoutParams(-1, 0, 1); rs.topMargin = outer.activity.dp(6); content.addView(volRow, rs);
-            volBar = outer.new VolumeBar(this); volValue = outer.pageText("--", 20, 0xffedf5ff, false); volValue.setGravity(Gravity.CENTER);
+            volBar = outer.new VolumeBar((Card)this); volValue = outer.pageText("--", 20, 0xffedf5ff, false); volValue.setGravity(Gravity.CENTER);
             LinearLayout buttons = new LinearLayout(outer.activity); buttons.setGravity(Gravity.CENTER); LayoutParams bs = new LayoutParams(-1, -2); bs.topMargin = outer.activity.dp(8); content.addView(buttons, bs);
             volMute = roundAction(buttons, "", "mute"); outer.activity.configuredIcon(volMute, "lucide:volume-x", outer.colors.get("text", 0xffeef2f6)); if (volMute.getText().length() == 0) volMute.setText("×"); volMute.setContentDescription("Silenciar");
             volDown = roundAction(buttons, "−", "down"); volDown.setContentDescription("Diminuir volume"); volUp = roundAction(buttons, "+", "up"); volUp.setContentDescription("Aumentar volume");

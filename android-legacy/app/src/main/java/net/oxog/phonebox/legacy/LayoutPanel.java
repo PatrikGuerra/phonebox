@@ -34,10 +34,10 @@ final class LayoutPanel extends LinearLayout {
     final ArrayList<Card> cards = new ArrayList<Card>();
     JSONObject payload;
     JSONObject cachedLayout;
-    private volatile String revision = "";
+    volatile String revision = "";
     String layoutKey = "", previousResult = "";
-    private volatile String selectedId = "";
-    private volatile String stackState = "{}";
+    volatile String selectedId = "";
+    volatile String stackState = "{}";
     int pageIndex, accent = 0xff54dfbd;
     String theme = "default";
     PageColors colors = new PageColors(null);
@@ -106,12 +106,12 @@ final class LayoutPanel extends LinearLayout {
     String lastSeq = null;
     void sample(ArrayList<Float> history, double value) { if (history.size() >= HIST) history.remove(0); history.add(Double.isNaN(value) ? 0f : (float)value); } // the original pushes 0 for a missing value
     long nowMillis() { return hostEpoch > 0 ? hostEpoch + android.os.SystemClock.elapsedRealtime() - hostElapsed : System.currentTimeMillis(); }
-    private java.util.TimeZone hostZone() { return hostEpoch > 0 ? new java.util.SimpleTimeZone(hostOffset, "PhoneBox-PC") : java.util.TimeZone.getDefault(); }
-    private java.util.TimeZone zoneFromHost(String zone) { JSONObject offsets = payload == null ? null : payload.optJSONObject("timezoneOffsets"); return offsets == null || offsets.isNull(zone) ? null : new java.util.SimpleTimeZone(offsets.optInt(zone), zone); }
+    java.util.TimeZone hostZone() { return hostEpoch > 0 ? new java.util.SimpleTimeZone(hostOffset, "PhoneBox-PC") : java.util.TimeZone.getDefault(); }
+    java.util.TimeZone zoneFromHost(String zone) { JSONObject offsets = payload == null ? null : payload.optJSONObject("timezoneOffsets"); return offsets == null || offsets.isNull(zone) ? null : new java.util.SimpleTimeZone(offsets.optInt(zone), zone); }
 
     /** Process icons received from the bridge: memory first, then the app's cache folder, so each one crosses USB once. */
-    private final java.util.HashMap<String, android.graphics.Bitmap> procIcons = new java.util.HashMap<String, android.graphics.Bitmap>();
-    private java.io.File iconFile(String name) { return new java.io.File(new java.io.File(activity.getCacheDir(), "proc-icons"), name.replaceAll("[^A-Za-z0-9._-]", "_") + ".png"); }
+    final java.util.HashMap<String, android.graphics.Bitmap> procIcons = new java.util.HashMap<String, android.graphics.Bitmap>();
+    java.io.File iconFile(String name) { return new java.io.File(new java.io.File(activity.getCacheDir(), "proc-icons"), name.replaceAll("[^A-Za-z0-9._-]", "_") + ".png"); }
     void storeIcons(JSONObject icons) {
         if (icons == null) return; java.util.Iterator<String> names = icons.keys();
         while (names.hasNext()) { String name = names.next(); try { byte[] png = android.util.Base64.decode(icons.optString(name), android.util.Base64.DEFAULT); android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeByteArray(png, 0, png.length); if (bitmap == null) continue; procIcons.put(name, bitmap);
@@ -182,7 +182,7 @@ final class LayoutPanel extends LinearLayout {
         showPageBadge();
     }
 
-    private android.widget.PopupWindow pageBadge;
+    android.widget.PopupWindow pageBadge;
     final Runnable hideBadge = new Runnable() { public void run() { if (pageBadge != null) try { pageBadge.dismiss(); } catch (RuntimeException ignored) { } pageBadge = null; } };
     final Runnable fadeBadge = new Runnable() { public void run() {
         if (pageBadge == null) return; android.view.animation.AnimationSet out = new android.view.animation.AnimationSet(true);
@@ -579,7 +579,7 @@ final class LayoutPanel extends LinearLayout {
         : metric.equals("cputemp") ? "Temperatura do CPU" : metric.equals("hotspot") ? "Hot spot da GPU" : metric.equals("gpupower") ? "Energia da GPU" : metric.equals("gpuclock") ? "Clock da GPU" : metric.equals("cpupower") ? "Energia do CPU" : metric; }
     String chartShort(String metric) { return metric.equals("net") ? "REDE" : metric.equals("gputemp") ? "GPU TEMP" : metric.equals("cputemp") ? "CPU TEMP" : metric.equals("hotspot") ? "HOT SPOT" : metric.equals("gpupower") ? "GPU W" : metric.equals("gpuclock") ? "GPU MHz" : metric.equals("cpupower") ? "CPU W" : metric.toUpperCase(java.util.Locale.US); }
     /** Video memory share, like the original's gpuMem(): an integrated GPU counts its shared memory too. */
-    private static double[] gpuMem(JSONObject g) {
+    static double[] gpuMem(JSONObject g) {
         if (g == null) return null;
         if (g.optBoolean("integrated") && g.optDouble("sharedTotal", 0) > 0) return new double[] { g.optDouble("vramUsed", 0) + g.optDouble("sharedUsed", 0), g.optDouble("vramTotal", 0) + g.optDouble("sharedTotal", 0) };
         return g.optDouble("vramTotal", 0) > 0 ? new double[] { g.optDouble("vramUsed", 0), g.optDouble("vramTotal") } : null;
