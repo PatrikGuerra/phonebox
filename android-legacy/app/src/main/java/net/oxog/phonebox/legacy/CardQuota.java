@@ -72,15 +72,15 @@ abstract class CardQuota extends CardSky {
             LinearLayout grid = new LinearLayout(outer.activity); content.addView(grid, new LayoutParams(-1, 0, 1));
             for (JSONObject p : visible) {
                 if (p.optBoolean("isOverview")) { overviewCard(grid, p.optJSONObject("overview"), paging); continue; }                int color = quotaColor(p.optString("id")); JSONArray limits = p.optJSONArray("limits"); int n = limits == null ? 0 : limits.length();
-                LinearLayout card = new LinearLayout(outer.activity); card.setOrientation(VERTICAL); card.setPadding(outer.activity.dp(14), outer.activity.dp(10), outer.activity.dp(14), outer.activity.dp(10));
+                LinearLayout card = new LinearLayout(outer.activity); card.setOrientation(VERTICAL); card.setPadding(outer.activity.dp(n >= 4 ? 10 : 14), outer.activity.dp(n >= 4 ? 8 : 10), outer.activity.dp(n >= 4 ? 10 : 14), outer.activity.dp(n >= 4 ? 8 : 10));
                 android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[] { color & 0x00ffffff | 0x21000000, outer.colors.get("surface", 0xff111316) }); bg.setCornerRadius(outer.activity.dp(18)); bg.setStroke(outer.activity.dp(1), outer.colors.get("border", 0x14ffffff)); outer.activity.background(card, bg);
                 LayoutParams cs = new LayoutParams(0, -1, paging ? 1 : Math.max(1, n) + .3f); if (grid.getChildCount() > 0) cs.leftMargin = outer.activity.dp(10); grid.addView(card, cs);
                 LinearLayout head = new LinearLayout(outer.activity); head.setGravity(Gravity.CENTER_VERTICAL); card.addView(head, new LayoutParams(-1, -2));
                 head.addView(outer.activity.text("●", 15, color, true)); TextView nm = outer.pageText(p.optString("name"), 15, 0xffedf5ff, true); nm.setPadding(outer.activity.dp(8), 0, outer.activity.dp(8), 0); head.addView(nm);
                 if (p.optString("plan", "").length() > 0 && !p.isNull("plan")) { TextView plan = outer.activity.text(p.optString("plan"), 11, color, true); plan.setPadding(outer.activity.dp(8), outer.activity.dp(2), outer.activity.dp(8), outer.activity.dp(2)); outer.activity.background(plan, outer.activity.shape(color & 0x00ffffff | 0x26000000, 0)); head.addView(plan); }
                 TextView upd = outer.pageText(p.isNull("updatedAt") ? "" : "há " + duration(Math.max(0, System.currentTimeMillis() - p.optLong("updatedAt"))), 11, 0xff5b6472, false); upd.setGravity(Gravity.RIGHT); head.addView(upd, new LayoutParams(0, -2, 1));
-                LinearLayout rings = new LinearLayout(outer.activity); rings.setGravity(Gravity.CENTER); card.addView(rings, new LayoutParams(-1, 0, 1));
-                for (int i = 0; i < n; i++) { JSONObject l = limits.optJSONObject(i); if (l == null) continue; Object[] pc = pace(l); double percent = l.optDouble("percent", 0);
+                LinearLayout rings = new LinearLayout(outer.activity); rings.setGravity(Gravity.CENTER); if (n >= 4) compactRings(card, p, limits, color); else card.addView(rings, new LayoutParams(-1, 0, 1));
+                for (int i = 0; i < n && n < 4; i++) { JSONObject l = limits.optJSONObject(i); if (l == null) continue; Object[] pc = pace(l); double percent = l.optDouble("percent", 0);
                     int rc = percent >= 95 || "critical".equals(l.optString("severity")) ? 0xffef4444 : percent >= 80 || "warning".equals(l.optString("severity")) ? 0xfff59e0b : color;
                     LinearLayout col = new LinearLayout(outer.activity); col.setOrientation(VERTICAL); col.setGravity(Gravity.CENTER_HORIZONTAL); rings.addView(col, new LayoutParams(0, -1, 1));
                     Ring ring = ringIn(col, rc); ring.set((float)percent, rc, String.valueOf(Math.round(percent)), "%", pc == null ? -1 : ((Double)pc[0]).floatValue());
@@ -103,6 +103,21 @@ abstract class CardQuota extends CardSky {
                 for (int i = 0; i < list.size(); i++) { final int at = i; View dot = new View(outer.activity); android.graphics.drawable.GradientDrawable c = new android.graphics.drawable.GradientDrawable(); c.setShape(android.graphics.drawable.GradientDrawable.OVAL); c.setColor(i == quotaOffset ? 0xb3ffffff : 0x38ffffff); outer.activity.background(dot, c);
                     LayoutParams s = new LayoutParams(outer.activity.dp(7), outer.activity.dp(7)); s.leftMargin = s.rightMargin = outer.activity.dp(4); dots.addView(dot, s); }
                 content.setClickable(true); final int size = list.size(); content.setOnClickListener(new OnClickListener() { public void onClick(View v) { quotaOffset = (quotaOffset + 1) % size; quotaRotated = android.os.SystemClock.elapsedRealtime(); contentKey = ""; refresh(outer.payload); } }); }
+        }
+
+        // four or more limits: two columns of small rings, one-line labels, no pace line (q-rings-grid in the original)
+        void compactRings(LinearLayout card, JSONObject p, JSONArray limits, int color) {
+            LinearLayout grid = new LinearLayout(outer.activity); grid.setOrientation(VERTICAL); grid.setGravity(Gravity.CENTER); card.addView(grid, new LayoutParams(-1, 0, 1));
+            float d = outer.activity.getResources().getDisplayMetrics().density; int ring = (int)Math.max(outer.activity.dp(40), Math.min(outer.activity.dp(86), (box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) * .34f));
+            LinearLayout row = null;
+            for (int i = 0; i < limits.length(); i++) { JSONObject l = limits.optJSONObject(i); if (l == null) continue; double percent = l.optDouble("percent", 0);
+                int rc = percent >= 95 || "critical".equals(l.optString("severity")) ? 0xffef4444 : percent >= 80 || "warning".equals(l.optString("severity")) ? 0xfff59e0b : color; Object[] pc = pace(l);
+                if (row == null || row.getChildCount() == 2) { row = new LinearLayout(outer.activity); row.setGravity(Gravity.CENTER); LayoutParams rs = new LayoutParams(-1, -2); if (grid.getChildCount() > 0) rs.topMargin = outer.activity.dp(6); grid.addView(row, rs); }
+                LinearLayout col = new LinearLayout(outer.activity); col.setOrientation(VERTICAL); col.setGravity(Gravity.CENTER_HORIZONTAL); LayoutParams cs = new LayoutParams(0, -2, 1); if (row.getChildCount() > 0) cs.leftMargin = outer.activity.dp(14); row.addView(col, cs);
+                Ring r = new Ring(outer.activity, rc); col.addView(r, new LayoutParams(ring, ring)); r.set((float)percent, rc, String.valueOf(Math.round(percent)), "%", pc == null ? -1 : ((Double)pc[0]).floatValue());
+                TextView lab = outer.pageText(l.optString("label"), 11, 0xffedf5ff, true); lab.setGravity(Gravity.CENTER); lab.setSingleLine(true); lab.setEllipsize(android.text.TextUtils.TruncateAt.END); col.addView(lab, new LayoutParams(-1, -2));
+                if (p.optString("id").equals("codex")) { TextView left = outer.activity.text(Math.max(0, Math.round(100 - percent)) + "% restante", 10, 0xff86efac, true); left.setGravity(Gravity.CENTER); col.addView(left, new LayoutParams(-1, -2)); }
+                String reset = l.optLong("resetsAt", 0) > 0 ? resetText(l.optLong("resetsAt")) : l.optString("resetDescription", ""); TextView rs = outer.pageText(reset, 10, 0xff5b6472, false); rs.setGravity(Gravity.CENTER); rs.setSingleLine(true); rs.setEllipsize(android.text.TextUtils.TruncateAt.END); col.addView(rs, new LayoutParams(-1, -2)); }
         }
 
         String money(double amount, String code) { try { java.text.NumberFormat f = java.text.NumberFormat.getCurrencyInstance(new java.util.Locale("pt", "BR")); f.setCurrency(java.util.Currency.getInstance(code)); return f.format(amount); } catch (IllegalArgumentException e) { return code + " " + String.format(java.util.Locale.US, "%.2f", amount); } }
