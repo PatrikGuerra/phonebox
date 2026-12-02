@@ -333,7 +333,9 @@ Testada no tablet com dados falsos: `PHONEBOX_FIXTURE=<json>` na ponte sobrepõe
 | `mqtt` | `basic.js:1846` | `push`, `/api/mqtt/status` | sim | Valores e botões; trocar a entrada numérica por `SeekBar`. |
 | `obs` | `pc.js:225` | `/api/controls/obs` | sim | Botões gravar e transmitir com estado, cenas em grade. |
 
-### Onda 7: novos sem internet
+### Onda 7: novos sem internet (feita)
+
+Testada no tablet. Diferenças em relação ao original: `wordclock` fala a hora em português (sem grade de letras, como o original, que é texto); `water-intake` tem só os botões +250 e +500 ml, sem campo de quantidade livre nem som no lembrete; `meeting-timer` não tem cálculo de custo (o original também não); `focushistory` soma só passos de foco do pomodoro concluídos, sem o passo que ainda está rodando, e a zona de tempo é a do PC. O histórico fica em `SharedPreferences` (`focus-history`).
 
 | Widget | Fonte | O que fazer |
 |---|---|---|
