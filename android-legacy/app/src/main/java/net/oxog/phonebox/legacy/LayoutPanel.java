@@ -2200,7 +2200,7 @@ final class LayoutPanel extends LinearLayout {
             float d = activity.getResources().getDisplayMetrics().density; int h = (int)(box.getHeight() / d);
             String state = total + "/" + goal + "/" + h; if (state.equals(contentKey)) return; contentKey = state; content.removeAllViews();
             final java.text.NumberFormat nf = java.text.NumberFormat.getIntegerInstance(new java.util.Locale("pt", "BR"));
-            skyHeader("Água", 0xff38bdf8); TextView totalText = pageText(nf.format(total) + " ml / " + nf.format(goal) + " ml", h < 120 ? 14 : 20, 0xffedf5ff, true); content.addView(totalText, new LayoutParams(-1, -2));
+            skyHeader("Água", 0xff38bdf8); TextView totalText = pageText(nf.format(total) + " ml / " + nf.format(goal) + " ml", h < 120 || box.getWidth() / d < 300 ? 15 : 20, 0xffedf5ff, true); content.addView(totalText, new LayoutParams(-1, -2));
             LayoutParams bs = new LayoutParams(-1, activity.dp(8)); bs.topMargin = activity.dp(6); content.addView(new Bar(activity, Math.min(1f, total / (float)goal), 0xff38bdf8), bs);
             LayoutParams rs = new LayoutParams(-1, -2); rs.topMargin = activity.dp(4); content.addView(pageText(nf.format(Math.max(0, goal - total)) + " ml restantes", 11, 0xff91a8be, false), rs);
             if (h < 110) return;
@@ -2230,9 +2230,9 @@ final class LayoutPanel extends LinearLayout {
         void renderFocusHistory(JSONObject data) {
             JSONObject h; try { h = new JSONObject(activity.getSharedPreferences("widgets", 0).getString("focus-history", "{}")); } catch (org.json.JSONException e) { h = new JSONObject(); }
             int[] mins = new int[7]; String[] days = new String[7]; int sum = 0; java.text.SimpleDateFormat wd = new java.text.SimpleDateFormat("EEE", new java.util.Locale("pt", "BR")); wd.setTimeZone(hostZone());
-            for (int i = 0; i < 7; i++) { long ms = nowMillis() - (6 - i) * 86400000L; mins[i] = h.optInt(focusDay(ms), 0); sum += mins[i]; days[i] = wd.format(new java.util.Date(ms)).replace(".", ""); }
+            for (int i = 0; i < 7; i++) { long ms = nowMillis() - (6 - i) * 86400000L; mins[i] = h.optInt(focusDay(ms), 0); sum += mins[i]; days[i] = wd.format(new java.util.Date(ms)).replace(".", ""); if (box.getWidth() / activity.getResources().getDisplayMetrics().density < 300) days[i] = days[i].substring(0, 1).toUpperCase(); }
             StringBuilder b = new StringBuilder(); for (int m : mins) b.append(m).append(','); String key = b.toString() + days[6] + box.getHeight(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
-            TextView total = skyHeader("Histórico de foco", 0xffef4444); total.setText(sum + " min"); total.setTextColor(colors.get("text", 0xffeef2f6));
+            TextView total = skyHeader(box.getWidth() / activity.getResources().getDisplayMetrics().density < 300 ? "Foco" : "Histórico de foco", 0xffef4444); total.setText(sum + " min"); total.setTextColor(colors.get("text", 0xffeef2f6));
             content.addView(new FocusLine(activity, mins, days, 0xffef4444, colors.get("mutedText", 0xff8a94a3), colors.get("text", 0xffeef2f6), activity.getResources().getDisplayMetrics().density), new LayoutParams(-1, 0, 1));
         }
         void editNote() {
