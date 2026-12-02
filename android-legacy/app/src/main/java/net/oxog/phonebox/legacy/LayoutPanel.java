@@ -2192,6 +2192,7 @@ final class LayoutPanel extends LinearLayout {
         }
         // water-intake: today's total against the goal, a bar and quick buttons; saved on the tablet, one total per day
         void renderWater(JSONObject data) {
+            if (hostEpoch <= 0) return; // the day comes from the PC's clock; before the first payload the tablet's zone would start a new day
             final android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); final String key = "water:" + pageId + "/" + widget.optString("id"), today = String.valueOf(dayStartOf(nowMillis()));
             final int goal = Math.max(1, Math.min(20000, options.optInt("goalMl", 2000))); long interval = Math.max(0, Math.min(720, options.optInt("reminderMinutes", 0))) * 60000L;
             if (!today.equals(prefs.getString(key + ":day", ""))) prefs.edit().putString(key + ":day", today).putInt(key + ":total", 0).putLong(key + ":due", interval > 0 ? nowMillis() + interval : 0).commit();
