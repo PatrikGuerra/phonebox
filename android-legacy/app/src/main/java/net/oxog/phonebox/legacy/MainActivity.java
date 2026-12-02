@@ -517,6 +517,7 @@ public class MainActivity extends Activity {
         if (originalVisible) { if (payload.optJSONObject("layout") != null) layoutPanel.update(payload); remotePanel.update(payload); return; }
         String result = payload.optString("result", "");
         if (result.length() > 0 && !result.equals("null")) Toast.makeText(this, result, Toast.LENGTH_SHORT).show();
+        if (payload != nativeData && layoutVisible && payload.has("spectrum") && payload.length() == (payload.has("result") ? 2 : 1)) { try { nativeData.put("spectrum", payload.get("spectrum")); } catch (org.json.JSONException ignored) { } layoutPanel.spectrumFrame(payload.optJSONObject("spectrum")); return; }
         boolean changed = false;
         if (payload != nativeData) {
             java.util.Iterator<String> keys = payload.keys();

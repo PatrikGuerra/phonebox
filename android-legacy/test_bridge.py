@@ -699,6 +699,184 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(value["daily"][1], {"date": "2026-12-01", "high": 29, "low": 18, "code": 3, "rain": 30})
         self.assertEqual((value["high"], value["low"], value["isDay"]), (27, 17, 1))
 
+    def test_llamaswap_view_is_typed_and_bounded(self):
+        self.assertEqual(bridge.llamaswap_view(None), {}); self.assertEqual(bridge.llamaswap_view({}), {})
+        raw = {"connected": True, "version": "v" * 99, "loadedModels": ["a" * 200, 5], "genTps": float("nan"), "todayRequests": -1, "todayInputTokens": 1500000, "lastRequestAt": "2026-12-02T12:00:00.1234567Z",
+               "inflight": 2, "inflightRequests": [{"id": str(i), "model": "m", "elapsedMs": 5} for i in range(20)] + [{"id": "", "model": "x"}, "junk"]}
+        view = bridge.llamaswap_view(raw)
+        self.assertEqual((view["configured"], view["connected"], len(view["version"]), view["loadedModels"], view["genTps"], view["todayRequests"], view["todayInputTokens"]), (True, True, 40, ["a" * 80], None, None, 1500000))
+        self.assertEqual((len(view["inflightRequests"]), view["inflight"], view["lastRequestAt"]), (8, 8, 1796212800123))
+        self.assertFalse(bridge.llamaswap_view({"connected": False, "configured": False, "error": None})["configured"])
+        self.assertIsNone(bridge.iso_ms("not a time")); self.assertIsNone(bridge.iso_ms(5))
+
+    def test_lrc_lines_are_timed_sorted_and_cut(self):
+        text = "[ar:Someone]\n[00:10.50][01:20.00] refrão\n[00:02.5] primeiro\nsem tempo\n[00:30]\n[1:5:5] x"
+        self.assertEqual(bridge.parse_lrc(text), [[2500, "primeiro"], [10500, "refrão"], [30000, ""], [65500, "x"], [80000, "refrão"]])
+        self.assertEqual(len(bridge.parse_lrc("[00:01.00] a\n" * 900)), 400)
+        view = bridge.lyrics_view({"status": "ok", "synced": "[00:01.00] a", "plain": "x" * 500 + "\n" + "y\n" * 400, "instrumental": 1, "title": "t"})
+        self.assertEqual((view["lines"], len(view["plain"].splitlines()), len(view["plain"].splitlines()[0]), view["instrumental"]), ([[1000, "a"]], 300, 160, False))
+        self.assertEqual(bridge.lyrics_view({"status": "weird"})["status"], "error")
+
+    def test_lyrics_ask_the_agent_once_per_song_and_only_for_a_widget_with_lookup(self):
+        layout = {"pages": [{"id": "home", "widgets": [{"id": "ly1", "type": "lyrics", "options": {"lookup": True}}, {"id": "ly2", "type": "lyrics", "options": {}}, {"id": "n", "type": "note"}]},
+                            {"id": "other", "widgets": [{"id": "ly3", "type": "lyrics", "options": {"lookup": True}}]}]}
+        widgets = bridge.lyrics_widgets(layout, "home", False)
+        self.assertEqual([i for i, _ in widgets], ["home/ly1", "home/ly2"])
+        self.assertEqual(len(bridge.lyrics_widgets(layout, "__dashboard__", True)), 3)
+        media = {"app": "Spotify", "title": "Canção", "artist": "A", "album": "B", "durMs": 200000, "posMs": 5000, "playing": True, "canSeek": True, "secret": "x"}
+        web = bridge.WebCache()
+        answer = {"status": "ok", "synced": "[00:01.00] oi", "title": "Canção", "artist": "A"}
+        class Reply(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        with patch("bridge.urllib.request.urlopen", side_effect=lambda *a, **k: Reply(json.dumps(answer).encode())) as opened:
+            first = bridge.lyrics_data(web, widgets, media)
+            self.assertEqual(first["items"]["home/ly2"], {"status": "off"}); self.assertIn(first["items"]["home/ly1"]["status"], ("loading", "ok"))
+            self.assertNotIn("secret", first["media"]); self.assertEqual(first["media"]["posMs"], 5000)
+            for _ in range(100):
+                second = bridge.lyrics_data(web, widgets, dict(media, posMs=9000))
+                if second["items"]["home/ly1"]["status"] == "ok": break
+                bridge.time.sleep(.02)
+            self.assertEqual(second["items"]["home/ly1"]["lines"], [[1000, "oi"]])
+            bridge.lyrics_data(web, widgets, media); self.assertEqual(opened.call_count, 1)
+            self.assertIn("widget=home%2Fly1", opened.call_args[0][0])
+            self.assertEqual(bridge.lyrics_data(web, widgets, None)["items"]["home/ly1"], {"status": "idle"})
+            self.assertEqual([k for k in web.entries if k.startswith("lyrics:")], [])  # the song is gone: its entry is dropped
+        with patch("bridge.urllib.request.urlopen", side_effect=OSError("down")):
+            web = bridge.WebCache(); bridge.lyrics_data(web, widgets, media)
+            for _ in range(100):
+                third = bridge.lyrics_data(web, widgets, media)
+                if third["items"]["home/ly1"]["status"] != "loading": break
+                bridge.time.sleep(.02)
+            self.assertEqual(third["items"]["home/ly1"], {"status": "error"})
+        self.assertIsNone(bridge.lyrics_media_view({"title": "x", "phone": True})); self.assertIsNone(bridge.lyrics_media_view({"title": " "}))
+
+    def test_spectrum_frames_are_typed_and_pushed_into_the_snapshot_between_collects(self):
+        self.assertEqual(bridge.spectrum_view({"b": [5, 250, -3, 7.9], "shown": True, "active": True}), {"b": [5, 100, 0, 7], "shown": True, "active": True})
+        self.assertEqual(bridge.spectrum_view({"b": [1, "x"], "shown": False}), {"b": None, "shown": False, "active": True})
+        self.assertEqual(bridge.spectrum_view({"b": list(range(80))})["b"], list(range(48))); self.assertEqual(bridge.spectrum_view(None)["b"], None)
+        class Fake: pass
+        collector = Fake(); collector.lock = bridge.threading.Lock(); collector.stopped = False; collector.generation = 0
+        collector.snapshot = {"payload": {"pc": 1, "spectrum": None}, "controls": {}}
+        frames = iter([{"b": [1] * 48, "shown": True, "active": True}, {"b": [1] * 48, "shown": True, "active": True}, {"b": [2] * 48, "shown": True, "active": True}])
+        with patch("bridge.api", side_effect=lambda path, post=False: next(frames, {"b": [2] * 48, "shown": True, "active": True})):
+            feed = bridge.SpectrumFeed(collector)
+            bridge.time.sleep(.5); self.assertEqual(collector.generation, 0)  # nobody asked for frames yet
+            feed.want()
+            for _ in range(100):
+                if collector.generation >= 2: break
+                bridge.time.sleep(.02)
+            collector.stopped = True
+        self.assertEqual(collector.generation, 2)  # the repeated frame is not sent twice
+        delta = bridge.native_delta(collector.snapshot["payload"], {"pc": 1, "spectrum": None}, None)
+        self.assertEqual(list(delta), ["spectrum"])
+        self.assertEqual(delta["spectrum"]["b"], [2] * 48)
+
+    def test_discord_view_is_typed_bounded_and_carries_only_the_allowed_actions(self):
+        layout = {"pages":[{"id":"home", "widgets":[{"id":"d", "type":"discord", "options":{"control":True}}, {"id":"b", "type":"discord-bar"}]}]}
+        self.assertEqual(bridge.discord_ops(layout), {"mute", "deafen", "inputmode", "leave", "join"})
+        bar = {"pages":[{"id":"home", "widgets":[{"id":"b", "type":"discord-bar", "options":{"control":True}}]}]}
+        self.assertEqual(bridge.discord_ops(bar), {"mute", "deafen", "leave"})
+        self.assertEqual(bridge.discord_ops({"pages":[{"id":"home", "enabled":False, "widgets":[{"type":"discord", "options":{"control":True}}]}]}), set())
+        raw = {"enabled":True, "snapshot":{"connected":True, "error":"E" * 500, "muted":"yes", "deafened":True, "inputMode":"HACK", "channelId":"c1", "channelName":"N" * 200,
+                "members":[{"id":"u%d" % i, "name":"M" * 90, "muted":True, "speaking":True, "avatar":"SECRET"} for i in range(40)] + [{"name":"no id"}, "junk"],
+                "channels":[{"id":"c%d" % i, "name":"x", "guild":"G", "guildId":"g", "guildIcon":"SECRET", "people":[{"id":"p%d" % j, "name":"P"} for j in range(20)]} for i in range(80)],
+                "notifications":[{"title":"T" * 200, "body":"B" * 400, "ts":"bad"}] * 9}}
+        view = bridge.discord_view(raw, bridge.discord_ops(layout))
+        self.assertEqual((len(view["members"]), len(view["members"][0]["name"]), view["members"][0]["speaking"]), (25, 40, True))
+        self.assertEqual((len(view["channels"]), len(view["channels"][0]["people"]), len(view["notifications"]), len(view["error"])), (60, 8, 6, 120))
+        self.assertEqual((view["muted"], view["deafened"], view["inputMode"], view["notifications"][0]["ts"], len(view["notifications"][0]["body"])), (False, True, "", 0, 160))
+        self.assertEqual(view["ops"], ["deafen", "inputmode", "join", "leave", "mute"])
+        self.assertNotIn("SECRET", json.dumps(view)); self.assertEqual(bridge.discord_view({}, set()), {}); self.assertEqual(bridge.discord_view(None, set()), {})
+
+    def test_discord_actions_require_the_widget_control_option_and_a_listed_channel(self):
+        layout = {"pages":[{"id":"home", "widgets":[{"id":"d", "type":"discord", "options":{"control":True}}]}]}
+        controls = {"discord":{"channels":["c1"]}}
+        with patch("bridge.api", return_value={"ok":True}) as api:
+            bridge.execute('action:{"kind":"discord","id":"","op":"mute"}', [], controls, [], layout=layout)
+            api.assert_called_once_with("/api/discord/mute", post=True)
+            bridge.execute('action:{"kind":"discord","id":"c1","op":"join"}', [], controls, [], layout=layout)
+            api.assert_called_with("/api/discord/join?channel=c1", post=True)
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"discord","id":"c2&x=1","op":"join"}', [], controls, [], layout=layout)
+            bar = {"pages":[{"id":"home", "widgets":[{"id":"b", "type":"discord-bar", "options":{"control":True}}]}]}
+            bridge.execute('action:{"kind":"discord","id":"","op":"leave"}', [], controls, [], layout=bar)
+            api.assert_called_with("/api/discord/leave", post=True)
+            for op in ("inputmode", "join"):
+                with self.assertRaises(ValueError): bridge.execute('action:{"kind":"discord","id":"c1","op":"%s"}' % op, [], controls, [], layout=bar)
+            off = {"pages":[{"id":"home", "widgets":[{"id":"d", "type":"discord"}]}]}
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"discord","id":"","op":"mute"}', [], controls, [], layout=off)
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"discord","id":"","op":"mute"}', [], controls, [])
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"discord","id":"","op":"kick"}', [], controls, [], layout=layout)
+
+    def test_steam_views_are_typed_bounded_and_cut_to_what_is_drawn(self):
+        raw = {"enabled":True, "snapshot":{"connected":True, "totalFriends":120, "onlineCount":"x", "error":None,
+                "friends":[{"id":"f%d" % i, "name":"N" * 90, "state":0, "lastLogoff":1700000000} for i in range(100)] + [{"id":"on", "name":"On", "state":1}, {"id":"play", "name":"P", "state":1, "game":"G" * 99}, {"id":"bad", "state":99, "avatar":"SECRET"}, "junk"],
+                "activity":[{"id":"a%d" % i, "name":"A", "kind":"hack", "game":None, "at":1700000000000} for i in range(30)]}}
+        view = bridge.steam_view(raw)
+        self.assertEqual((len(view["friends"]), view["friends"][0]["id"], view["friends"][1]["id"], len(view["friends"][0]["game"])), (80, "play", "on", 60))
+        self.assertEqual((view["total"], view["online"], view["error"], len(view["activity"]), view["activity"][0]["kind"], view["activity"][0]["game"]), (120, 0, "", 20, "online", ""))
+        self.assertNotIn("SECRET", json.dumps(view)); self.assertEqual(bridge.steam_view({}), {})
+        raw_library = {"enabled":True, "found":True, "error":None, "running":"730", "games":[{"id":"730", "name":"CS", "state":"updating", "progress":0.5, "cover":True}, {"id":"x:1", "name":"Other"}, {"id":"12", "name":"T" * 200, "state":"weird", "progress":7}, "junk"] + [{"id":str(i), "name":"g"} for i in range(100, 180)]}
+        library = bridge.steam_library_view(raw_library)
+        self.assertEqual((library["enabled"], library["found"], library["running"], len(library["games"])), (True, True, "730", 60))
+        self.assertEqual((library["games"][0]["progress"], library["games"][1]["state"], library["games"][1]["progress"], len(library["games"][1]["name"])), (0.5, "ready", None, 80))
+        self.assertEqual(bridge.steam_library_view({}), {})
+
+    def test_steam_launch_requires_the_widget_option_a_listed_game_and_the_widget_path(self):
+        layout = {"pages":[{"id":"home", "widgets":[{"id":"lib", "type":"steam-library", "options":{"allowLaunch":True}}, {"id":"ro", "type":"steam-library"}]}]}
+        controls = {"steamlib":{"ids":["730"]}}
+        with patch("bridge.api", return_value={"ok":True}) as api:
+            bridge.execute('action:{"kind":"steam-launch","id":"home/lib#730","op":"start"}', [], controls, [], layout=layout)
+            api.assert_called_once_with("/api/steam/launch?id=730&widget=home%2Flib", post=True)
+            for bad in ("home/ro#730", "home/lib#731", "home/lib#730&x=1", "home/zz#730", "730", "other/lib#730"):
+                with self.assertRaises(ValueError): bridge.execute('action:{"kind":"steam-launch","id":"%s","op":"start"}' % bad, [], controls, [], layout=layout)
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"steam-launch","id":"home/lib#730","op":"start"}', [], controls, [])
+
+    def test_discord_and_steam_are_fetched_only_with_their_widgets(self):
+        config = {"pages":[{"id":"home", "widgets":[{"type":"stat"}]}, {"id":"games", "widgets":[{"id":"d", "type":"discord", "options":{"control":True}}, {"type":"steam"}, {"id":"lib", "type":"steam-library", "options":{"allowLaunch":True}}]}], "shortcuts":[]}
+        calls = []
+        def fake(path, post=False):
+            calls.append(path)
+            if path == "/api/state": return {"pc": {}}
+            if path == "/api/config": return {"config":config, "version":"1"}
+            if path == "/api/discord": return {"enabled":True, "snapshot":{"connected":True, "channelId":"c1", "channelName":"Geral", "channels":[{"id":"c1", "name":"Geral"}]}}
+            if path == "/api/steam": return {"enabled":True, "snapshot":{"connected":True, "totalFriends":1, "onlineCount":1, "friends":[{"id":"1", "name":"A", "state":1}]}}
+            if path == "/api/steam/library": return {"enabled":True, "found":True, "games":[{"id":"730", "name":"CS"}], "running":None}
+            return {}
+        collector = bridge.SnapshotCollector()
+        with patch("bridge.api", side_effect=fake):
+            collector.collect("home")
+            self.assertEqual([c for c in calls if c.startswith("/api/discord") or c.startswith("/api/steam")], [])
+            snapshot = collector.collect("games")
+        payload = snapshot["payload"]
+        self.assertEqual((payload["discord"]["channelName"], payload["discord"]["ops"], payload["steam"]["online"], payload["steamLibrary"]["games"][0]["id"]), ("Geral", ["deafen", "inputmode", "join", "leave", "mute"], 1, "730"))
+        self.assertEqual((snapshot["controls"]["discord"], snapshot["controls"]["steamlib"]), ({"channels":["c1"]}, {"ids":["730"]}))
+
+    def test_guba_views_are_typed_and_the_widget_fetches_only_valid_visible_codes(self):
+        self.assertEqual((bridge.guba_spec({}), bridge.guba_spec({"code":" 600519 "}), bridge.guba_spec({"code":"12345"}), bridge.guba_spec({"code":"12345a"}), bridge.guba_spec({"code":"\u0661\u0662\u0663\u0664\u0665\u0666"}), bridge.guba_spec(None)), ("002317", "600519", None, None, None, "002317"))
+        view = bridge.guba_view({"posts":[{"title":"t"*300, "author":5, "time":"2026-11-23 22:35:10.999", "reads":"x", "comments":7}, "junk"] + [{"title":"p"}] * 30, "updated":1785000000000, "error":"stale"})
+        self.assertEqual((len(view["posts"]), len(view["posts"][0]["title"]), view["posts"][0]["author"], view["posts"][0]["time"], view["posts"][0]["reads"], view["posts"][0]["comments"], view["stale"], view["updated"]), (14, 120, "", "2026-11-23 22:35:10", 0, 7, True, 1785000000000))
+        self.assertEqual(bridge.guba_view("junk"), {"posts":[], "updated":0, "stale":False})
+        config = {"pages":[{"id":"home", "widgets":[{"id":"g", "type":"guba", "options":{"code":"002317"}}, {"id":"bad", "type":"guba", "options":{"code":"abc"}}]}, {"id":"other", "widgets":[{"id":"o", "type":"guba", "options":{"code":"600519"}}]}]}
+        calls = []
+        def fake(path, post=False):
+            calls.append(path)
+            if path.startswith("/api/state"): return {"pc":{}}
+            if path == "/api/config": return {"config":config}
+            if path.startswith("/api/guba"): return {"posts":[{"id":"1", "title":"Ola", "author":"a", "time":"2026-11-23 22:35:10", "reads":3, "comments":1}], "updated":1785000000000, "error":None}
+            return {"events":[]}
+        import time as clock
+        c = bridge.SnapshotCollector()
+        with patch("bridge.api", side_effect=fake):
+            first = c.collect("home")["payload"]["guba"]
+            for _ in range(200):
+                if not c.web.entries["guba:002317"]["busy"]: break
+                clock.sleep(0.01)
+            second = c.collect("home")["payload"]["guba"]
+        self.assertEqual(list(first), ["002317"]); self.assertEqual(first["002317"]["posts"], []); self.assertFalse(first["002317"]["failed"])
+        self.assertEqual(second["002317"]["posts"][0]["title"], "Ola")
+        self.assertEqual([p for p in calls if p.startswith("/api/guba")], ["/api/guba?code=002317&count=15"])
+
 
 if __name__ == "__main__":
     unittest.main()

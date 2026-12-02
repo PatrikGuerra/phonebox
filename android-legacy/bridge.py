@@ -298,6 +298,222 @@ def charge_view(config):
     return {"enabled": charge.get("enabled") is True, "min": pct("min", 50), "max": pct("max", 80)}
 
 
+def iso_ms(value):
+    """Epoch ms of an ISO time from the agent (a time without a zone is the PC's local time), or None."""
+    if not isinstance(value, str): return None
+    try:
+        text = re.sub(r"\.(\d+)", lambda m: "." + m.group(1)[:6].ljust(6, "0"), value.strip().replace("Z", "+00:00"), count=1)
+        return int(datetime.datetime.fromisoformat(text).timestamp() * 1000)
+    except (ValueError, OverflowError, OSError): return None
+
+
+def llamaswap_view(raw):
+    """What the llama-swap widget draws: loaded models, requests in flight, today's totals and the speed. Empty until the agent answers."""
+    if not isinstance(raw, dict) or not raw: return {}
+    text = lambda v, n: v[:n] if isinstance(v, str) else ""
+    count = lambda v: v if type(v) is int and 0 <= v <= 10 ** 12 else None
+    listed = raw.get("inflightRequests") if isinstance(raw.get("inflightRequests"), list) else []
+    reqs = [{"id": text(r.get("id"), 64), "model": text(r.get("model"), 80), "elapsedMs": count(r.get("elapsedMs")) or 0} for r in listed[:8] if isinstance(r, dict) and text(r.get("id"), 64)]
+    tps = raw.get("genTps")
+    models = raw.get("loadedModels") if isinstance(raw.get("loadedModels"), list) else []
+    return {"configured": raw.get("configured") is not False, "connected": raw.get("connected") is True, "error": text(raw.get("error"), 120), "version": text(raw.get("version"), 40),
+            "loadedModels": [m[:80] for m in models[:6] if isinstance(m, str)], "genTps": tps if type(tps) in (int, float) and math.isfinite(tps) and 0 <= tps <= 100000 else None,
+            "todayRequests": count(raw.get("todayRequests")), "todayInputTokens": count(raw.get("todayInputTokens")), "todayOutputTokens": count(raw.get("todayOutputTokens")),
+            "lastRequestAt": iso_ms(raw.get("lastRequestAt")), "inflight": max(len(reqs), count(raw.get("inflight")) or 0), "inflightRequests": reqs}
+
+
+LRC_LEAD = re.compile(r"\s*(?:\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]\s*)+")
+LRC_STAMP = re.compile(r"\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]")
+
+
+def parse_lrc(text, limit=400):
+    """Timed lyrics "[01:02.50] words" as [[ms, words]] in time order (lyrics.js parseLrc); a line without a time is left out."""
+    lines = []
+    for raw in str(text or "").splitlines():
+        lead = LRC_LEAD.match(raw)
+        if not lead: continue
+        words = raw[lead.end():].strip()[:160]
+        for m in LRC_STAMP.finditer(lead.group(0)):  # a line sung twice carries two times
+            lines.append([round((int(m.group(1)) * 60 + float(m.group(2).replace(":", "."))) * 1000), words])
+    lines.sort(key=lambda line: line[0])
+    return lines[:limit]
+
+
+def lyrics_view(raw):
+    """The agent's answer for one track as the widget draws it: a status and the timed lines or the plain text, cut to a size the tablet holds."""
+    raw = raw if isinstance(raw, dict) else {}
+    text = lambda v, n: v[:n] if isinstance(v, str) else ""
+    plain = "\n".join(line[:160] for line in text(raw.get("plain"), 20000).splitlines()[:300])
+    return {"status": raw["status"] if raw.get("status") in {"ok", "notfound", "idle", "off", "error"} else "error", "title": text(raw.get("title"), 120), "artist": text(raw.get("artist"), 120),
+            "lines": parse_lrc(raw.get("synced")), "plain": plain, "instrumental": raw.get("instrumental") is True}
+
+
+def lyrics_media_view(raw):
+    """The track playing on the PC: what the lyrics widget needs to follow it. None for nothing or a phone's track (the agent only knows the PC's)."""
+    if not isinstance(raw, dict) or raw.get("phone") is True or not isinstance(raw.get("title"), str) or not raw["title"].strip(): return None
+    text = lambda k, n: raw[k][:n] if isinstance(raw.get(k), str) else ""
+    ms = lambda k: raw[k] if type(raw.get(k)) in (int, float) and math.isfinite(raw[k]) and 0 <= raw[k] <= 10 ** 9 else 0
+    return {"app": text("app", 80), "title": text("title", 160), "artist": text("artist", 160), "album": text("album", 160), "durMs": int(ms("durMs")), "posMs": int(ms("posMs")), "playing": raw.get("playing") is True}
+
+
+def lyrics_fetch(ident):
+    """One lookup. The agent may take ~10 s to ask LRCLIB, longer than api() waits."""
+    with urllib.request.urlopen(AGENT + "/api/lyrics?" + urllib.parse.urlencode({"widget": ident}), timeout=25) as response:
+        view = lyrics_view(json.loads(response.read()))
+    if view["status"] == "error": raise ValueError("lyrics lookup failed")  # WebCache retries in a minute
+    return view
+
+
+def lyrics_widgets(layout, page, all_data):
+    """(page/widget id, widget) of each lyrics widget on the visible page; a stack card's id is stack:card, as the agent names it."""
+    return [(p["id"] + "/" + w["id"], w) for p in layout.get("pages", []) if p.get("enabled", True) and isinstance(p.get("id"), str) and (all_data or p.get("id") == page)
+            for w in (p.get("widgets") or []) if w.get("type") == "lyrics" and isinstance(w.get("id"), str)][:6]
+
+
+def lyrics_data(web, widgets, raw_media):
+    """The "lyrics" payload: the track and, per widget, its lyrics. Only a widget with its own "lookup" turned on asks the agent, once per song."""
+    media = lyrics_media_view(raw_media)
+    track = "\n".join([media["app"], media["title"], media["artist"], media["album"], str(media["durMs"])]) if media else ""
+    items, live = {}, set()
+    for ident, widget in widgets:
+        if (widget.get("options") or {}).get("lookup") is not True: items[ident] = {"status": "off"}
+        elif not track: items[ident] = {"status": "idle"}
+        else:
+            key = "lyrics:" + ident + "\n" + track; live.add(key)
+            value = web.get(key, 3600, lambda ident=ident: lyrics_fetch(ident))
+            if value is None:
+                with web.lock: entry = dict(web.entries.get(key) or {})
+                value = entry.get("value") or {"status": "error" if not entry.get("busy") and entry.get("next", 0) > time.monotonic() else "loading"}
+            items[ident] = value
+    with web.lock:
+        for key in [k for k in web.entries if k.startswith("lyrics:") and k not in live]: del web.entries[key]
+    return {"media": media, "items": items}
+
+
+def spectrum_view(raw):
+    """One spectrum frame: up to 48 band levels 0-100 (None while there is none), and whether the agent captures."""
+    raw = raw if isinstance(raw, dict) else {}
+    bands = raw.get("b")
+    ok = isinstance(bands, list) and all(type(v) in (int, float) and math.isfinite(v) for v in bands[:48])
+    return {"b": [min(100, max(0, int(v))) for v in bands[:48]] if ok and bands else None, "shown": raw.get("shown") is not False, "active": raw.get("active") is not False}
+
+
+class SpectrumFeed:
+    """Polls /api/spectrum about 5 times a second while a spectrum widget is on the visible page and puts each new frame straight into the collector's snapshot (collect() only runs every 2 s)."""
+    def __init__(self, collector):
+        self.collector, self.until, self.value = collector, 0, None
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def want(self): self.until = time.monotonic() + 4  # collect() renews it; the poll stops by itself once the widget is off the page
+
+    def _run(self):
+        while not self.collector.stopped:
+            if time.monotonic() >= self.until: time.sleep(.25); continue
+            try: view = spectrum_view(api("/api/spectrum"))
+            except (OSError, ValueError): time.sleep(1); continue
+            if view != self.value: self.value = view; self.publish(view)
+            time.sleep(.2)
+
+    def publish(self, view):
+        with self.collector.lock:
+            snap = self.collector.snapshot
+            if snap is None: return
+            self.collector.snapshot = dict(snap, payload=dict(snap["payload"], spectrum=view)); self.collector.generation += 1
+
+
+def clip(value, limit):
+    return value[:limit] if isinstance(value, str) else ""
+
+
+def stamp(value, low, high):
+    """An integer inside [low, high] or 0: timestamps and counters the agent sends are typed before the tablet sees them."""
+    return value if type(value) is int and low <= value <= high else 0
+
+
+def discord_ops(layout):
+    """The voice actions the Discord widgets on enabled pages allow, by the agent's rule: the bar's Control allows mute, deafen and leave only."""
+    ops = set()
+    if any((w.get("options") or {}).get("control") is True for w in visible_widgets(layout, None, "discord")): ops |= {"mute", "deafen", "inputmode", "leave", "join"}
+    if any((w.get("options") or {}).get("control") is True for w in visible_widgets(layout, None, "discord-bar")): ops |= {"mute", "deafen", "leave"}
+    return ops
+
+
+def discord_people(items, limit):
+    return [{"id": clip(m.get("id"), 64), "name": clip(m.get("name"), 40), "muted": m.get("muted") is True, "deafened": m.get("deafened") is True, "speaking": m.get("speaking") is True}
+            for m in (items if isinstance(items, list) else [])[:limit] if isinstance(m, dict) and isinstance(m.get("id"), str)]
+
+
+def discord_view(raw, ops):
+    """What the discord and discord-bar widgets draw: the agent's snapshot cut to what is drawn (no avatars, no icons), plus the allowed actions."""
+    raw = raw if isinstance(raw, dict) else {}
+    if not raw: return {}
+    snap = raw.get("snapshot") if isinstance(raw.get("snapshot"), dict) else {}
+    channels = [{"id": clip(c.get("id"), 64), "name": clip(c.get("name"), 60), "guild": clip(c.get("guild"), 60), "guildId": clip(c.get("guildId"), 64), "people": discord_people(c.get("people"), 8)}
+                for c in (snap.get("channels") if isinstance(snap.get("channels"), list) else [])[:60] if isinstance(c, dict) and isinstance(c.get("id"), str)]
+    notes = [{"title": clip(n.get("title"), 80), "body": clip(n.get("body"), 160), "ts": stamp(n.get("ts"), 0, 4102444800000)}
+             for n in (snap.get("notifications") if isinstance(snap.get("notifications"), list) else [])[:6] if isinstance(n, dict)]
+    return {"enabled": raw.get("enabled") is True, "connected": snap.get("connected") is True, "error": clip(snap.get("error"), 120),
+            "muted": snap.get("muted") is True, "deafened": snap.get("deafened") is True,
+            "inputMode": snap.get("inputMode") if snap.get("inputMode") in {"VOICE_ACTIVITY", "PUSH_TO_TALK"} else "", "pttKey": snap.get("pttKey") is True,
+            "channelId": clip(snap.get("channelId"), 64), "channelName": clip(snap.get("channelName"), 60), "channelKind": clip(snap.get("channelKind"), 20),
+            "members": discord_people(snap.get("members"), 25), "channels": channels, "notifications": notes, "ops": sorted(ops)}
+
+
+def steam_view(raw):
+    """What the steam and steam-activity widgets draw: presence only, no avatars; the friends in a game or online come first so the cut keeps them."""
+    raw = raw if isinstance(raw, dict) else {}
+    if not raw: return {}
+    snap = raw.get("snapshot") if isinstance(raw.get("snapshot"), dict) else {}
+    friends = [{"id": clip(f.get("id"), 32), "name": clip(f.get("name"), 40), "state": f["state"] if type(f.get("state")) is int and 0 <= f["state"] <= 6 else -1,
+                "game": clip(f.get("game"), 60), "lastLogoff": stamp(f.get("lastLogoff"), 1, 4102444800)}
+               for f in (snap.get("friends") if isinstance(snap.get("friends"), list) else []) if isinstance(f, dict) and isinstance(f.get("id"), str)]
+    friends.sort(key=lambda f: (not f["game"], f["state"] <= 0))
+    events = [{"id": clip(e.get("id"), 32), "name": clip(e.get("name"), 40), "kind": e.get("kind") if e.get("kind") in {"playing", "online", "offline"} else "online",
+               "game": clip(e.get("game"), 60), "at": stamp(e.get("at"), 0, 4102444800000)}
+              for e in (snap.get("activity") if isinstance(snap.get("activity"), list) else [])[:20] if isinstance(e, dict) and isinstance(e.get("id"), str)]
+    return {"enabled": raw.get("enabled") is True, "connected": snap.get("connected") is True, "error": clip(snap.get("error"), 120),
+            "total": stamp(snap.get("totalFriends"), 0, 100000), "online": stamp(snap.get("onlineCount"), 0, 100000), "friends": friends[:80], "activity": events}
+
+
+def steam_library_view(raw):
+    """What the steam-library widget draws: the installed Steam games (not the ones found outside Steam) without covers, and the app id running now."""
+    raw = raw if isinstance(raw, dict) else {}
+    if not raw: return {}
+    games = []
+    for g in (raw.get("games") if isinstance(raw.get("games"), list) else [])[:200]:
+        if len(games) >= 60: break
+        if not isinstance(g, dict) or not isinstance(g.get("id"), str) or not re.fullmatch(r"[0-9]{1,10}", g["id"]): continue
+        progress = g.get("progress")
+        games.append({"id": g["id"], "name": clip(g.get("name"), 80), "state": g.get("state") if g.get("state") in {"ready", "update", "updating", "paused"} else "ready",
+                      "progress": round(progress, 3) if type(progress) in (int, float) and math.isfinite(progress) and 0 <= progress <= 1 else None})
+    running = raw.get("running")
+    return {"enabled": raw.get("enabled") is True, "found": raw.get("found") is True, "error": clip(raw.get("error"), 120),
+            "running": running if isinstance(running, str) and re.fullmatch(r"[0-9]{1,10}", running) else "", "games": games}
+
+
+def guba_spec(options):
+    """The stock code of a guba widget (six digits, 002317 by default), or None when it is not valid: the agent refuses anything else."""
+    code = str((options if isinstance(options, dict) else {}).get("code") or "002317").strip()
+    return code if re.fullmatch(r"[0-9]{6}", code) else None
+
+
+def guba_view(raw, limit=15):
+    """The posts the guba widget draws, typed and cut. The tablet takes the first `count` of them."""
+    raw = raw if isinstance(raw, dict) else {}
+    text = lambda p, k, n: p[k][:n] if isinstance(p.get(k), str) else ""
+    num = lambda p, k: p[k] if type(p.get(k)) is int and 0 <= p[k] <= 10**9 else 0
+    posts = [{"title": text(p, "title", 120), "author": text(p, "author", 24), "time": text(p, "time", 19), "reads": num(p, "reads"), "comments": num(p, "comments")}
+             for p in (raw.get("posts") if isinstance(raw.get("posts"), list) else [])[:limit] if isinstance(p, dict)]
+    updated = raw.get("updated")
+    return {"posts": posts, "updated": updated if type(updated) in (int, float) and 0 < updated <= 4102444800000 else 0, "stale": raw.get("error") == "stale"}
+
+
+def guba_load(code):
+    """One fetch of the agent's guba feed (it keeps its own cache and the last good list); None keeps the previous value and retries soon."""
+    view = guba_view(api("/api/guba?code=" + code + "&count=15"))
+    return view if view["posts"] else None
+
+
 def calendar_events(calendar, limit=40):
     """Upcoming events for the agenda widgets: the fields W.agenda draws, cut to a size the USB link carries easily."""
     events = []
@@ -538,6 +754,17 @@ def execute(command, shortcuts, controls, processes, obs=None, layout=None, onli
         return None
     elif kind == "rules" and op in {"pause", "resume"} and layout and has_widget(layout, {"rules"}):
         path = "/api/rules/pause?minutes=" + ("60" if op == "pause" else "0")
+# none: the three widgets only read; the lyrics lines are not tappable
+    elif kind == "discord" and op in {"mute", "deafen", "inputmode", "leave", "join"}:
+        if not layout or op not in discord_ops(layout) or (op == "join" and ident not in (controls.get("discord") or {}).get("channels", [])):
+            raise ValueError("Controle do Discord indisponível")
+        path = "/api/discord/" + op + ("?" + urllib.parse.urlencode({"channel": ident}) if op == "join" else "")
+    elif kind == "steam-launch" and op == "start":
+        head, _, game = ident.rpartition("#"); page_id, _, widget_id = head.partition("/")
+        if not layout or game not in (controls.get("steamlib") or {}).get("ids", []) or not any((w.get("options") or {}).get("allowLaunch") is True
+                for p in layout.get("pages", []) if p.get("enabled", True) and p.get("id") == page_id for w in (p.get("widgets") or []) if w.get("id") == widget_id and w.get("type") == "steam-library"):
+            raise ValueError("Iniciar jogo indisponível")
+        path = "/api/steam/launch?" + urllib.parse.urlencode({"id": game, "widget": page_id + "/" + widget_id})
     elif kind == "feeds" and op == "open":
         feeds = controls.get("feeds") or {}
         if not layout or not feeds.get("canOpen") or not any((w.get("options") or {}).get("open") is True for w in visible_widgets(layout, None, "feeds")) or ident not in feeds.get("ids", []):
@@ -880,6 +1107,25 @@ class SnapshotCollector:
                         commands[ident] = command_view(self.panel_data.get("cmd:" + ident, "/api/widget/" + urllib.parse.quote(p["id"], safe="") + "/" + urllib.parse.quote(w["id"], safe=""), 5))
         rules = rules_view(config, state) if wants({"rules"}) else {}
         charge = charge_view(config) if wants({"chargecare"}) else {}
+        llamaswap = llamaswap_view(optional("/api/llamaswap", {})) if wants({"llama-swap"}) else {}
+        lyric_widgets = lyrics_widgets(active, page, all_data)
+        lyrics = lyrics_data(self.web, lyric_widgets, (optional("/api/media", {}) or {}).get("media")) if lyric_widgets else {}
+        spectrum = None
+        if wants({"spectrum"}):
+            feed = getattr(self, "spectrum_feed", None) or SpectrumFeed(self); self.spectrum_feed = feed
+            feed.want(); spectrum = feed.value
+        discord = discord_view(self.panel_data.get("discord", "/api/discord", 1), discord_ops(active)) if wants({"discord", "discord-bar"}) else {}
+        if discord: controls["discord"] = {"channels": [c["id"] for c in discord["channels"]]}
+        steam = steam_view(self.panel_data.get("steam", "/api/steam", 15)) if wants({"steam", "steam-activity"}) else {}
+        steam_library = steam_library_view(self.panel_data.get("steam-library", "/api/steam/library", 5)) if wants({"steam-library"}) else {}
+        if steam_library: controls["steamlib"] = {"ids": [g["id"] for g in steam_library["games"]]}
+        guba = {}
+        for widget in visible_widgets(active, page, "guba"):
+            code = guba_spec(widget.get("options"))
+            if code and code not in guba and len(guba) < 4:
+                value = self.web.get("guba:" + code, 300, lambda code=code: guba_load(code))
+                # failed: a first load was tried and gave nothing, so the widget says offline instead of loading
+                guba[code] = value if value is not None else {"posts": [], "updated": 0, "stale": False, "failed": self.web.entries["guba:" + code]["next"] > 0}
         raw_obs = optional("/api/controls/obs", {}) if wants({"obs", "obs-recording", "obs-scenes"}) else {}
         obs = obs_view(raw_obs, optional("/api/obs", {}) if wants({"obs"}) else {})
         quotas = {}
@@ -907,7 +1153,7 @@ class SnapshotCollector:
         sun = self.environment.update(config, "sun") if wants({"sun"}) else None
         air = self.environment.update(config, "air") if wants({"air"}) else None
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "host": state.get("host"), "update": state.get("update"), "media": media, "mediaArt": art, "shortcuts": shortcuts,
-                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media", "volume"}) else None, "processes": processes, "procsSummary": procs_summary, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "vikunja": vikunja, "glucose": glucose, "commands": commands, "rules": rules, "charge": charge, "web": web, "stocks": stocks, "feeds": feeds, "obs": obs, "weather": self.weather.value,
+                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media", "volume"}) else None, "processes": processes, "procsSummary": procs_summary, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "vikunja": vikunja, "glucose": glucose, "llamaswap": llamaswap, "lyrics": lyrics, "spectrum": spectrum, "discord": discord, "steam": steam, "steamLibrary": steam_library, "guba": guba, "commands": commands, "rules": rules, "charge": charge, "web": web, "stocks": stocks, "feeds": feeds, "obs": obs, "weather": self.weather.value,
                    "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:], "batteries": batteries, "sun": sun, "air": air,
                    "htmlPush": html_push, "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,
                    "meetingObs": state.get("obs") if wants({"meeting-status", "onair"}) else None,
@@ -1087,7 +1333,7 @@ def main():
                 # ADB can discard the forwarding rule after a USB disconnect.
                 subprocess.run(["adb", "forward", "tcp:%d" % PORT, "tcp:%d" % PORT],
                                check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            trackpad_page = not viewing_original and protocol == 2 and has_widget(layout, {"trackpad"}, collector.page)
+            trackpad_page = not viewing_original and protocol == 2 and has_widget(layout, {"trackpad", "spectrum"}, collector.page)
             time.sleep(.05 if trackpad_page else .25 if viewing_original or protocol == 2 else 2)
     finally:
         collector.stop()
