@@ -401,6 +401,11 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("analog")) allowed = ",seconds,numbers,zone,label,";
         else if (type.equals("worldclock")) allowed = ",zones,";
         else if (type.equals("breathe")) allowed = ",pattern,";
+        else if (type.equals("hackernews")) allowed = ",";
+        else if (type.equals("exchange")) allowed = ",base,symbols,";
+        else if (type.equals("crypto")) allowed = ",coins,currency,";
+        else if (type.equals("stocks")) allowed = ",colours,";
+        else if (type.equals("feeds")) allowed = ",title,feed,category,showSource,showTime,lines,open,";
         else if (type.equals("quote")) allowed = ",quotes,minutes,";
         else if (type.equals("water-intake")) allowed = ",goalMl,reminderMinutes,";
         else if (type.equals("meeting-timer")) allowed = ",title,minutes,timerId,";
@@ -1556,7 +1561,7 @@ final class LayoutPanel extends LinearLayout {
         void tick() {
             if (type.equals("clock")) { updateClock(); return; }
             if (type.equals("countdown")) { renderCountdown(); return; }
-            if ((type.equals("mqtt") || type.equals("ha") || type.equals("obs") || type.equals("inbox") || type.equals("push") || type.equals("sessions") || type.equals("glucose") || type.equals("worldclock") || type.equals("wordclock") || type.equals("quote") || type.equals("water-intake") || type.equals("meeting-timer") || type.equals("focushistory") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar") || type.equals("vikunja")) && payload != null) { refresh(payload); return; }
+            if ((type.equals("mqtt") || type.equals("ha") || type.equals("obs") || type.equals("inbox") || type.equals("push") || type.equals("sessions") || type.equals("glucose") || type.equals("worldclock") || type.equals("hackernews") || type.equals("exchange") || type.equals("crypto") || type.equals("stocks") || type.equals("feeds") || type.equals("wordclock") || type.equals("quote") || type.equals("water-intake") || type.equals("meeting-timer") || type.equals("focushistory") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar") || type.equals("vikunja")) && payload != null) { refresh(payload); return; }
             if (type.equals("stack")) { int interval = Math.max(0, Math.min(600, options.optInt("interval", 10))); if (!stackPaused && interval > 0 && stackItems != null && stackItems.length() > 1 && android.os.SystemClock.elapsedRealtime() - stackLast >= interval * 1000L) rotateStack(1); if (stackChild != null) stackChild.tick(); return; }
             if (type.equals("stopwatch")) { tickStopwatch(); return; }
             if (type.equals("timer")) { tickTimer(); return; }
@@ -1767,6 +1772,11 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("volume") || type.equals("audio-mixer") || type.equals("app-volume") || type.equals("device-volume") || type.equals("microphone") || type.equals("audio-inputs") || type.equals("audio-outputs")) { renderAudio(data); return; }
             else if (type.equals("obs")) { renderObsWidget(data); return; }
             else if (type.equals("obs-recording") || type.equals("obs-scenes")) { renderObs(data); return; }
+            else if (type.equals("hackernews")) { renderHackerNews(data); return; }
+            else if (type.equals("exchange")) { renderExchange(data); return; }
+            else if (type.equals("crypto")) { renderCrypto(data); return; }
+            else if (type.equals("stocks")) { renderStocks(data); return; }
+            else if (type.equals("feeds")) { renderFeeds(data); return; }
             else if (type.equals("wordclock")) { renderWordClock(data); return; }
             else if (type.equals("breathe")) return;
             else if (type.equals("quote")) { renderQuote(data); return; }
@@ -2235,6 +2245,98 @@ final class LayoutPanel extends LinearLayout {
             StringBuilder b = new StringBuilder(); for (int m : mins) b.append(m).append(','); String key = b.toString() + days[6] + box.getHeight(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
             TextView total = skyHeader(box.getWidth() / activity.getResources().getDisplayMetrics().density < 300 ? "Foco" : "Histórico de foco", 0xffef4444); total.setText(sum + " min"); total.setTextColor(colors.get("text", 0xffeef2f6));
             content.addView(new FocusLine(activity, mins, days, 0xffef4444, colors.get("mutedText", 0xff8a94a3), colors.get("text", 0xffeef2f6), activity.getResources().getDisplayMetrics().density), new LayoutParams(-1, 0, 1));
+        }
+        // ---- wave 8, after the original's W.hackernews, W.exchange, W.crypto, W.stocks and W.feeds: data the bridge fetches (or the agent keeps) and the tablet only draws
+        String num(double v) {
+            String s = Math.abs(v) >= 1000 ? String.format(new java.util.Locale("pt", "BR"), "%,.0f", v) : Math.abs(v) >= 10 ? String.format(new java.util.Locale("pt", "BR"), "%.2f", v) : new java.math.BigDecimal(v).round(new java.math.MathContext(4)).toPlainString().replace('.', ',');
+            return s;
+        }
+        ArrayList<String> optionLines(String name, String[] fallback) {
+            ArrayList<String> out = new ArrayList<String>(); Object raw = options.opt(name);
+            if (raw instanceof JSONArray) { JSONArray a = (JSONArray)raw; for (int i = 0; i < a.length(); i++) if (a.optString(i).trim().length() > 0) out.add(a.optString(i).trim()); }
+            else if (raw instanceof String) { for (String line : ((String)raw).split("\\n")) if (line.trim().length() > 0) out.add(line.trim()); }
+            if (!(raw instanceof JSONArray) && !(raw instanceof String)) for (String f : fallback) out.add(f);
+            return out;
+        }
+        TextView agoSub(TextView sub, long at) { sub.setText(at > 0 ? shortAge(nowMillis() - at) : ""); return sub; }
+        // hackernews: rank, title, and score, comments and site
+        void renderHackerNews(JSONObject data) {
+            JSONObject web = data.optJSONObject("web"), hn = web == null ? null : web.optJSONObject("hn"); JSONArray items = hn == null ? null : hn.optJSONArray("items");
+            float d = activity.getResources().getDisplayMetrics().density; int fit = Math.max(1, (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d - 30) / 40);
+            String key = String.valueOf(hn) + fit + nowMillis() / 60000; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            TextView sub = skyHeader("Hacker News", 0xffff6600); if (hn != null) agoSub(sub, hn.optLong("at"));
+            if (items == null || items.length() == 0) { content.addView(pageText(hn == null ? "Carregando..." : "Sem notícias agora", 13, 0xff91a8be, false)); return; }
+            for (int i = 0; i < Math.min(fit, items.length()); i++) { JSONObject it = items.optJSONObject(i); if (it == null) continue;
+                LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); LayoutParams rs = new LayoutParams(-1, activity.dp(38)); rs.topMargin = activity.dp(2); content.addView(row, rs);
+                TextView rank = pageText(String.valueOf(i + 1), 13, 0xffff6600, true); rank.setMinWidth(activity.dp(22)); row.addView(rank);
+                LinearLayout text = new LinearLayout(activity); text.setOrientation(VERTICAL); row.addView(text, new LayoutParams(0, -2, 1));
+                TextView title = pageText(it.optString("t"), 14, 0xffedf5ff, false); title.setSingleLine(true); title.setEllipsize(android.text.TextUtils.TruncateAt.END); text.addView(title);
+                TextView meta = pageText("\u25B2 " + it.optInt("s") + " \u00B7 " + it.optInt("c") + " comentários \u00B7 " + it.optString("h"), 11, 0xff91a8be, false); meta.setSingleLine(true); meta.setEllipsize(android.text.TextUtils.TruncateAt.END); text.addView(meta); }
+        }
+        // exchange and crypto: a row per symbol with price, change and a small line
+        void fxRows(JSONObject entry, int count) {
+            JSONArray rows = entry == null ? null : entry.optJSONArray("rows"); boolean narrow = box.getWidth() / activity.getResources().getDisplayMetrics().density < 260; float density = activity.getResources().getDisplayMetrics().density;
+            if (rows == null || rows.length() == 0) { content.addView(pageText(entry == null ? "Carregando..." : "Cotações indisponíveis", 13, 0xff91a8be, false)); return; }
+            for (int i = 0; i < Math.min(count, rows.length()); i++) { JSONObject r = rows.optJSONObject(i); if (r == null) continue; boolean hasPct = !r.isNull("p"); double pct = r.optDouble("p", 0); int color = pct >= 0 ? 0xff22c55e : 0xffef4444;
+                LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); LayoutParams rs = new LayoutParams(-1, activity.dp(34)); rs.topMargin = activity.dp(2); content.addView(row, rs);
+                TextView name = pageText(r.optString("s"), 14, 0xffedf5ff, true); name.setMinWidth(activity.dp(narrow ? 44 : 56)); row.addView(name);
+                TextView value = pageText(num(r.optDouble("v")), 14, 0xffedf5ff, false); value.setSingleLine(true); row.addView(value, new LayoutParams(0, -2, 1));
+                if (!narrow) { TextView chg = pageText(hasPct ? (pct >= 0 ? "\u25B2 " : "\u25BC ") + String.format(new java.util.Locale("pt", "BR"), "%.2f%%", Math.abs(pct)) : "\u2014", 12, hasPct ? color : 0xff91a8be, true); chg.setGravity(Gravity.RIGHT); chg.setPadding(activity.dp(6), 0, activity.dp(6), 0); row.addView(chg); }
+                JSONArray s = r.optJSONArray("series"); if (s != null && s.length() > 1) { float[] series = new float[s.length()]; for (int j = 0; j < series.length; j++) series[j] = (float)s.optDouble(j, 0); row.addView(new MiniLine(activity, series, color, density), new LayoutParams(activity.dp(narrow ? 44 : 64), activity.dp(22))); } }
+        }
+        void renderExchange(JSONObject data) {
+            String base = options.optString("base", "EUR").toUpperCase(java.util.Locale.US); if (base.length() == 0) base = "EUR"; ArrayList<String> syms = optionLines("symbols", new String[] { "TRY", "USD", "GBP" }); StringBuilder k = new StringBuilder("fx:" + base + ":");
+            for (int i = 0; i < Math.min(8, syms.size()); i++) k.append(i > 0 ? "," : "").append(syms.get(i).toUpperCase(java.util.Locale.US));
+            JSONObject web = data.optJSONObject("web"), entry = web == null ? null : web.optJSONObject(k.toString()); float d = activity.getResources().getDisplayMetrics().density; int fit = Math.max(1, (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d - 30) / 36);
+            String key = String.valueOf(entry) + fit + box.getWidth(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            TextView sub = skyHeader("1 " + base, 0xff38bdf8); if (entry != null && entry.optString("date").length() > 0) sub.setText("BCE \u00B7 " + entry.optString("date")); fxRows(entry, fit);
+        }
+        void renderCrypto(JSONObject data) {
+            String currency = options.optString("currency", "usd").toLowerCase(java.util.Locale.US); if (currency.length() == 0) currency = "usd"; ArrayList<String> coins = optionLines("coins", new String[] { "bitcoin", "ethereum", "solana" }); StringBuilder k = new StringBuilder("cg:" + currency + ":");
+            for (int i = 0; i < Math.min(8, coins.size()); i++) k.append(i > 0 ? "," : "").append(coins.get(i).toLowerCase(java.util.Locale.US));
+            JSONObject web = data.optJSONObject("web"), entry = web == null ? null : web.optJSONObject(k.toString()); float d = activity.getResources().getDisplayMetrics().density; int fit = Math.max(1, (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d - 30) / 36);
+            String key = String.valueOf(entry) + fit + box.getWidth(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            TextView sub = skyHeader("Cripto", 0xfff59e0b); sub.setText(currency.toUpperCase(java.util.Locale.US) + " \u00B7 24 h \u00B7 7 d"); fxRows(entry, fit);
+        }
+        // stocks (list mode): name, price, change in percent and points, the whole row in the up or down colour
+        void renderStocks(JSONObject data) {
+            JSONObject st = data.optJSONObject("stocks"); JSONArray quotes = st == null ? null : st.optJSONArray("quotes"); boolean greenUp = "green-up".equals(options.optString("colours")); int up = greenUp ? 0xff22c55e : 0xffef4444, down = greenUp ? 0xffef4444 : 0xff22c55e;
+            float d = activity.getResources().getDisplayMetrics().density; int fit = Math.max(1, (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d - 30) / 34);
+            String key = String.valueOf(st) + fit + greenUp; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            TextView sub = skyHeader("Ações", 0xff38bdf8); if (quotes != null && quotes.length() > 0) sub.setText(!st.isNull("error") ? "Dados podem estar desatualizados" : "");
+            if (quotes == null || quotes.length() == 0) { content.addView(pageText(st == null || st.length() == 0 ? "Carregando..." : "Cotações indisponíveis", 13, 0xff91a8be, false)); return; }
+            for (int i = 0; i < Math.min(fit, quotes.length()); i++) { JSONObject q = quotes.optJSONObject(i); if (q == null) continue; double pct = q.optDouble("changePct"), chg = q.optDouble("change"); int color = pct > 0 ? up : pct < 0 ? down : 0xff91a8be;
+                LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); LayoutParams rs = new LayoutParams(-1, activity.dp(32)); rs.topMargin = activity.dp(2); content.addView(row, rs);
+                String name = q.optString("englishName").length() > 0 ? q.optString("englishName") : q.optString("name").length() > 0 ? q.optString("name") : q.optString("code");
+                TextView n = pageText(name, 14, color, true); n.setSingleLine(true); n.setEllipsize(android.text.TextUtils.TruncateAt.END); row.addView(n, new LayoutParams(0, -2, 1));
+                TextView price = pageText(num(q.optDouble("price")), 14, color, false); price.setGravity(Gravity.RIGHT); price.setPadding(activity.dp(8), 0, 0, 0); row.addView(price);
+                TextView p = pageText((pct > 0 ? "+" : "") + String.format(java.util.Locale.US, "%.2f%%", pct), 13, color, true); p.setGravity(Gravity.RIGHT); p.setMinWidth(activity.dp(64)); row.addView(p);
+                if (box.getWidth() / d >= 300) { TextView c = pageText((chg > 0 ? "+" : "") + String.format(java.util.Locale.US, "%.2f", chg), 12, color, false); c.setGravity(Gravity.RIGHT); c.setMinWidth(activity.dp(50)); row.addView(c); } }
+        }
+        // feeds: headlines from the PC's RSS list; a tap opens one on the PC when the widget allows it, and it stops looking unread
+        boolean feedRead(String id) { return ("," + activity.getSharedPreferences("widgets", 0).getString("feeds-read", "") + ",").contains("," + id + ","); }
+        void markFeedRead(String id) {
+            android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); String[] ids = prefs.getString("feeds-read", "").split(","); StringBuilder b = new StringBuilder(); int from = Math.max(0, ids.length - 499);
+            for (int i = from; i < ids.length; i++) if (ids[i].length() > 0 && !ids[i].equals(id)) b.append(ids[i]).append(','); prefs.edit().putString("feeds-read", b.append(id).toString()).commit();
+        }
+        void renderFeeds(JSONObject data) {
+            final JSONObject fd = data.optJSONObject("feeds"); JSONArray all = fd == null ? null : fd.optJSONArray("items"); String only = options.optString("feed", "").trim().toLowerCase(java.util.Locale.getDefault()), cat = options.optString("category", "").trim().toLowerCase(java.util.Locale.getDefault());
+            boolean showSource = options.optBoolean("showSource", true), showTime = options.optBoolean("showTime", true); int lines = options.optInt("lines", 1); lines = lines == 2 || lines == 3 ? lines : 1; final boolean canOpen = options.optBoolean("open") && fd != null && fd.optBoolean("canOpen");
+            ArrayList<JSONObject> items = new ArrayList<JSONObject>(); if (all != null) for (int i = 0; i < all.length() && items.size() < 60; i++) { JSONObject it = all.optJSONObject(i); if (it == null) continue; if (only.length() > 0 && !it.optString("source").toLowerCase(java.util.Locale.getDefault()).equals(only)) continue; if (cat.length() > 0 && !it.optString("category").toLowerCase(java.util.Locale.getDefault()).equals(cat)) continue; items.add(it); }
+            String key = items.toString() + canOpen + lines + showSource + showTime + nowMillis() / 60000 + box.getWidth(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            JSONArray errors = fd == null ? null : fd.optJSONArray("errors"); String title = options.has("title") && !options.isNull("title") ? options.optString("title") : "Notícias"; if (title.length() > 0) { TextView sub = skyHeader(title, 0xfff59e0b); if (errors != null && errors.length() > 0) sub.setText("!"); } else if (caption.getContentDescription() == null) caption.setVisibility(GONE);
+            if (fd == null || fd.length() == 0) { content.addView(pageText("Carregando...", 13, 0xff91a8be, false)); return; }
+            if (items.isEmpty()) { content.addView(pageText(errors != null && errors.length() > 0 ? errors.optString(0) : all != null && all.length() > 0 ? "Nenhuma notícia deste feed" : "Adicione feeds nas configurações do PC", 13, 0xff91a8be, false)); return; }
+            long now = nowMillis();
+            for (final JSONObject it : items) { final String id = it.optString("id"); final boolean link = it.optBoolean("openable") && canOpen, read = feedRead(id);
+                LinearLayout row = new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(activity.dp(8), activity.dp(5), activity.dp(8), activity.dp(5)); if (link && !read) activity.background(row, activity.shape(0x1af59e0b, 0)); LayoutParams rs = new LayoutParams(-1, -2); rs.topMargin = activity.dp(3); content.addView(row, rs);
+                LinearLayout text = new LinearLayout(activity); text.setOrientation(VERTICAL); row.addView(text, new LayoutParams(0, -2, 1));
+                TextView t = pageText(it.optString("title"), 14, link && read ? 0xff91a8be : 0xffedf5ff, false); if (lines == 1) t.setSingleLine(true); else t.setMaxLines(lines); t.setEllipsize(android.text.TextUtils.TruncateAt.END); text.addView(t);
+                StringBuilder meta = new StringBuilder(); if (showSource && it.optString("source").length() > 0) meta.append(it.optString("source")); if (showTime && it.optLong("published") > 0) meta.append(meta.length() > 0 ? " \u00B7 " : "").append(shortAge(now - it.optLong("published")));
+                if (meta.length() > 0) { TextView m = pageText(meta.toString(), 11, 0xff91a8be, false); m.setSingleLine(true); m.setEllipsize(android.text.TextUtils.TruncateAt.END); text.addView(m); }
+                if (it.optBoolean("openable")) { row.setClickable(true); row.setOnClickListener(new OnClickListener() { public void onClick(View v) {
+                    if (!canOpen) { Toast.makeText(activity, "Ative \"Abrir no PC\" nas opções do widget", Toast.LENGTH_LONG).show(); return; }
+                    activity.send("feeds", id, "open", null, null); markFeedRead(id); Toast.makeText(activity, "Abrindo no PC", Toast.LENGTH_SHORT).show(); contentKey = ""; if (payload != null) refresh(payload); } }); } }
         }
         void editNote() {
             final android.widget.EditText input = new android.widget.EditText(activity); input.setMinLines(3); input.setText(options.optString("text", "")); input.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(500) });

@@ -164,6 +164,118 @@ def vikunja_tasks(raw, limit=40):
             "configured": raw.get("configured") is True, "canDone": raw.get("canDone") is True}
 
 
+def fetch_json(url):
+    request = urllib.request.Request(url, headers={"User-Agent": "PhoneBox"})
+    with urllib.request.urlopen(request, timeout=8) as response:
+        return json.loads(response.read(2_000_000))
+
+
+def option_lines(value, default):
+    items = value if isinstance(value, list) else value.split("\n") if isinstance(value, str) else default
+    return [str(x).strip() for x in items if str(x).strip()]
+
+
+def fx_spec(options):
+    base = str(options.get("base") or "EUR").upper()
+    symbols = [x.upper() for x in option_lines(options.get("symbols"), ["TRY", "USD", "GBP"])][:8]
+    return base, symbols, "fx:" + base + ":" + ",".join(symbols)
+
+
+def cg_spec(options):
+    coins = [x.lower() for x in option_lines(options.get("coins"), ["bitcoin", "ethereum", "solana"])][:8]
+    currency = str(options.get("currency") or "usd").lower()
+    return currency, coins, "cg:" + currency + ":" + ",".join(coins)
+
+
+def thin(series, limit):
+    """At most `limit` points, evenly spread, the last one kept."""
+    series = [float(v) for v in series if type(v) in (int, float) and not isinstance(v, bool) and math.isfinite(v)]
+    if len(series) <= limit: return series
+    return [series[round(i * (len(series) - 1) / (limit - 1))] for i in range(limit)]
+
+
+def hn_load():
+    items = []
+    for ident in fetch_json("https://hacker-news.firebaseio.com/v0/topstories.json")[:15]:
+        try: item = fetch_json("https://hacker-news.firebaseio.com/v0/item/" + str(int(ident)) + ".json")
+        except (OSError, ValueError): continue
+        if not isinstance(item, dict) or not isinstance(item.get("title"), str): continue
+        host = urllib.parse.urlparse(item["url"]).hostname if isinstance(item.get("url"), str) else None
+        count = lambda k: item[k] if type(item.get(k)) is int else 0
+        items.append({"t": item["title"][:200], "s": count("score"), "c": count("descendants"), "h": (host or "news.ycombinator.com").removeprefix("www.")[:80]})
+    return {"at": int(time.time() * 1000), "items": items} if items else None
+
+
+def fx_load(base, symbols):
+    if not re.fullmatch(r"[A-Z]{3}", base) or not symbols or not all(re.fullmatch(r"[A-Z]{3}", x) for x in symbols): return None
+    start = (datetime.date.today() - datetime.timedelta(days=31)).isoformat()
+    rates = fetch_json("https://api.frankfurter.dev/v1/" + start + "..?" + urllib.parse.urlencode({"base": base, "symbols": ",".join(symbols)})).get("rates") or {}
+    days = sorted(rates)
+    if not days: return None
+    rows = []
+    for symbol in symbols:
+        series = [rates[day][symbol] for day in days if isinstance(rates[day], dict) and type(rates[day].get(symbol)) in (int, float) and rates[day][symbol] > 0]
+        if not series: continue
+        change = (series[-1] - series[-2]) / series[-2] * 100 if len(series) > 1 else None
+        rows.append({"s": symbol, "v": series[-1], "p": change, "series": thin(series, 32)})
+    return {"at": int(time.time() * 1000), "date": days[-1], "rows": rows}
+
+
+def cg_load(currency, coins):
+    if not re.fullmatch(r"[a-z]{2,8}", currency) or not coins or not all(re.fullmatch(r"[a-z0-9-]{1,64}", x) for x in coins): return None
+    raw = fetch_json("https://api.coingecko.com/api/v3/coins/markets?" + urllib.parse.urlencode({"vs_currency": currency, "ids": ",".join(coins), "sparkline": "true", "price_change_percentage": "24h"}))
+    rows = []
+    for coin in raw[:8]:
+        if not isinstance(coin, dict) or type(coin.get("current_price")) not in (int, float): continue
+        change = coin.get("price_change_percentage_24h")
+        rows.append({"s": str(coin.get("symbol") or "")[:12].upper(), "v": coin["current_price"], "p": change if type(change) in (int, float) else 0,
+                     "series": thin((coin.get("sparkline_in_7d") or {}).get("price") or [], 42)})
+    return {"at": int(time.time() * 1000), "rows": rows} if rows else None
+
+
+class WebCache:
+    """Internet data for the hackernews, exchange and crypto widgets. A thread reloads it when its time is up, so a slow site never stalls the panel."""
+    def __init__(self):
+        self.entries, self.lock = {}, threading.Lock()
+
+    def get(self, key, ttl, loader):
+        with self.lock:
+            entry = self.entries.setdefault(key, {"value": None, "next": 0, "busy": False})
+            if time.monotonic() >= entry["next"] and not entry["busy"]:
+                entry["busy"] = True
+                threading.Thread(target=self.load, args=(entry, ttl, loader), daemon=True).start()
+            return entry["value"]
+
+    def load(self, entry, ttl, loader):
+        try: value = loader()
+        except (OSError, ValueError, KeyError, TypeError, AttributeError): value = None
+        with self.lock:
+            if value is not None: entry["value"] = value
+            entry["next"] = time.monotonic() + (ttl if value is not None else 60)
+            entry["busy"] = False
+
+
+def stocks_view(raw, limit=30):
+    raw = raw if isinstance(raw, dict) else {}
+    text = lambda q, k, n: q[k][:n] if isinstance(q.get(k), str) else ""
+    num = lambda q, k: q[k] if type(q.get(k)) in (int, float) and math.isfinite(q[k]) else 0
+    quotes = [{"code": text(q, "code", 24), "name": text(q, "name", 60), "englishName": text(q, "englishName", 60), "price": num(q, "price"), "change": num(q, "change"), "changePct": num(q, "changePct")}
+              for q in (raw.get("quotes") or [])[:limit] if isinstance(q, dict)]
+    return {"quotes": quotes, "updated": raw.get("updated") if isinstance(raw.get("updated"), str) else None, "error": raw.get("error")[:200] if isinstance(raw.get("error"), str) else None}
+
+
+def feeds_view(raw, limit=60):
+    raw = raw if isinstance(raw, dict) else {}
+    items = []
+    for item in (raw.get("items") or [])[:limit]:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not isinstance(item.get("title"), str): continue
+        published = item.get("published")
+        items.append({"id": item["id"][:64], "title": item["title"][:200], "source": str(item.get("source") or "")[:60], "category": str(item.get("category") or "")[:40],
+                      "published": published if type(published) in (int, float) and 0 <= published <= 4102444800000 else 0, "openable": item.get("openable") is True})
+    return {"items": items, "updated": raw.get("updated") if type(raw.get("updated")) in (int, float, str) else None, "canOpen": raw.get("canOpen") is True,
+            "errors": [str(e)[:200] for e in (raw.get("errors") or [])[:5]]}
+
+
 def calendar_events(calendar, limit=40):
     """Upcoming events for the agenda widgets: the fields W.agenda draws, cut to a size the USB link carries easily."""
     events = []
@@ -396,6 +508,11 @@ def execute(command, shortcuts, controls, processes, obs=None, layout=None, onli
                 or not re.fullmatch(r"[0-9]{1,18}", ident) or int(ident) not in vikunja.get("ids", []):
             raise ValueError("Marcar tarefa indisponível")
         path = "/api/vikunja/done?" + urllib.parse.urlencode({"id": ident})
+    elif kind == "feeds" and op == "open":
+        feeds = controls.get("feeds") or {}
+        if not layout or not feeds.get("canOpen") or not any((w.get("options") or {}).get("open") is True for w in visible_widgets(layout, None, "feeds")) or ident not in feeds.get("ids", []):
+            raise ValueError("Abrir notícia indisponível")
+        path = "/api/feeds/open?" + urllib.parse.urlencode({"id": ident})
     elif kind == "mqtt" and layout:
         page_id, widget_id = action.get("page"), action.get("widget")
         widget = next((w for p in layout.get("pages", []) if p.get("enabled", True) and p.get("id") == page_id for w in (p.get("widgets") or []) if w.get("id") == widget_id and w.get("type") == "mqtt"), None)
@@ -598,7 +715,7 @@ class Artwork:
 class SnapshotCollector:
     """Collect visible-page data independently of the USB input loop."""
     def __init__(self):
-        self.weather, self.panel_data, self.environment, self.artwork = Weather(), PanelData(), Environment(), Artwork()
+        self.weather, self.panel_data, self.environment, self.artwork, self.web = Weather(), PanelData(), Environment(), Artwork(), WebCache()
         self.lock, self.wake = threading.Lock(), threading.Event()
         self.page = None
         self.stacks = {}
@@ -713,6 +830,17 @@ class SnapshotCollector:
         vikunja = vikunja_tasks(self.panel_data.get("vikunja", "/api/vikunja", 10)) if wants({"vikunja"}) else {}
         glucose = glucose_snapshot(self.panel_data.get("glucose", "/api/glucose", 60)) if wants({"glucose"}) else {}
         if vikunja: controls["vikunja"] = {"canDone": vikunja["canDone"], "ids": [t["id"] for t in vikunja["tasks"]]}
+        web = {}
+        if wants({"hackernews"}): web["hn"] = self.web.get("hn", 900, hn_load)
+        for widget in visible_widgets(active, page, "exchange"):
+            base, symbols, key = fx_spec(widget.get("options") or {})
+            if key not in web: web[key] = self.web.get(key, 3600, lambda base=base, symbols=symbols: fx_load(base, symbols))
+        for widget in visible_widgets(active, page, "crypto"):
+            currency, coins, key = cg_spec(widget.get("options") or {})
+            if key not in web: web[key] = self.web.get(key, 300, lambda currency=currency, coins=coins: cg_load(currency, coins))
+        stocks = stocks_view(self.panel_data.get("stocks", "/api/stocks", 30)) if wants({"stocks"}) else {}
+        feeds = feeds_view(self.panel_data.get("feeds", "/api/feeds", 60)) if wants({"feeds"}) else {}
+        if feeds: controls["feeds"] = {"canOpen": feeds["canOpen"], "ids": [i["id"] for i in feeds["items"] if i["openable"]]}
         raw_obs = optional("/api/controls/obs", {}) if wants({"obs", "obs-recording", "obs-scenes"}) else {}
         obs = obs_view(raw_obs, optional("/api/obs", {}) if wants({"obs"}) else {})
         quotas = {}
@@ -740,7 +868,7 @@ class SnapshotCollector:
         sun = self.environment.update(config, "sun") if wants({"sun"}) else None
         air = self.environment.update(config, "air") if wants({"air"}) else None
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "host": state.get("host"), "update": state.get("update"), "media": media, "mediaArt": art, "shortcuts": shortcuts,
-                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media", "volume"}) else None, "processes": processes, "procsSummary": procs_summary, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "vikunja": vikunja, "glucose": glucose, "obs": obs, "weather": self.weather.value,
+                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media", "volume"}) else None, "processes": processes, "procsSummary": procs_summary, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "vikunja": vikunja, "glucose": glucose, "web": web, "stocks": stocks, "feeds": feeds, "obs": obs, "weather": self.weather.value,
                    "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:], "batteries": batteries, "sun": sun, "air": air,
                    "htmlPush": html_push, "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,
                    "meetingObs": state.get("obs") if wants({"meeting-status", "onair"}) else None,

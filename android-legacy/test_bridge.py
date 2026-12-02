@@ -276,6 +276,37 @@ class BridgeTest(unittest.TestCase):
             off = {"pages":[{"id":"home", "widgets":[{"type":"vikunja"}]}]}
             with self.assertRaises(ValueError): bridge.execute('action:{"kind":"vikunja","id":"7","op":"done"}', [], controls, [], layout=off)
 
+    def test_feeds_open_requires_the_option_and_a_listed_item(self):
+        layout = {"pages":[{"id":"home", "widgets":[{"type":"feeds", "options":{"open":True}}]}]}
+        controls = {"feeds":{"canOpen":True, "ids":["a1"]}}
+        with patch("bridge.api", return_value={"ok":True}) as api:
+            bridge.execute('action:{"kind":"feeds","id":"a1","op":"open"}', [], controls, [], layout=layout)
+            api.assert_called_once_with("/api/feeds/open?id=a1", post=True)
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"feeds","id":"zz","op":"open"}', [], controls, [], layout=layout)
+            off = {"pages":[{"id":"home", "widgets":[{"type":"feeds"}]}]}
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"feeds","id":"a1","op":"open"}', [], controls, [], layout=off)
+
+    def test_internet_widgets_are_typed_bounded_and_keyed_like_the_tablet_expects(self):
+        self.assertEqual(bridge.fx_spec({})[2], "fx:EUR:TRY,USD,GBP")
+        self.assertEqual(bridge.fx_spec({"base":"usd", "symbols":"brl\neur"})[2], "fx:USD:BRL,EUR")
+        self.assertEqual(bridge.cg_spec({"coins":["Bitcoin"], "currency":"BRL"})[2], "cg:brl:bitcoin")
+        self.assertEqual(len(bridge.thin(list(range(168)), 42)), 42); self.assertEqual(bridge.thin(list(range(168)), 42)[-1], 167.0)
+        self.assertEqual(bridge.thin([1, "x", None, True, float("nan"), 2], 10), [1.0, 2.0])
+        rates = {"rates":{"2026-11-28":{"USD":1.0}, "2026-12-01":{"USD":1.1}}}
+        with patch("bridge.fetch_json", return_value=rates):
+            view = bridge.fx_load("EUR", ["USD", "XXX"])
+        self.assertEqual((view["date"], len(view["rows"]), round(view["rows"][0]["p"], 1)), ("2026-12-01", 1, 10.0))
+        self.assertIsNone(bridge.fx_load("EUR; drop", ["USD"])); self.assertIsNone(bridge.cg_load("usd", ["a&b"]))
+        stocks = bridge.stocks_view({"quotes":[{"code":"x", "price":"bad", "changePct":1.5}, "junk"], "error":5})
+        self.assertEqual((len(stocks["quotes"]), stocks["quotes"][0]["price"], stocks["error"]), (1, 0, None))
+        feeds = bridge.feeds_view({"items":[{"id":"a", "title":"T", "published":-5}, {"title":"no id"}], "canOpen":True, "errors":["e"]})
+        self.assertEqual((len(feeds["items"]), feeds["items"][0]["published"], feeds["canOpen"]), (1, 0, True))
+
+    def test_web_cache_keeps_the_last_value_when_a_reload_fails(self):
+        cache = bridge.WebCache(); entry = {"value":None, "next":0, "busy":True}
+        cache.load(entry, 60, lambda: {"v":1}); self.assertEqual(entry["value"], {"v":1})
+        cache.load(entry, 60, lambda: (_ for _ in ()).throw(OSError())); self.assertEqual(entry["value"], {"v":1})
+
     def test_vikunja_is_fetched_only_with_the_widget_and_cut_to_40_tasks(self):
         config = {"pages":[{"id":"home", "widgets":[{"type":"stat"}]}, {"id":"tasks", "widgets":[{"type":"vikunja"}]}], "shortcuts":[]}
         raw = {"tasks":[{"id":i, "title":"T" * 300, "due":1700000000000, "priority":9, "project":"Casa"} for i in range(60)] + [{"id":"x", "title":"bad"}], "configured":True, "canDone":True}
