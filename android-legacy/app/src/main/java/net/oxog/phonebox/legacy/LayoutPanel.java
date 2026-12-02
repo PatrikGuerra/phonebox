@@ -2741,7 +2741,7 @@ final class LayoutPanel extends LinearLayout {
         // ---- wave 11, after the original's W.image and W.photos: the bridge downloads and shrinks the picture, the tablet decodes one small JPEG. camera and dictate need APIs Android 2.3 lacks.
         android.widget.ImageView picView; android.graphics.Bitmap picBitmap; String picKey = "", picNote = ""; TextView picText;
         void showPicture(String b64, String key, boolean contain, String caption, String message, boolean fade) {
-            int h = Math.max(activity.dp(40), box.getHeight() - box.getPaddingTop() - box.getPaddingBottom());
+            int h = Math.max(activity.dp(40), box.getHeight() - box.getPaddingTop() - box.getPaddingBottom() - (caption != null && caption.length() > 0 ? activity.dp(22) : 0));
             if (picView == null) { content.removeAllViews(); picView = new android.widget.ImageView(activity); picView.setAdjustViewBounds(false); content.addView(picView, new LayoutParams(-1, h)); picText = pageText("", 13, 0xff91a8be, false); picText.setGravity(Gravity.CENTER); content.addView(picText, new LayoutParams(-1, -2)); }
             LayoutParams lp = (LayoutParams)picView.getLayoutParams(); if (lp.height != h) { lp.height = h; picView.setLayoutParams(lp); }
             picView.setScaleType(contain ? android.widget.ImageView.ScaleType.FIT_CENTER : android.widget.ImageView.ScaleType.CENTER_CROP);

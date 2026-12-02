@@ -390,7 +390,9 @@ Testada no tablet com dados falsos (`PHONEBOX_FIXTURE`), pois este PC não tem l
 | `guba` | `web.js:450` | Ler a fonte antes de planejar. |
 | `hadash` | `pc.js:141` | Painel do Home Assistant em grade. |
 
-### Onda 11: imagens
+### Onda 11: imagens (feita)
+
+Testada no tablet: `image` com uma foto da internet (a ponte baixa, reduz para JPEG de até 70 KB e manda) e `photos` com uma foto de teste (a ponte escolhe a próxima foto da lista do agente a cada N segundos). A pasta de fotos não está configurada neste PC; o sorteio e a troca foram vistos só nos testes da ponte. `camera` e `dictate` mostram um aviso de que não existem no Android 2.3. Sem Pillow na ponte, as imagens não aparecem.
 
 | Widget | Fonte | O que fazer |
 |---|---|---|
