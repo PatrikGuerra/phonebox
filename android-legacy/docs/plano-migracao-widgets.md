@@ -346,7 +346,9 @@ Testada no tablet. Diferenças em relação ao original: `wordclock` fala a hora
 | `meeting-timer` | `controls.js:823` | Tempo de reunião e custo estimado. |
 | `focushistory` | `basic.js:1457` | Barras dos últimos 7 dias de foco do pomodoro; precisa guardar o histórico no tablet. |
 
-### Onda 8: novos com internet
+### Onda 8: novos com internet (feita)
+
+Testada no tablet: hackernews, exchange e crypto com dados reais da internet; stocks e feeds com dados falsos (`PHONEBOX_FIXTURE`), porque este PC não tem ações nem feeds configurados. A ponte busca em uma thread (`WebCache`: HN e cripto a cada 15 e 5 min, câmbio a cada hora) e manda só números. Limites: `stocks` só no modo lista (o modo gráfico ainda mostra o aviso de limitação); em tiles estreitos (menos de 260 dp) a variação em % some, como no original; abrir uma notícia no PC (`/api/feeds/open`) está ligado, mas não foi exercitado de verdade.
 
 A ponte busca com cache (`Environment` serve de modelo), no máximo a cada 5–30 min, e manda só os números.
 
