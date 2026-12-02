@@ -225,7 +225,7 @@ O original tem 81 widgets (`grep "^W\." widgets/*.js`; `codexbar` é `W.quotas`)
 | `progress` | `da5a6e1` | — (Dia, Semana, Mês e Ano; a semana segue `display.weekStart`) |
 | `batteries` | `da5a6e1`, `92ec43f` | conferir com dispositivos sem fio reais (o PC de teste não tem) |
 | `battery` | `da5a6e1`, `c69d609` | — (bateria do tablet em anel) |
-| `quotas`, `codexbar` | `da5a6e1` | cartão `showOverview` e grade compacta para 4 ou mais limites; conferir com limites reais (o PC de teste não manda nenhum) |
+| `quotas`, `codexbar` | `da5a6e1`, `showOverview` na onda 12 | cartão `showOverview` feito (visto com dados falsos; o agente manda `overview: null` neste PC porque falta o CodexBar); falta a grade compacta para 4 ou mais limites |
 | `quotaring` | `da5a6e1` | conferir com limites reais |
 | `sessions` | `d0c08e9` | lista com ponto de estado, ferramenta, título, modelo e tempo; falta o painel de detalhes e a conversa ao tocar (aviso ⚠ no editor) |
 | `timer` | `8d25a65`, `686ad88` | — (anel, predefinições de minutos, limpar e pausar; alarme só como aviso na tela) |
@@ -264,7 +264,7 @@ Os 10 itens anteriores (`worldclock`, `gauge`, `topprocs`, `countdown`, `progres
 | # | Item | Por quê |
 |---|---|---|
 | ✓ | traduzir `vikunja`, `glucose`, cores da página e "Both" nos 22 idiomas | feito em `a9586bc` (`locale-zz-widgets.js`); os 3 testes de tradução passam |
-| 1 | `quotas`: cartão `showOverview` e grade compacta | o agente manda `overview: null` neste PC, então não dá para conferir; precisa de dados do CodexBar |
+| ✓ | `quotas`: cartão `showOverview` | feito; falta só a grade compacta para 4 ou mais limites. Visto com dados falsos: o agente manda `overview: null` neste PC porque falta o CodexBar |
 | 2 | dividir o `LayoutPanel.java`, segunda parte | seção 8 |
 | ✓ | ondas 4 e 5 | feitas em `8d25a65` e `686ad88` |
 | 3 | ondas 6 a 11 | ver abaixo |
@@ -290,7 +290,7 @@ Colunas: **Fonte** é o arquivo e a linha do `W.<nome>` em `android/app/src/main
 | `battery` | `pc.js:1823` | `tick` + bateria do aparelho | não | Bateria do **tablet**: ler `Intent.ACTION_BATTERY_CHANGED` no app. Mostrar % grande e "carregando". |
 | `batteries` | `pc.js:189` | `/api/batteries` | sim | Lista de dispositivos com ícone, nome, % e `Bar`; opção `low` destaca em vermelho. |
 
-### Onda 3: IA e trabalho (feita, menos o cartão `showOverview` e o painel de detalhes das sessões)
+### Onda 3: IA e trabalho (feita; o cartão `showOverview` veio depois, só falta o painel de detalhes das sessões)
 
 | Widget | Fonte | Dados | Ponte | O que fazer |
 |---|---|---|---|---|
