@@ -8,6 +8,7 @@ import hmac
 import io
 import json
 import math
+import os
 import re
 import socket
 import subprocess
@@ -103,6 +104,33 @@ def glucose_snapshot(raw):
             "pump": {"reservoir": number(pump.get("reservoir"), 0, 10000), "battery": number(pump.get("battery"), 0, 100)},
             "loop": text(raw.get("loop")), "extras": {"sensorAge": text(extras.get("sensorAge")), "cannulaAge": text(extras.get("cannulaAge")), "brief": extras.get("brief")[:240] if isinstance(extras.get("brief"), str) else None},
             "error": bool(raw.get("errors"))}
+
+
+def obs_view(deck, full):
+    """OBS widget state: typed and bounded. `deck` is /api/controls/obs (connected, scenes), `full` is /api/obs (enabled, control, snapshot)."""
+    deck = deck if isinstance(deck, dict) else {}; full = full if isinstance(full, dict) else {}
+    snap = full.get("snapshot") if isinstance(full.get("snapshot"), dict) else {}
+    num = lambda k: snap[k] if type(snap.get(k)) in (int, float) and not isinstance(snap.get(k), bool) else 0
+    scenes = [s for s in (snap.get("scenes") or deck.get("scenes") or [])[:50] if isinstance(s, str) and len(s) <= 256]
+    return {"connected": bool(deck.get("connected") or snap.get("connected")), "scenes": scenes, "enabled": full.get("enabled") is True, "control": full.get("control") is True,
+            "streaming": snap.get("streaming") is True, "recording": snap.get("recording") is True, "recordPaused": snap.get("recordPaused") is True,
+            "streamMs": num("streamMs"), "recordMs": num("recordMs"), "scene": snap["scene"][:256] if isinstance(snap.get("scene"), str) else None,
+            "micMuted": snap["micMuted"] if isinstance(snap.get("micMuted"), bool) else None, "error": snap["error"][:200] if isinstance(snap.get("error"), str) else None}
+
+
+def apply_fixture(payload):
+    """Test seam: PHONEBOX_FIXTURE=<json path> overlays fake docker/ha/mqtt/obs data (`controls` is merged, other keys replace)."""
+    path = os.environ.get("PHONEBOX_FIXTURE")
+    if not path: return payload
+    try:
+        with open(path, encoding="utf-8") as f: fixture = json.load(f)
+    except (OSError, ValueError):
+        return payload
+    if not isinstance(fixture, dict): return payload
+    for key, value in fixture.items():
+        if key in ("controls", "layout") and isinstance(value, dict) and isinstance(payload.get(key), dict): payload["controls"] = dict(payload.get("controls") or {}, **value)
+        else: payload[key] = value
+    return payload
 
 
 def github_prs(items, limit=8):
@@ -682,7 +710,7 @@ class SnapshotCollector:
         glucose = glucose_snapshot(self.panel_data.get("glucose", "/api/glucose", 60)) if wants({"glucose"}) else {}
         if vikunja: controls["vikunja"] = {"canDone": vikunja["canDone"], "ids": [t["id"] for t in vikunja["tasks"]]}
         raw_obs = optional("/api/controls/obs", {}) if wants({"obs", "obs-recording", "obs-scenes"}) else {}
-        obs = {"connected": bool(raw_obs.get("connected")), "scenes": [s for s in raw_obs.get("scenes", [])[:50] if isinstance(s, str) and len(s) <= 256]}
+        obs = obs_view(raw_obs, optional("/api/obs", {}) if wants({"obs"}) else {})
         quotas = {}
         if wants({"quotas", "codexbar", "quotaring", "html"}):
             raw = self.panel_data.get("quotas", "/api/quotas", 30)
@@ -715,6 +743,7 @@ class SnapshotCollector:
                    "epochMs": int(time.time() * 1000), "utcOffsetMs": int(datetime.datetime.now().astimezone().utcoffset().total_seconds() * 1000),
                    "timezoneOffsets": timezone_offsets(active, page, datetime.datetime.now(datetime.timezone.utc)),
                    "agentOffline": False, "clock": datetime.datetime.now().strftime("%H:%M  •  %d/%m/%Y")}
+        payload = apply_fixture(payload); controls = payload["controls"]; obs = payload["obs"]
         return {"payload": payload, "shortcuts": shortcuts, "controls": controls, "processes": processes, "obs": obs, "layout": active, "media": media}
 
     def _run(self):

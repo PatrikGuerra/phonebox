@@ -137,6 +137,27 @@ class BridgeTest(unittest.TestCase):
             c = bridge.SnapshotCollector(); c.collect("home"); self.assertNotIn("/api/batteries", calls)
             result = c.collect("battery"); self.assertEqual(result["payload"]["batteries"][0]["level"], 50)
 
+    def test_obs_view_is_typed_and_bounded(self):
+        full = {"enabled":True, "control":True, "snapshot":{"streaming":True, "recording":"yes", "streamMs":5000, "recordMs":True, "scene":"S"*500, "micMuted":False, "scenes":["A", 3, "B"]}}
+        view = bridge.obs_view({"connected":True}, full)
+        self.assertEqual((view["connected"], view["enabled"], view["control"], view["streaming"], view["recording"]), (True, True, True, True, False))
+        self.assertEqual((view["streamMs"], view["recordMs"], len(view["scene"]), view["micMuted"], view["scenes"]), (5000, 0, 256, False, ["A", "B"]))
+        off = bridge.obs_view({}, {})
+        self.assertEqual((off["enabled"], off["connected"], off["scene"], off["micMuted"]), (False, False, None, None))
+
+    def test_fixture_overlays_payload_only_when_env_is_set(self):
+        import os, tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
+            json.dump({"controls":{"docker":{"control":True}}, "mqtt":{"state":"ok"}}, f)
+        try:
+            payload = {"controls":{"audio":{}}, "mqtt":{"state":"off"}}
+            self.assertEqual(bridge.apply_fixture(dict(payload))["mqtt"]["state"], "off")
+            with patch.dict(os.environ, {"PHONEBOX_FIXTURE":f.name}):
+                out = bridge.apply_fixture(dict(payload))
+            self.assertEqual((out["mqtt"]["state"], sorted(out["controls"])), ("ok", ["audio", "docker"]))
+        finally:
+            os.unlink(f.name)
+
     def test_stack_exposes_only_selected_enabled_child(self):
         layout = {"pages":[{"id":"home", "widgets":[{"id":"s", "type":"stack", "options":{"widgets":[{"id":"cpu", "type":"stat"}, {"id":"cal", "type":"calendar"}, {"id":"hidden", "type":"docker", "enabled":False}, {"id":"nested", "type":"stack"}]}}]}]}
         shown = bridge.active_layout(layout, "home", {"s":"cal"})
