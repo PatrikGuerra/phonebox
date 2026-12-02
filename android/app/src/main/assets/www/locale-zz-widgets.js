@@ -8,12 +8,17 @@ function pbWidgetsMerge(prev, extra) {
       ...old,
       ...(pack.strings && { strings: { ...old.strings, ...pack.strings } }),
       ...(pack.catalog && { catalog: { ...old.catalog, ...pack.catalog } }),
+      ...(pack.panel && { panel: { ...old.panel, ...pack.panel } }),
     };
   }
   return next;
 }
 window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleData || {}, {
   "tr": {
+    "panel": {
+      "Glucose": "Glikoz",
+      "Glucose history": "Glikoz geçmişi"
+    },
     "catalog": {
       "Vikunja tasks": "Vikunja görevleri",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Vikunja sunucunuzdaki açık görevler (Ayarlar › Genel bölümünden kurulur), en yakın son tarih önce. \"Görevleri telefondan tamamlandı işaretle\" açıkken dokunmak görevi tamamlar.",
@@ -90,6 +95,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "de": {
+    "panel": {
+      "Glucose": "Glukose",
+      "Glucose history": "Glukoseverlauf"
+    },
     "catalog": {
       "Vikunja tasks": "Vikunja-Aufgaben",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Offene Aufgaben von deinem Vikunja-Server (einzurichten unter Einstellungen › Allgemein), die am frühesten fälligen zuerst. Ist „Aufgaben am Handy erledigen“ aktiv, markiert ein Tippen eine Aufgabe als erledigt.",
@@ -166,6 +175,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "fr": {
+    "panel": {
+      "Glucose": "Glycémie",
+      "Glucose history": "Historique de glycémie"
+    },
     "catalog": {
       "Vikunja tasks": "Tâches Vikunja",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Tâches ouvertes de votre serveur Vikunja (à configurer dans Réglages › Général), échéance la plus proche en premier. Si « Terminer les tâches depuis le téléphone » est activé, un appui marque une tâche comme terminée.",
@@ -242,6 +255,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "es": {
+    "panel": {
+      "Glucose": "Glucosa",
+      "Glucose history": "Historial de glucosa"
+    },
     "catalog": {
       "Vikunja tasks": "Tareas de Vikunja",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Tareas abiertas de tu servidor Vikunja (se configura en Ajustes › General), las de vencimiento más próximo primero. Con «Completar tareas desde el teléfono» activado, un toque marca una tarea como completada.",
@@ -318,6 +335,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "it": {
+    "panel": {
+      "Glucose": "Glicemia",
+      "Glucose history": "Storico glicemia"
+    },
     "catalog": {
       "Vikunja tasks": "Attività Vikunja",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Attività aperte dal tuo server Vikunja (si configura in Impostazioni › Generali), prima quelle in scadenza più vicina. Con «Completa le attività dal telefono» attivo, un tocco segna un'attività come completata.",
@@ -394,6 +415,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "pt": {
+    "panel": {
+      "Glucose": "Glicose",
+      "Glucose history": "Histórico de glicose"
+    },
     "catalog": {
       "Vikunja tasks": "Tarefas do Vikunja",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Tarefas em aberto do seu servidor Vikunja (configurado em Definições › Geral), com as de prazo mais próximo primeiro. Com «Concluir tarefas a partir do telemóvel» ativo, um toque marca a tarefa como concluída.",
@@ -470,6 +495,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "ro": {
+    "panel": {
+      "Glucose": "Glicemie",
+      "Glucose history": "Istoric glicemie"
+    },
     "catalog": {
       "Vikunja tasks": "Sarcini Vikunja",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Sarcinile deschise de pe serverul tău Vikunja (se configurează în Setări › General), cele cu termenul cel mai apropiat primele. Dacă „Finalizează sarcini de pe telefon” este activat, o atingere marchează sarcina ca finalizată.",
@@ -546,6 +575,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "nl": {
+    "panel": {
+      "Glucose": "Glucose",
+      "Glucose history": "Glucosegeschiedenis"
+    },
     "catalog": {
       "Vikunja tasks": "Vikunja-taken",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Open taken van je Vikunja-server (in te stellen bij Instellingen › Algemeen), met de eerstvolgende deadline bovenaan. Als \"Taken afvinken vanaf de telefoon\" aanstaat, vinkt een tik een taak af.",
@@ -622,6 +655,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "pl": {
+    "panel": {
+      "Glucose": "Glukoza",
+      "Glucose history": "Historia glukozy"
+    },
     "catalog": {
       "Vikunja tasks": "Zadania Vikunja",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Otwarte zadania z serwera Vikunja (konfiguracja w Ustawienia › Ogólne), od najbliższego terminu. Gdy włączona jest opcja „Oznaczaj zadania jako wykonane z telefonu”, dotknięcie oznacza zadanie jako wykonane.",
@@ -698,6 +735,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "ru": {
+    "panel": {
+      "Glucose": "Глюкоза",
+      "Glucose history": "История глюкозы"
+    },
     "catalog": {
       "Vikunja tasks": "Задачи Vikunja",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Открытые задачи с вашего сервера Vikunja (настраивается в Настройки › Общие), сначала с ближайшим сроком. Если включено «Отмечать задачи выполненными с телефона», касание отмечает задачу выполненной.",
@@ -774,6 +815,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "el": {
+    "panel": {
+      "Glucose": "Γλυκόζη",
+      "Glucose history": "Ιστορικό γλυκόζης"
+    },
     "catalog": {
       "Vikunja tasks": "Εργασίες Vikunja",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Ανοιχτές εργασίες από τον διακομιστή Vikunja (ρύθμιση στις Ρυθμίσεις › Γενικά), με πρώτη την πιο κοντινή προθεσμία. Με ενεργή την επιλογή «Ολοκλήρωση εργασιών από το τηλέφωνο», ένα άγγιγμα ολοκληρώνει μια εργασία.",
@@ -850,6 +895,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "vi": {
+    "panel": {
+      "Glucose": "Đường huyết",
+      "Glucose history": "Lịch sử đường huyết"
+    },
     "catalog": {
       "Vikunja tasks": "Công việc Vikunja",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Các công việc đang mở từ máy chủ Vikunja của bạn (thiết lập trong Cài đặt › Chung), việc đến hạn sớm nhất hiện trước. Khi bật \"Đánh dấu hoàn thành từ điện thoại\", chạm vào một công việc sẽ đánh dấu hoàn thành.",
@@ -926,6 +975,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "zh": {
+    "panel": {
+      "Glucose": "血糖",
+      "Glucose history": "血糖历史"
+    },
     "catalog": {
       "Vikunja tasks": "Vikunja 任务",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "显示来自 Vikunja 服务器的未完成任务（在 设置 › 常规 中配置），按到期时间由近到远排列。开启“在手机上标记任务完成”后，点按任务即可将其标记为完成。",
@@ -1002,6 +1055,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "ja": {
+    "panel": {
+      "Glucose": "血糖値",
+      "Glucose history": "血糖値の履歴"
+    },
     "catalog": {
       "Vikunja tasks": "Vikunja タスク",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Vikunja サーバー(設定 › 一般で設定)の未完了タスクを、期限が近い順に表示します。「スマホからタスクを完了にする」がオンの場合、タップするとタスクが完了になります。",
@@ -1078,6 +1135,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "ko": {
+    "panel": {
+      "Glucose": "혈당",
+      "Glucose history": "혈당 기록"
+    },
     "catalog": {
       "Vikunja tasks": "Vikunja 작업",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Vikunja 서버(설정 › 일반에서 설정)의 미완료 작업을 마감이 가까운 순으로 표시합니다. \"휴대폰에서 작업 완료 처리\"를 켜면 탭하여 작업을 완료 처리할 수 있습니다.",
@@ -1154,6 +1215,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "id": {
+    "panel": {
+      "Glucose": "Glukosa",
+      "Glucose history": "Riwayat glukosa"
+    },
     "catalog": {
       "Vikunja tasks": "Tugas Vikunja",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Tugas terbuka dari server Vikunja Anda (diatur di Pengaturan › Umum), diurutkan dari tenggat terdekat. Jika \"Tandai tugas selesai dari ponsel\" aktif, ketukan akan menandai tugas selesai.",
@@ -1230,6 +1295,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "th": {
+    "panel": {
+      "Glucose": "น้ำตาลในเลือด",
+      "Glucose history": "ประวัติน้ำตาลในเลือด"
+    },
     "catalog": {
       "Vikunja tasks": "งาน Vikunja",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "งานที่ยังไม่เสร็จจากเซิร์ฟเวอร์ Vikunja ของคุณ (ตั้งค่าที่ การตั้งค่า › ทั่วไป) เรียงตามกำหนดส่งที่ใกล้ที่สุดก่อน เมื่อเปิด \"ทำเครื่องหมายงานว่าเสร็จจากโทรศัพท์\" การแตะจะทำเครื่องหมายงานว่าเสร็จ",
@@ -1306,6 +1375,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "uk": {
+    "panel": {
+      "Glucose": "Глюкоза",
+      "Glucose history": "Історія глюкози"
+    },
     "catalog": {
       "Vikunja tasks": "Завдання Vikunja",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Відкриті завдання з вашого сервера Vikunja (налаштовується в Параметри › Загальні), спочатку ті, термін яких найближчий. Якщо ввімкнено «Позначати завдання виконаними з телефона», дотик позначає завдання виконаним.",
@@ -1382,6 +1455,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "hi": {
+    "panel": {
+      "Glucose": "ग्लूकोज़",
+      "Glucose history": "ग्लूकोज इतिहास"
+    },
     "catalog": {
       "Vikunja tasks": "Vikunja कार्य",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "आपके Vikunja सर्वर (सेटिंग › सामान्य में सेट करें) के खुले कार्य, जिनकी नियत तिथि सबसे पास है वे पहले। \"फ़ोन से कार्य पूरे करें\" चालू होने पर, टैप करने से कार्य पूरा हो जाता है।",
@@ -1458,6 +1535,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "cs": {
+    "panel": {
+      "Glucose": "Glykémie",
+      "Glucose history": "Historie glukózy"
+    },
     "catalog": {
       "Vikunja tasks": "Úkoly z Vikunja",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "Otevřené úkoly z vašeho serveru Vikunja (nastavení v Nastavení › Obecné), nejdříve splatné jako první. Když je zapnuto „Označovat úkoly jako hotové z telefonu“, klepnutím úkol dokončíte.",
@@ -1534,6 +1615,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "ar": {
+    "panel": {
+      "Glucose": "الغلوكوز",
+      "Glucose history": "سجل الغلوكوز"
+    },
     "catalog": {
       "Vikunja tasks": "مهام Vikunja",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "المهام المفتوحة من خادم Vikunja (يُعدّ في الإعدادات › عام)، الأقرب استحقاقًا أولًا. عند تفعيل \"إنهاء المهام من الهاتف\"، تؤدي النقرة إلى وضع علامة الإنجاز على المهمة.",
@@ -1610,6 +1695,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "zh-Hant": {
+    "panel": {
+      "Glucose": "血糖",
+      "Glucose history": "血糖歷史"
+    },
     "catalog": {
       "Vikunja tasks": "Vikunja 待辦事項",
       "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.": "顯示 Vikunja 伺服器（於「設定 › 一般」中設定）上未完成的待辦事項，最快到期的排在最前面。開啟「從手機標記待辦事項為完成」後，點一下即可將待辦事項標記為完成。",
@@ -1686,6 +1775,10 @@ window.PhoneBoxLocaleData = Object.assign(pbWidgetsMerge(window.PhoneBoxLocaleDa
     }
   },
   "pt-BR": {
+    "panel": {
+      "Glucose": "Glucose",
+      "Glucose history": "Histórico de glicose"
+    },
     "catalog": {
       "mg/dL": "mg/dL",
       "mmol/L": "mmol/L"

@@ -10,7 +10,7 @@ const units = (o, v) => o.units === 'mmol/L' ? (v / 18).toFixed(1) : String(Math
 function graph(data, o, low, high) {
   const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 300 90'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Glucose history');
+  svg.setAttribute('aria-label', tp('Glucose history'));
   const now = Date.now(), start = now - hours(o) * 3600000;
   const pts = (Array.isArray(data.history) ? data.history : []).filter(p => number(p.t) && number(p.v) && p.t >= start && p.t <= now + 300000).sort((a, b) => a.t - b.t);
   if (!pts.length) return svg;
