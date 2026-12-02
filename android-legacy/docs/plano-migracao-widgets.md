@@ -225,7 +225,7 @@ O original tem 81 widgets (`grep "^W\." widgets/*.js`; `codexbar` é `W.quotas`)
 | `progress` | `da5a6e1` | — (Dia, Semana, Mês e Ano; a semana segue `display.weekStart`) |
 | `batteries` | `da5a6e1`, `92ec43f` | conferir com dispositivos sem fio reais (o PC de teste não tem) |
 | `battery` | `da5a6e1`, `c69d609` | — (bateria do tablet em anel) |
-| `quotas`, `codexbar` | `da5a6e1`, `showOverview` na onda 12 | cartão `showOverview` feito (visto com dados falsos; o agente manda `overview: null` neste PC porque falta o CodexBar); falta a grade compacta para 4 ou mais limites |
+| `quotas`, `codexbar` | `da5a6e1`, onda 12 | cartão `showOverview` e grade compacta (4 ou mais limites) feitos, vistos com dados falsos; o agente manda `overview: null` neste PC porque falta o CodexBar |
 | `quotaring` | `da5a6e1` | conferir com limites reais |
 | `sessions` | `d0c08e9` | lista com ponto de estado, ferramenta, título, modelo e tempo; falta o painel de detalhes e a conversa ao tocar (aviso ⚠ no editor) |
 | `timer` | `8d25a65`, `686ad88` | — (anel, predefinições de minutos, limpar e pausar; alarme só como aviso na tela) |
@@ -264,7 +264,7 @@ Os 10 itens anteriores (`worldclock`, `gauge`, `topprocs`, `countdown`, `progres
 | # | Item | Por quê |
 |---|---|---|
 | ✓ | traduzir `vikunja`, `glucose`, cores da página e "Both" nos 22 idiomas | feito em `a9586bc` (`locale-zz-widgets.js`); os 3 testes de tradução passam |
-| ✓ | `quotas`: cartão `showOverview` | feito; falta só a grade compacta para 4 ou mais limites. Visto com dados falsos: o agente manda `overview: null` neste PC porque falta o CodexBar |
+| ✓ | `quotas`: cartão `showOverview` e grade compacta | feitos. Vistos com dados falsos: o agente manda `overview: null` neste PC porque falta o CodexBar |
 | 2 | dividir o `LayoutPanel.java`, segunda parte | seção 8 |
 | ✓ | ondas 4 e 5 | feitas em `8d25a65` e `686ad88` |
 | 3 | ondas 6 a 11 | ver abaixo |
