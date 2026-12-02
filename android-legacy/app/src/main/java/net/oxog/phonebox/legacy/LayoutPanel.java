@@ -400,6 +400,11 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("trackpad")) allowed = ",title,control,sensitivity,naturalScroll,scrollSpeed,scrollBar,scrollBarWidth,";
         else if (type.equals("analog")) allowed = ",seconds,numbers,zone,label,";
         else if (type.equals("worldclock")) allowed = ",zones,";
+        else if (type.equals("breathe")) allowed = ",pattern,";
+        else if (type.equals("quote")) allowed = ",quotes,minutes,";
+        else if (type.equals("water-intake")) allowed = ",goalMl,reminderMinutes,";
+        else if (type.equals("meeting-timer")) allowed = ",title,minutes,timerId,";
+        else if (type.equals("wordclock") || type.equals("focushistory")) allowed = ",";
         else if (type.equals("countdown")) allowed = ",label,target,";
         else if (type.equals("battery")) allowed = ",";
         else if (type.equals("batteries")) allowed = ",title,phone,low,";
@@ -609,8 +614,8 @@ final class LayoutPanel extends LinearLayout {
             int fill = theme.equals("warm") ? 0xff302119 : theme.equals("graphite") ? 0xff292b30 : theme.equals("amoled") ? 0xff121212 : 0xff111316;
             fill = colors.get("surface", fill);
             if (style.equals("flat")) fill = mix(pageBackground(), colors.get("text", 0xffeef2f6), .06f); // color-mix(--bg 94%, --text)
-            if (style.equals("borderless") || type.equals("clock") || type.equals("analog")) fill = android.graphics.Color.TRANSPARENT; // the original clocks are bare (no card)
-            if (type.equals("clock") || type.equals("analog")) border = false;
+            if (style.equals("borderless") || type.equals("clock") || type.equals("analog") || type.equals("wordclock")) fill = android.graphics.Color.TRANSPARENT; // the original clocks are bare (no card)
+            if (type.equals("clock") || type.equals("analog") || type.equals("wordclock")) border = false;
             android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable(); surface.setColor(fill); surface.setCornerRadius(activity.dp(radius)); if (border) surface.setStroke(activity.dp(1), colors.get("border", 0xff232528));
             if (style.equals("glass") && !type.equals("clock") && !type.equals("shortcuts") && !type.equals("processes") && !type.equals("quotas") && !type.equals("note")) {
                 // Glass from appearance.css: diagonal white sheen over the page and a light rim; no blur or shadow on Android 2.3.
@@ -680,6 +685,7 @@ final class LayoutPanel extends LinearLayout {
             if (type.equals("timer")) { content.removeAllViews(); initTimer(); }
             if (type.equals("pomodoro")) { content.removeAllViews(); initPomodoro(); }
             if (type.equals("stopwatch")) { content.removeAllViews(); initStopwatch(); }
+            if (type.equals("breathe")) initBreathe();
             if (type.equals("note")) styleNote();
             if (type.equals("label")) styleLabel();
         }
@@ -753,7 +759,7 @@ final class LayoutPanel extends LinearLayout {
         void tickPomodoro() {
             if (dial == null) return; ArrayList<int[]> plan = pomoPlan(); if (pomoStep >= plan.size()) pomoStep = 0;
             if (timerUntil > 0) { int left = (int)Math.max(0, (timerUntil - android.os.SystemClock.elapsedRealtime() + 999) / 1000);
-                if (left == 0) { if (plan.get(pomoStep)[0] == 0) pomoCount++; pomoStep = (pomoStep + 1) % plan.size(); timerSeconds = plan.get(pomoStep)[1]; timerUntil = android.os.SystemClock.elapsedRealtime() + timerSeconds * 1000L; savePomodoro();
+                if (left == 0) { if (plan.get(pomoStep)[0] == 0) { pomoCount++; addFocusMinutes(plan.get(pomoStep)[1] / 60); } pomoStep = (pomoStep + 1) % plan.size(); timerSeconds = plan.get(pomoStep)[1]; timerUntil = android.os.SystemClock.elapsedRealtime() + timerSeconds * 1000L; savePomodoro();
                     Toast.makeText(activity, plan.get(pomoStep)[0] == 0 ? "Hora de focar" : "Hora da pausa", Toast.LENGTH_LONG).show(); } else timerSeconds = left; }
             int kind = plan.get(pomoStep)[0], total = plan.get(pomoStep)[1], color = kind == 0 ? 0xffef4444 : kind == 1 ? 0xff22c55e : 0xff38bdf8;
             dial.set(100f * timerSeconds / total, color, clock(timerSeconds), "", -1); phaseText.setText(kind == 0 ? "Foco" : kind == 1 ? "Pausa" : "Pausa longa"); phaseText.setTextColor(color);
@@ -1550,7 +1556,7 @@ final class LayoutPanel extends LinearLayout {
         void tick() {
             if (type.equals("clock")) { updateClock(); return; }
             if (type.equals("countdown")) { renderCountdown(); return; }
-            if ((type.equals("mqtt") || type.equals("ha") || type.equals("obs") || type.equals("inbox") || type.equals("push") || type.equals("sessions") || type.equals("glucose") || type.equals("worldclock") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar") || type.equals("vikunja")) && payload != null) { refresh(payload); return; }
+            if ((type.equals("mqtt") || type.equals("ha") || type.equals("obs") || type.equals("inbox") || type.equals("push") || type.equals("sessions") || type.equals("glucose") || type.equals("worldclock") || type.equals("wordclock") || type.equals("quote") || type.equals("water-intake") || type.equals("meeting-timer") || type.equals("focushistory") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar") || type.equals("vikunja")) && payload != null) { refresh(payload); return; }
             if (type.equals("stack")) { int interval = Math.max(0, Math.min(600, options.optInt("interval", 10))); if (!stackPaused && interval > 0 && stackItems != null && stackItems.length() > 1 && android.os.SystemClock.elapsedRealtime() - stackLast >= interval * 1000L) rotateStack(1); if (stackChild != null) stackChild.tick(); return; }
             if (type.equals("stopwatch")) { tickStopwatch(); return; }
             if (type.equals("timer")) { tickTimer(); return; }
@@ -1761,6 +1767,12 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("volume") || type.equals("audio-mixer") || type.equals("app-volume") || type.equals("device-volume") || type.equals("microphone") || type.equals("audio-inputs") || type.equals("audio-outputs")) { renderAudio(data); return; }
             else if (type.equals("obs")) { renderObsWidget(data); return; }
             else if (type.equals("obs-recording") || type.equals("obs-scenes")) { renderObs(data); return; }
+            else if (type.equals("wordclock")) { renderWordClock(data); return; }
+            else if (type.equals("breathe")) return;
+            else if (type.equals("quote")) { renderQuote(data); return; }
+            else if (type.equals("water-intake")) { renderWater(data); return; }
+            else if (type.equals("meeting-timer")) { renderMeetingTimer(data); return; }
+            else if (type.equals("focushistory")) { renderFocusHistory(data); return; }
             else if (type.equals("pagebuttons")) { renderPageButtons(); return; }
             else if (type.equals("shortcuts") || type.equals("button")) { renderShortcuts(data); return; }
             else value = "Widget ainda não adaptado: " + type + "\nAbra Painel completo para os recursos disponíveis.";
@@ -2130,6 +2142,98 @@ final class LayoutPanel extends LinearLayout {
             for (int i = 0; i < Math.min(scenes.length(), rowsFit * cols); i++) { final String name = scenes.optString(i); if (i % cols == 0) { line = new LinearLayout(activity); LayoutParams ls = new LayoutParams(-1, activity.dp(38)); ls.topMargin = activity.dp(6); content.addView(line, ls); } boolean now = name.equals(obs.optString("scene"));
                 Button b = activity.actionButton(name); b.setTextSize(13); b.setSingleLine(true); b.setEllipsize(android.text.TextUtils.TruncateAt.END); b.setMinHeight(activity.dp(34)); b.setTextColor(0xffedf5ff); if (now) { b.setTypeface(null, android.graphics.Typeface.BOLD); activity.background(b, activity.shape(0x38a78bfa, 0x8ca78bfa)); }
                 LayoutParams bp = new LayoutParams(0, -1, 1); if (i % cols > 0) bp.leftMargin = activity.dp(6); line.addView(b, bp); if (control && !now) b.setOnClickListener(new OnClickListener() { public void onClick(View v) { activity.send("obs", name, "scene", null, null); } }); }
+        }
+        // ---- wave 7, after the original's W.wordclock, W.quote, W['water-intake'], W['meeting-timer'], W.breathe and W.focushistory
+        final String[] PT_HOURS = { "doze", "uma", "duas", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze" };
+        String hourWord(int hour) { return PT_HOURS[hour % 12]; }
+        String minuteWord(int m) { return m == 5 ? "cinco" : m == 10 ? "dez" : m == 15 ? "quinze" : m == 20 ? "vinte" : m == 25 ? "vinte e cinco" : "meia"; }
+        // wordclock: the time in words to the nearest five minutes, the hour in the accent colour, today's date below
+        void renderWordClock(JSONObject data) {
+            java.util.Calendar c = java.util.Calendar.getInstance(hostZone()); c.setTimeInMillis(nowMillis());
+            int total = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE), r = Math.round(total / 5f) * 5, m = r % 60, hr = r / 60 % 24; boolean exact = r == total, over = total > r;
+            String first, hourPart, before = "", after = "";
+            if (m == 0) { if (hr == 0 || hr == 12) { hourPart = hr == 0 ? "meia-noite" : "meio-dia"; } else hourPart = hourWord(hr) + (hr % 12 == 1 ? " hora" : " horas"); }
+            else if (m <= 30) { hourPart = hourWord(hr); after = " e " + minuteWord(m); }
+            else { int next = (hr + 1) % 24; before = minuteWord(60 - m) + " para " + (next == 0 ? "a " : next == 12 ? "o " : next % 12 == 1 ? "a " : "as "); hourPart = next == 0 ? "meia-noite" : next == 12 ? "meio-dia" : hourWord(next); }
+            first = (before.length() > 0 ? before : hourPart);
+            String lead = exact ? (first.startsWith("uma") || first.startsWith("meio") || first.startsWith("meia-noite") ? "É" : "São") : over ? "Pouco depois de" : "Quase";
+            java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("EEEE, d 'de' MMMM", new java.util.Locale("pt", "BR")); fmt.setTimeZone(hostZone()); String date = fmt.format(c.getTime());
+            float d = activity.getResources().getDisplayMetrics().density; float side = Math.min(box.getWidth(), box.getHeight()) / d; int mainSize = (int)Math.max(22, Math.min(76, side * .15f));
+            String key = lead + before + hourPart + after + date + mainSize; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews(); if (caption.getContentDescription() == null) caption.setVisibility(GONE);
+            content.setGravity(Gravity.CENTER_VERTICAL); content.addView(pageText(lead, (int)Math.max(12, Math.min(22, side * .06f)), 0xff91a8be, false), new LayoutParams(-1, -2));
+            android.text.SpannableString words = new android.text.SpannableString(before + hourPart + after); int at = before.length(); words.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), at, at + hourPart.length(), 0); words.setSpan(new android.text.style.ForegroundColorSpan(accent), at, at + hourPart.length(), 0);
+            TextView main = pageText("", mainSize, 0xffedf5ff, false); main.setText(words); main.setTypeface(activity.light()); content.addView(main, new LayoutParams(-1, -2));
+            TextView day = pageText(date, (int)Math.max(11, Math.min(18, side * .05f)), 0xff91a8be, false); LayoutParams ds = new LayoutParams(-1, -2); ds.topMargin = activity.dp(6); content.addView(day, ds);
+        }
+        // breathe: the ball and its count; one tap starts or stops
+        void initBreathe() {
+            content.removeAllViews(); if (caption.getContentDescription() == null) caption.setVisibility(GONE);
+            content.addView(new Breathe(activity, options.optString("pattern", "box"), accent, activity.getResources().getDisplayMetrics().density), new LayoutParams(-1, 0, 1));
+        }
+        // quote: one quote from a local list, the same for `minutes`; a tap shows the next
+        final String[][] QUOTES = { { "The best way out is always through.", "Robert Frost" }, { "Simplicity is the ultimate sophistication.", "Leonardo da Vinci" }, { "Well begun is half done.", "Aristotle" },
+            { "Premature optimization is the root of all evil.", "Donald Knuth" }, { "Talk is cheap. Show me the code.", "Linus Torvalds" }, { "First, solve the problem. Then, write the code.", "John Johnson" },
+            { "Programs must be written for people to read.", "Harold Abelson" }, { "Make it work, make it right, make it fast.", "Kent Beck" }, { "Deleted code is debugged code.", "Jeff Sickel" },
+            { "Waste no more time arguing what a good man should be. Be one.", "Marcus Aurelius" }, { "What stands in the way becomes the way.", "Marcus Aurelius" }, { "We suffer more often in imagination than in reality.", "Seneca" },
+            { "Luck is what happens when preparation meets opportunity.", "Seneca" }, { "Do what you can, with what you have, where you are.", "Theodore Roosevelt" }, { "Nothing in life is to be feared, it is only to be understood.", "Marie Curie" },
+            { "Imagination is more important than knowledge.", "Albert Einstein" }, { "Knowledge is power.", "Francis Bacon" }, { "Measure twice, cut once.", "Proverb" }, { "Rome wasn\u2019t built in a day.", "Proverb" },
+            { "Drop by drop, a lake is formed.", "Turkish proverb" }, { "Patience is bitter, but its fruit is sweet.", "Proverb" }, { "A journey of a thousand miles begins with a single step.", "Laozi" } };
+        int quoteOffset;
+        void renderQuote(JSONObject data) {
+            ArrayList<String[]> list = new ArrayList<String[]>(); for (String line : options.optString("quotes", "").split("\\n")) { line = line.trim(); if (line.length() == 0) continue; int i = line.lastIndexOf(" \u2014 "); list.add(i > 0 ? new String[] { line.substring(0, i), line.substring(i + 3) } : new String[] { line, "" }); }
+            if (list.isEmpty()) for (String[] q : QUOTES) list.add(q);
+            long mins = Math.max(1, options.optInt("minutes", 30)); int idx = (int)((nowMillis() / (mins * 60000L) + quoteOffset) % list.size()); String[] q = list.get(idx);
+            float d = activity.getResources().getDisplayMetrics().density, h = box.getHeight() / d; float factor = q[0].length() < 40 ? 1.25f : q[0].length() < 80 ? 1f : .8f; int size = (int)Math.max(12, Math.min(30, factor * .11f * h));
+            String key = q[0] + q[1] + size; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews(); if (caption.getContentDescription() == null) caption.setVisibility(GONE); content.setGravity(Gravity.CENTER_VERTICAL);
+            TextView mark = pageText("\u201C", (int)Math.max(30, Math.min(80, h * .3f)), accent & 0x00ffffff | 0x2e000000, false); mark.setTypeface(android.graphics.Typeface.SERIF); mark.setIncludeFontPadding(false); content.addView(mark, new LayoutParams(-2, -2));
+            TextView quote = pageText(q[0], size, 0xffedf5ff, false); quote.setTypeface(android.graphics.Typeface.SERIF, android.graphics.Typeface.ITALIC); content.addView(quote, new LayoutParams(-1, -2));
+            if (q[1].length() > 0) { TextView by = pageText("\u2014 " + q[1], (int)Math.max(10, Math.min(14, h * .07f)), 0xff91a8be, false); LayoutParams bs = new LayoutParams(-1, -2); bs.topMargin = activity.dp(4); content.addView(by, bs); }
+            if (!insideStack) box.setOnClickListener(new OnClickListener() { public void onClick(View v) { quoteOffset++; contentKey = ""; if (payload != null) refresh(payload); } });
+        }
+        // water-intake: today's total against the goal, a bar and quick buttons; saved on the tablet, one total per day
+        void renderWater(JSONObject data) {
+            final android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); final String key = "water:" + pageId + "/" + widget.optString("id"), today = String.valueOf(dayStartOf(nowMillis()));
+            final int goal = Math.max(1, Math.min(20000, options.optInt("goalMl", 2000))); long interval = Math.max(0, Math.min(720, options.optInt("reminderMinutes", 0))) * 60000L;
+            if (!today.equals(prefs.getString(key + ":day", ""))) prefs.edit().putString(key + ":day", today).putInt(key + ":total", 0).putLong(key + ":due", interval > 0 ? nowMillis() + interval : 0).commit();
+            int total = prefs.getInt(key + ":total", 0); long due = prefs.getLong(key + ":due", 0);
+            if (interval > 0 && total < goal && due > 0 && nowMillis() >= due) { prefs.edit().putLong(key + ":due", nowMillis() + interval).commit(); Toast.makeText(activity, "Hora de beber água", Toast.LENGTH_LONG).show(); }
+            float d = activity.getResources().getDisplayMetrics().density; int h = (int)(box.getHeight() / d);
+            String state = total + "/" + goal + "/" + h; if (state.equals(contentKey)) return; contentKey = state; content.removeAllViews();
+            final java.text.NumberFormat nf = java.text.NumberFormat.getIntegerInstance(new java.util.Locale("pt", "BR"));
+            skyHeader("Água", 0xff38bdf8); TextView totalText = pageText(nf.format(total) + " ml / " + nf.format(goal) + " ml", h < 120 ? 14 : 20, 0xffedf5ff, true); content.addView(totalText, new LayoutParams(-1, -2));
+            LayoutParams bs = new LayoutParams(-1, activity.dp(8)); bs.topMargin = activity.dp(6); content.addView(new Bar(activity, Math.min(1f, total / (float)goal), 0xff38bdf8), bs);
+            LayoutParams rs = new LayoutParams(-1, -2); rs.topMargin = activity.dp(4); content.addView(pageText(nf.format(Math.max(0, goal - total)) + " ml restantes", 11, 0xff91a8be, false), rs);
+            if (h < 110) return;
+            LinearLayout row = new LinearLayout(activity); LayoutParams ls = new LayoutParams(-1, activity.dp(38)); ls.topMargin = activity.dp(8); content.addView(row, ls);
+            final int[] amounts = { 250, 500 };
+            for (int i = 0; i < amounts.length; i++) { final int amount = amounts[i]; Button b = smallButton("+" + amount + " ml", 0xffedf5ff); LayoutParams bp = new LayoutParams(0, -1, 1); if (i > 0) bp.leftMargin = activity.dp(6); row.addView(b, bp);
+                b.setOnClickListener(new OnClickListener() { public void onClick(View v) { prefs.edit().putInt(key + ":total", prefs.getInt(key + ":total", 0) + amount).putLong(key + ":due", options.optInt("reminderMinutes", 0) > 0 ? nowMillis() + Math.min(720, options.optInt("reminderMinutes", 0)) * 60000L : 0).commit(); contentKey = ""; if (payload != null) refresh(payload); } }); }
+        }
+        // meeting-timer: elapsed time with start/pause and reset, red once it passes `minutes`
+        TextView meetingClock; String meetingKey = "";
+        void renderMeetingTimer(JSONObject data) {
+            final android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); final String key = "meeting-timer:" + options.optString("timerId", "default");
+            long elapsed = prefs.getLong(key + ":elapsed", 0), started = prefs.getLong(key + ":started", 0); long now = nowMillis(); if (started > now) started = 0; long ms = elapsed + (started > 0 ? now - started : 0); boolean running = started > 0, late = ms >= Math.max(1, options.optInt("minutes", 30)) * 60000L;
+            String shape = "mt" + running; if (!shape.equals(contentKey) || meetingClock == null) { contentKey = shape; content.removeAllViews(); skyHeader(options.optString("title", "").length() > 0 ? options.optString("title") : "Timer de reunião", 0xff38bdf8);
+                meetingClock = pageText("0:00", 40, 0xffedf5ff, false); meetingClock.setTypeface(activity.light()); meetingClock.setGravity(Gravity.CENTER); meetingClock.setIncludeFontPadding(false); bigText = meetingClock; scaleBig(.3f, 24, 56); content.addView(meetingClock, new LayoutParams(-1, 0, 1));
+                LinearLayout row = new LinearLayout(activity); LayoutParams ls = new LayoutParams(-1, activity.dp(38)); content.addView(row, ls);
+                Button go = smallButton(running ? "Pausar" : "Iniciar", 0xffedf5ff), reset = smallButton("Zerar", 0xffedf5ff); row.addView(go, new LayoutParams(0, -1, 1)); LayoutParams rp = new LayoutParams(0, -1, 1); rp.leftMargin = activity.dp(6); row.addView(reset, rp);
+                go.setOnClickListener(new OnClickListener() { public void onClick(View v) { long t = nowMillis(), e = prefs.getLong(key + ":elapsed", 0), s = prefs.getLong(key + ":started", 0); if (s > 0 && s <= t) prefs.edit().putLong(key + ":elapsed", e + t - s).putLong(key + ":started", 0).commit(); else prefs.edit().putLong(key + ":started", t).commit(); contentKey = ""; if (payload != null) refresh(payload); } });
+                reset.setOnClickListener(new OnClickListener() { public void onClick(View v) { prefs.edit().putLong(key + ":elapsed", 0).putLong(key + ":started", 0).commit(); contentKey = ""; if (payload != null) refresh(payload); } }); }
+            meetingClock.setText(clock(ms / 1000)); meetingClock.setTextColor(late ? 0xffef4444 : colors.get("text", 0xffeef2f6));
+        }
+        // focushistory: the last seven days of finished pomodoro focus steps, kept on the tablet
+        String focusDay(long ms) { java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US); f.setTimeZone(hostZone()); return f.format(new java.util.Date(ms)); }
+        void addFocusMinutes(int minutes) {
+            android.content.SharedPreferences prefs = activity.getSharedPreferences("widgets", 0); try { JSONObject h = new JSONObject(prefs.getString("focus-history", "{}")); String k = focusDay(nowMillis()); h.put(k, h.optInt(k, 0) + minutes); prefs.edit().putString("focus-history", h.toString()).commit(); } catch (org.json.JSONException ignored) { }
+        }
+        void renderFocusHistory(JSONObject data) {
+            JSONObject h; try { h = new JSONObject(activity.getSharedPreferences("widgets", 0).getString("focus-history", "{}")); } catch (org.json.JSONException e) { h = new JSONObject(); }
+            int[] mins = new int[7]; String[] days = new String[7]; int sum = 0; java.text.SimpleDateFormat wd = new java.text.SimpleDateFormat("EEE", new java.util.Locale("pt", "BR")); wd.setTimeZone(hostZone());
+            for (int i = 0; i < 7; i++) { long ms = nowMillis() - (6 - i) * 86400000L; mins[i] = h.optInt(focusDay(ms), 0); sum += mins[i]; days[i] = wd.format(new java.util.Date(ms)).replace(".", ""); }
+            StringBuilder b = new StringBuilder(); for (int m : mins) b.append(m).append(','); String key = b.toString() + days[6] + box.getHeight(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            TextView total = skyHeader("Histórico de foco", 0xffef4444); total.setText(sum + " min"); total.setTextColor(colors.get("text", 0xffeef2f6));
+            content.addView(new FocusLine(activity, mins, days, 0xffef4444, colors.get("mutedText", 0xff8a94a3), colors.get("text", 0xffeef2f6), activity.getResources().getDisplayMetrics().density), new LayoutParams(-1, 0, 1));
         }
         void editNote() {
             final android.widget.EditText input = new android.widget.EditText(activity); input.setMinLines(3); input.setText(options.optString("text", "")); input.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(500) });
