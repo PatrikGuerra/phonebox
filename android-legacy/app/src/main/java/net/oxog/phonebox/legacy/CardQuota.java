@@ -65,7 +65,7 @@ abstract class CardQuota extends CardSky {
             if (paging && now - quotaRotated >= interval * 1000L) { if (quotaRotated > 0) quotaOffset = (quotaOffset + 1) % list.size(); quotaRotated = now; }
             if (quotaOffset >= Math.max(1, list.size())) quotaOffset = 0;
             ArrayList<JSONObject> visible = new ArrayList<JSONObject>(); if (paging) for (int i = 0; i < pageSize; i++) visible.add(list.get((quotaOffset + i) % list.size())); else visible.addAll(list);
-            String key = visible.toString() + quotaOffset + (outer.nowMillis() / 30000); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            String key = visible.toString() + quotaOffset + (outer.nowMillis() / 30000) + box.getHeight(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
             if (caption.getContentDescription() == null) caption.setVisibility(GONE);
             if (q == null) { content.addView(outer.pageText("As cotas chegam quando o PC estiver conectado.", 13, 0xff91a8be, false)); return; }
             if (list.isEmpty()) { content.addView(outer.pageText(wanted.length() > 2 ? "Sem dados para os provedores escolhidos" : "Nenhum provedor de cota ativo", 13, 0xff91a8be, false)); return; }
