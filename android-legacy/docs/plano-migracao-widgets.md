@@ -322,7 +322,9 @@ Antes desta onda, dividir o `LayoutPanel.java` (veja a seção 8). Ele já tem �
 | `meeting-status` | `controls.js:710` | `state.privacy` | sim | Ícones de câmera e microfone com estado. |
 | `button` | `basic.js:1148` | `state` | sim | Um atalho grande "bare" com ícone e rótulo. |
 
-### Onda 6: controles com permissão
+### Onda 6: controles com permissão (feita)
+
+Testada no tablet com dados falsos: `PHONEBOX_FIXTURE=<json>` na ponte sobrepõe `controls`, `layout` e as demais chaves do payload (este PC não tem Docker, Home Assistant nem OBS; o MQTT está desligado). Controles de escrita (parar container, alternar HA, enviar MQTT, gravar no OBS) só foram desenhados; o envio real não foi exercitado. A ponte agora manda `obs` com `enabled`, `control`, `streaming`, `recording`, `recordPaused`, `streamMs`, `recordMs`, `scene`, `micMuted` e `error`.
 
 | Widget | Fonte | Dados | Ponte | O que fazer |
 |---|---|---|---|---|
