@@ -128,8 +128,12 @@ def apply_fixture(payload):
         return payload
     if not isinstance(fixture, dict): return payload
     for key, value in fixture.items():
-        if key in ("controls", "layout") and isinstance(value, dict) and isinstance(payload.get(key), dict): payload["controls"] = dict(payload.get("controls") or {}, **value)
+        if key in ("controls", "layout") and isinstance(value, dict) and isinstance(payload.get(key), dict): payload[key] = dict(payload[key], **value)
         else: payload[key] = value
+    if isinstance(payload.get("layout"), dict) and "layout" in fixture:  # the tablet only takes a layout whose revision changed
+        layout = {k: v for k, v in payload["layout"].items() if k != "revision"}
+        layout["revision"] = hashlib.sha256(json.dumps(layout, sort_keys=True, ensure_ascii=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+        payload["layout"] = layout
     return payload
 
 
