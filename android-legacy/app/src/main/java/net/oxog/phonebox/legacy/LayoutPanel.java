@@ -407,6 +407,9 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("apps") || type.equals("pcswitch") || type.equals("rules")) allowed = ",title,";
         else if (type.equals("command")) allowed = ",title,command,commandUnix,interval,";
         else if (type.equals("chargecare")) allowed = ",";
+        else if (type.equals("image")) allowed = ",url,fit,caption,minutes,";
+        else if (type.equals("photos")) allowed = ",interval,fit,shuffle,";
+        else if (type.equals("camera") || type.equals("dictate")) allowed = ",";
         else if (type.equals("llama-swap")) allowed = ",";
         else if (type.equals("lyrics")) allowed = ",title,lookup,offset,playerOffsets,plain,";
         else if (type.equals("spectrum")) allowed = ",title,bars,style,color,segments,peaks,falloff,";
@@ -1579,7 +1582,7 @@ final class LayoutPanel extends LinearLayout {
         void tick() {
             if (type.equals("clock")) { updateClock(); return; }
             if (type.equals("countdown")) { renderCountdown(); return; }
-            if ((type.equals("mqtt") || type.equals("ha") || type.equals("obs") || type.equals("inbox") || type.equals("push") || type.equals("sessions") || type.equals("glucose") || type.equals("worldclock") || type.equals("guba") || type.equals("hadash") || type.equals("llama-swap") || type.equals("lyrics") || type.equals("steam") || type.equals("steam-activity") || type.equals("apps") || type.equals("pcswitch") || type.equals("command") || type.equals("rules") || type.equals("chargecare") || type.equals("hackernews") || type.equals("exchange") || type.equals("crypto") || type.equals("stocks") || type.equals("feeds") || type.equals("wordclock") || type.equals("quote") || type.equals("water-intake") || type.equals("meeting-timer") || type.equals("focushistory") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar") || type.equals("vikunja")) && payload != null) { refresh(payload); return; }
+            if ((type.equals("image") || type.equals("photos") || type.equals("camera") || type.equals("dictate") || type.equals("mqtt") || type.equals("ha") || type.equals("obs") || type.equals("inbox") || type.equals("push") || type.equals("sessions") || type.equals("glucose") || type.equals("worldclock") || type.equals("guba") || type.equals("hadash") || type.equals("llama-swap") || type.equals("lyrics") || type.equals("steam") || type.equals("steam-activity") || type.equals("apps") || type.equals("pcswitch") || type.equals("command") || type.equals("rules") || type.equals("chargecare") || type.equals("hackernews") || type.equals("exchange") || type.equals("crypto") || type.equals("stocks") || type.equals("feeds") || type.equals("wordclock") || type.equals("quote") || type.equals("water-intake") || type.equals("meeting-timer") || type.equals("focushistory") || type.equals("progress") || type.equals("quotas") || type.equals("codexbar") || type.equals("vikunja")) && payload != null) { refresh(payload); return; }
             if (type.equals("stack")) { int interval = Math.max(0, Math.min(600, options.optInt("interval", 10))); if (!stackPaused && interval > 0 && stackItems != null && stackItems.length() > 1 && android.os.SystemClock.elapsedRealtime() - stackLast >= interval * 1000L) rotateStack(1); if (stackChild != null) stackChild.tick(); return; }
             if (type.equals("stopwatch")) { tickStopwatch(); return; }
             if (type.equals("timer")) { tickTimer(); return; }
@@ -1800,6 +1803,10 @@ final class LayoutPanel extends LinearLayout {
             else if (type.equals("steam-library")) { renderSteamLibrary(data); return; }
             else if (type.equals("guba")) { renderGuba(data); return; }
             else if (type.equals("hadash")) { renderHaDash(data); return; }
+            else if (type.equals("image")) { renderImage(data); return; }
+            else if (type.equals("photos")) { renderPhotos(data); return; }
+            else if (type.equals("camera")) { renderUnavailable("Câmera"); return; }
+            else if (type.equals("dictate")) { renderUnavailable("Ditado"); return; }
             else if (type.equals("apps")) { renderApps(data); return; }
             else if (type.equals("pcswitch")) { renderPcSwitch(data); return; }
             else if (type.equals("command")) { renderCommand(data); return; }
@@ -2730,6 +2737,34 @@ final class LayoutPanel extends LinearLayout {
             skyHeader("Home Assistant", 0xff38bdf8);
             content.addView(pageText("O painel \"" + path + "\" é uma página web e não abre neste tablet", 13, 0xffedf5ff, false), new LayoutParams(-1, -2));
             content.addView(pageText("Para ver e controlar entidades, use o widget de entidades do Home Assistant", 12, 0xff91a8be, false), new LayoutParams(-1, -2));
+        }
+        // ---- wave 11, after the original's W.image and W.photos: the bridge downloads and shrinks the picture, the tablet decodes one small JPEG. camera and dictate need APIs Android 2.3 lacks.
+        android.widget.ImageView picView; android.graphics.Bitmap picBitmap; String picKey = "", picNote = ""; TextView picText;
+        void showPicture(String b64, String key, boolean contain, String caption, String message, boolean fade) {
+            int h = Math.max(activity.dp(40), box.getHeight() - box.getPaddingTop() - box.getPaddingBottom());
+            if (picView == null) { content.removeAllViews(); picView = new android.widget.ImageView(activity); picView.setAdjustViewBounds(false); content.addView(picView, new LayoutParams(-1, h)); picText = pageText("", 13, 0xff91a8be, false); picText.setGravity(Gravity.CENTER); content.addView(picText, new LayoutParams(-1, -2)); }
+            LayoutParams lp = (LayoutParams)picView.getLayoutParams(); if (lp.height != h) { lp.height = h; picView.setLayoutParams(lp); }
+            picView.setScaleType(contain ? android.widget.ImageView.ScaleType.FIT_CENTER : android.widget.ImageView.ScaleType.CENTER_CROP);
+            if (b64 == null || b64.length() == 0) { if (picBitmap != null) { picView.setImageDrawable(null); picBitmap.recycle(); picBitmap = null; picKey = ""; } picText.setText(message); picText.setVisibility(VISIBLE); picView.setVisibility(GONE); return; }
+            picText.setVisibility(caption != null && caption.length() > 0 ? VISIBLE : GONE); picText.setText(caption == null ? "" : caption); picView.setVisibility(VISIBLE);
+            if (key.equals(picKey)) return; picKey = key;
+            try { byte[] raw = android.util.Base64.decode(b64, android.util.Base64.DEFAULT); android.graphics.Bitmap next = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.length); android.graphics.Bitmap old = picBitmap; picBitmap = next; picView.setImageBitmap(next); if (old != null) old.recycle();
+                if (fade && next != null) { android.view.animation.AlphaAnimation a = new android.view.animation.AlphaAnimation(0f, 1f); a.setDuration(600); picView.startAnimation(a); } }
+            catch (IllegalArgumentException bad) { picText.setText("Imagem inválida"); picText.setVisibility(VISIBLE); }
+        }
+        void renderImage(JSONObject data) {
+            if (caption.getContentDescription() == null) caption.setVisibility(GONE); String url = options.optString("url", ""); JSONObject images = data.optJSONObject("images"), entry = images == null ? null : images.optJSONObject(url);
+            if (!url.toLowerCase(java.util.Locale.US).startsWith("http://") && !url.toLowerCase(java.util.Locale.US).startsWith("https://")) { showPicture(null, "", false, null, "Defina o endereço da imagem nas opções do widget", false); return; }
+            showPicture(entry == null ? null : entry.optString("b"), entry == null ? "" : entry.optString("at"), "contain".equals(options.optString("fit")), options.optString("caption", ""), entry == null ? "Carregando..." : "Imagem indisponível", false);
+        }
+        void renderPhotos(JSONObject data) {
+            if (caption.getContentDescription() == null) caption.setVisibility(GONE); JSONObject all = data.optJSONObject("photos"), frame = all == null ? null : all.optJSONObject(pageId + "/" + widget.optString("id")); String status = frame == null ? "loading" : frame.optString("status", "loading");
+            String message = status.equals("setup") ? (frame.isNull("error") || frame.optString("error").length() == 0 ? "Escolha a pasta das fotos nas configurações do PC" : frame.optString("error")) : "Carregando...";
+            showPicture(frame == null || !status.equals("ok") ? null : frame.optString("b"), frame == null ? "" : frame.optString("n"), "contain".equals(options.optString("fit")), "", message, true);
+        }
+        void renderUnavailable(String what) {
+            if (caption.getContentDescription() == null) caption.setVisibility(GONE); String key = "na" + box.getHeight(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
+            skyHeader(what, 0xff91a8be); content.addView(pageText("Indisponível no Android 2.3: este aparelho não tem a API necessária", 13, 0xff91a8be, false));
         }
         void editNote() {
             final android.widget.EditText input = new android.widget.EditText(activity); input.setMinLines(3); input.setText(options.optString("text", "")); input.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(500) });

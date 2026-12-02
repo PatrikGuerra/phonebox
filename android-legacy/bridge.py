@@ -9,6 +9,7 @@ import io
 import json
 import math
 import os
+import random
 import re
 import socket
 import subprocess
@@ -514,6 +515,71 @@ def guba_load(code):
     return view if view["posts"] else None
 
 
+def fit_jpeg(raw, box=(640, 480), limit=70000):
+    """A picture shrunk to fit the tablet: JPEG as base64, small enough for one USB message. None when Pillow is missing or it cannot be made."""
+    if Image is None: return None
+    with Image.open(io.BytesIO(raw)) as image:
+        if image.width * image.height > 40_000_000: raise ValueError("Imagem grande demais")
+        image.draft("RGB", box); image.thumbnail(box)
+        if image.mode in ("RGBA", "LA", "P"):
+            image = image.convert("RGBA"); flat = Image.new("RGB", image.size, (11, 14, 18)); flat.paste(image, mask=image.split()[-1]); image = flat
+        else:
+            image = image.convert("RGB")
+        for quality in (72, 56, 40):
+            out = io.BytesIO(); image.save(out, format="JPEG", quality=quality)
+            if out.tell() <= limit: return base64.b64encode(out.getvalue()).decode("ascii")
+    return None
+
+
+def image_load(url, minutes):
+    """The picture of an image widget, fetched here because the tablet has no internet."""
+    if not re.fullmatch(r"https?://[^\s]{1,2000}", url): return None
+    target = url + (("&" if "?" in url else "?") + "_t=" + str(int(time.time()))) if minutes > 0 else url
+    request = urllib.request.Request(target, headers={"User-Agent": "PhoneBox"})
+    with urllib.request.urlopen(request, timeout=10) as response: raw = response.read(6 * 1024 * 1024 + 1)
+    if len(raw) > 6 * 1024 * 1024: raise ValueError("Imagem grande")
+    data = fit_jpeg(raw)
+    return {"b": data, "at": int(time.time() * 1000)} if data else None
+
+
+class PhotoShow:
+    """Photo frame: every `interval` seconds the bridge takes the next photo of the agent's list (one thread per frame) and keeps one small picture to send."""
+    def __init__(self):
+        self.frames, self.lock = {}, threading.Lock()
+
+    def get(self, key, options):
+        interval = min(3600, max(5, int(options.get("interval") or 30) if str(options.get("interval") or "30").isdigit() else 30))
+        with self.lock:
+            frame = self.frames.setdefault(key, {"ids": [], "order": [], "listAt": 0, "next": 0, "busy": False, "n": 0, "status": "loading", "error": None, "b": ""})
+            if not frame["busy"] and time.monotonic() >= frame["next"]:
+                frame["busy"] = True
+                threading.Thread(target=self.advance, args=(frame, options.get("shuffle") is not False, interval), daemon=True).start()
+            return {"status": frame["status"], "error": frame["error"], "b": frame["b"], "n": frame["n"]}
+
+    def advance(self, frame, shuffle, interval):
+        delay = 5
+        try:
+            if not frame["ids"] or time.monotonic() - frame["listAt"] > 600:
+                listing = api("/api/photos") or {}
+                frame["listAt"] = time.monotonic()
+                ids = [i for i in (listing.get("ids") or [])[:5000] if isinstance(i, str) and re.fullmatch(r"[A-Za-z0-9._~-]{1,200}", i)]
+                if listing.get("scanning") is True: frame["status"], delay = "loading", 60; return
+                if ids != frame["ids"]: frame["ids"], frame["order"] = ids, []
+                if not ids: frame["status"], frame["error"], delay = "setup", (listing.get("error") if isinstance(listing.get("error"), str) else None), 60; return
+            if not frame["order"]:
+                frame["order"] = list(frame["ids"])
+                if shuffle: random.shuffle(frame["order"])
+            ident = frame["order"].pop(0)
+            with urllib.request.urlopen(AGENT + "/api/photos/" + urllib.parse.quote(ident, safe=""), timeout=10) as response: raw = response.read(12 * 1024 * 1024 + 1)
+            if len(raw) > 12 * 1024 * 1024: raise ValueError("Foto grande")
+            data = fit_jpeg(raw)
+            if data: frame["b"], frame["n"], frame["status"], frame["error"], delay = data, frame["n"] + 1, "ok", None, interval
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            pass
+        finally:
+            frame["next"], frame["busy"] = time.monotonic() + delay, False
+
+
 def calendar_events(calendar, limit=40):
     """Upcoming events for the agenda widgets: the fields W.agenda draws, cut to a size the USB link carries easily."""
     events = []
@@ -972,7 +1038,7 @@ class Artwork:
 class SnapshotCollector:
     """Collect visible-page data independently of the USB input loop."""
     def __init__(self):
-        self.weather, self.panel_data, self.environment, self.artwork, self.web = Weather(), PanelData(), Environment(), Artwork(), WebCache()
+        self.weather, self.panel_data, self.environment, self.artwork, self.web, self.photos = Weather(), PanelData(), Environment(), Artwork(), WebCache(), PhotoShow()
         self.lock, self.wake = threading.Lock(), threading.Event()
         self.page = None
         self.stacks = {}
@@ -1126,6 +1192,17 @@ class SnapshotCollector:
                 value = self.web.get("guba:" + code, 300, lambda code=code: guba_load(code))
                 # failed: a first load was tried and gave nothing, so the widget says offline instead of loading
                 guba[code] = value if value is not None else {"posts": [], "updated": 0, "stale": False, "failed": self.web.entries["guba:" + code]["next"] > 0}
+        images = {}
+        for widget in visible_widgets(active, page, "image")[:4]:
+            options = widget.get("options") or {}; url = str(options.get("url") or "")
+            minutes = options.get("minutes") if type(options.get("minutes")) in (int, float) and options.get("minutes") > 0 else 0
+            if url not in images: images[url] = self.web.get("img:" + url, max(60, minutes * 60) if minutes else 6 * 3600, lambda url=url, minutes=minutes: image_load(url, minutes))
+        photos = {}
+        for p in active.get("pages", []):
+            if p.get("enabled", True) and (all_data or p.get("id") == page):
+                for w in p.get("widgets") or []:
+                    if w.get("type") == "photos" and isinstance(w.get("id"), str) and isinstance(p.get("id"), str) and len(photos) < 4:
+                        photos[p["id"] + "/" + w["id"]] = self.photos.get(p["id"] + "/" + w["id"], w.get("options") or {})
         raw_obs = optional("/api/controls/obs", {}) if wants({"obs", "obs-recording", "obs-scenes"}) else {}
         obs = obs_view(raw_obs, optional("/api/obs", {}) if wants({"obs"}) else {})
         quotas = {}
@@ -1153,7 +1230,7 @@ class SnapshotCollector:
         sun = self.environment.update(config, "sun") if wants({"sun"}) else None
         air = self.environment.update(config, "air") if wants({"air"}) else None
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "host": state.get("host"), "update": state.get("update"), "media": media, "mediaArt": art, "shortcuts": shortcuts,
-                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media", "volume"}) else None, "processes": processes, "procsSummary": procs_summary, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "vikunja": vikunja, "glucose": glucose, "llamaswap": llamaswap, "lyrics": lyrics, "spectrum": spectrum, "discord": discord, "steam": steam, "steamLibrary": steam_library, "guba": guba, "commands": commands, "rules": rules, "charge": charge, "web": web, "stocks": stocks, "feeds": feeds, "obs": obs, "weather": self.weather.value,
+                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media", "volume"}) else None, "processes": processes, "procsSummary": procs_summary, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "vikunja": vikunja, "glucose": glucose, "llamaswap": llamaswap, "lyrics": lyrics, "spectrum": spectrum, "discord": discord, "steam": steam, "steamLibrary": steam_library, "guba": guba, "images": images, "photos": photos, "commands": commands, "rules": rules, "charge": charge, "web": web, "stocks": stocks, "feeds": feeds, "obs": obs, "weather": self.weather.value,
                    "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:], "batteries": batteries, "sun": sun, "air": air,
                    "htmlPush": html_push, "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,
                    "meetingObs": state.get("obs") if wants({"meeting-status", "onair"}) else None,

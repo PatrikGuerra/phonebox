@@ -321,6 +321,29 @@ class BridgeTest(unittest.TestCase):
             api.assert_called_with("/api/rules/pause?minutes=60", post=True)
             with self.assertRaises(ValueError): bridge.execute('action:{"kind":"rules","id":"","op":"pause"}', [], {}, [], layout={"pages":[{"id":"home", "widgets":[]}]})
 
+    def test_pictures_are_shrunk_and_the_photo_frame_walks_its_list(self):
+        from PIL import Image as PilImage
+        src = io.BytesIO(); PilImage.new("RGBA", (3000, 2000), (200, 30, 30, 128)).save(src, format="PNG")
+        data = bridge.fit_jpeg(src.getvalue())
+        self.assertTrue(data and len(data) <= 70000 * 4 // 3 + 4)
+        with self.assertRaises(Exception): bridge.fit_jpeg(b"not a picture")
+        self.assertIsNone(bridge.image_load("file:///etc/passwd", 0)); self.assertIsNone(bridge.image_load("ftp://x/y.png", 0))
+        shown = io.BytesIO(); PilImage.new("RGB", (800, 600), (10, 120, 200)).save(shown, format="JPEG")
+        class Reply:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self, n=-1): return shown.getvalue()
+        show = bridge.PhotoShow(); key = "home/p"
+        show.frames[key] = {"ids": [], "order": [], "listAt": 0, "next": 0, "busy": True, "n": 0, "status": "loading", "error": None, "b": ""}
+        with patch("bridge.api", return_value={"ids":["a1", "../bad", "b2"], "scanning":False}), patch("bridge.urllib.request.urlopen", return_value=Reply()):
+            show.advance(show.frames[key], False, 10)
+        frame = show.frames[key]
+        self.assertEqual((frame["status"], frame["n"], frame["ids"], frame["order"], frame["busy"]), ("ok", 1, ["a1", "b2"], ["b2"], False))
+        self.assertTrue(frame["b"])
+        empty = {"ids":[], "order":[], "listAt":0, "next":0, "busy":True, "n":0, "status":"loading", "error":None, "b":""}
+        with patch("bridge.api", return_value={"ids":[], "error":"Escolha uma pasta"}): show.advance(empty, True, 10)
+        self.assertEqual((empty["status"], empty["error"]), ("setup", "Escolha uma pasta"))
+
     def test_vikunja_is_fetched_only_with_the_widget_and_cut_to_40_tasks(self):
         config = {"pages":[{"id":"home", "widgets":[{"type":"stat"}]}, {"id":"tasks", "widgets":[{"type":"vikunja"}]}], "shortcuts":[]}
         raw = {"tasks":[{"id":i, "title":"T" * 300, "due":1700000000000, "priority":9, "project":"Casa"} for i in range(60)] + [{"id":"x", "title":"bad"}], "configured":True, "canDone":True}
