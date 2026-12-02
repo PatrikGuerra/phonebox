@@ -312,7 +312,7 @@ abstract class CardWeb extends CardPc {
                 Button go = smallButton(running ? "Pausar" : "Iniciar", 0xffedf5ff), reset = smallButton("Zerar", 0xffedf5ff); row.addView(go, new LayoutParams(0, -1, 1)); LayoutParams rp = new LayoutParams(0, -1, 1); rp.leftMargin = outer.activity.dp(6); row.addView(reset, rp);
                 go.setOnClickListener(new OnClickListener() { public void onClick(View v) { long t = outer.nowMillis(), e = prefs.getLong(key + ":elapsed", 0), s = prefs.getLong(key + ":started", 0); if (s > 0 && s <= t) prefs.edit().putLong(key + ":elapsed", e + t - s).putLong(key + ":started", 0).commit(); else prefs.edit().putLong(key + ":started", t).commit(); contentKey = ""; if (outer.payload != null) refresh(outer.payload); } });
                 reset.setOnClickListener(new OnClickListener() { public void onClick(View v) { prefs.edit().putLong(key + ":elapsed", 0).putLong(key + ":started", 0).commit(); contentKey = ""; if (outer.payload != null) refresh(outer.payload); } }); }
-            meetingClock.setText(clock(ms / 1000)); meetingClock.setTextColor(late ? 0xffef4444 : outer.colors.get("text", 0xffeef2f6));
+            meetingClock.setText(clock(ms / 1000)); meetingClock.setSingleLine(true); if (meetingClock.getText().length() > 5) meetingClock.setTextSize(Math.min(meetingClock.getTextSize() / outer.activity.getResources().getDisplayMetrics().density, 32)); meetingClock.setTextColor(late ? 0xffef4444 : outer.colors.get("text", 0xffeef2f6));
         }
 
         // focushistory: the last seven days of finished pomodoro focus steps, kept on the tablet
