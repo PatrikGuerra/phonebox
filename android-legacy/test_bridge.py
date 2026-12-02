@@ -359,6 +359,12 @@ class BridgeTest(unittest.TestCase):
             off = {"pages":[{"id":"home", "widgets":[{"id":"c", "type":"app-console"}]}]}
             with self.assertRaises(ValueError): bridge.execute('action:{"kind":"console","id":"home/c","op":"k1","value":1}', [], controls, [], layout=off)
 
+    def test_quota_overview_is_typed_and_bounded(self):
+        self.assertIsNone(bridge.quota_overview(None))
+        view = bridge.quota_overview({"totalTokens": 5, "totalCost": "bad", "currencyCode": "brl", "windowDays": 0, "providerCount": 3, "updatedAt": 1700000000000,
+                                      "subscriptions": [{"name": "A" * 90, "tokens": 1, "cost": 2.5, "currencyCode": "xx"}] * 9, "topModels": [{"modelName": "m", "cost": 1}, "junk"]})
+        self.assertEqual((view["totalCost"], view["currencyCode"], view["windowDays"], len(view["subscriptions"]), len(view["subscriptions"][0]["name"]), view["subscriptions"][0]["currencyCode"], len(view["topModels"])), (0, "BRL", 30, 6, 60, "BRL", 1))
+
     def test_vikunja_is_fetched_only_with_the_widget_and_cut_to_40_tasks(self):
         config = {"pages":[{"id":"home", "widgets":[{"type":"stat"}]}, {"id":"tasks", "widgets":[{"type":"vikunja"}]}], "shortcuts":[]}
         raw = {"tasks":[{"id":i, "title":"T" * 300, "due":1700000000000, "priority":9, "project":"Casa"} for i in range(60)] + [{"id":"x", "title":"bad"}], "configured":True, "canDone":True}

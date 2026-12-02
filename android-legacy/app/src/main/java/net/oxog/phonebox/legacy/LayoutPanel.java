@@ -438,7 +438,7 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("topprocs")) allowed = ",sort,";
         else if (type.equals("vikunja")) allowed = ",title,project,due,limit,control,";
         else if (type.equals("glucose")) allowed = ",title,units,low,high,hours,showExtras,";
-        else if (type.equals("quotas") || type.equals("codexbar")) allowed = ",providers,rotate,pageSize,rotateInterval,"; // showOverview is not drawn yet
+        else if (type.equals("quotas") || type.equals("codexbar")) allowed = ",providers,rotate,pageSize,rotateInterval,showOverview,";
         else if (type.equals("quotaring")) allowed = ",provider,limit,";
         else if (type.equals("gpu")) allowed = ",adapter,";
         else if (type.equals("agenda")) allowed = ",title,days,calendars,location,";
@@ -468,7 +468,6 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("inbox")) limitation = "histórico só enquanto a ponte estiver aberta";
         else if (type.equals("chart")) { JSONArray metrics = options.optJSONArray("metrics"); int supported = 0; if (metrics != null) for (int i = 0; i < metrics.length(); i++) { String name = metrics.optString(i, ""); if (CHART_METRICS.contains("," + name + ",") && name.length() > 0) supported++; else { if (limitation.length() > 0) limitation += ", "; limitation += name; } } if (limitation.length() > 0) limitation = "métricas indisponíveis: " + limitation; if (supported > 5) limitation += (limitation.length() > 0 ? "; " : "") + "máximo de cinco métricas"; }
         else if (type.equals("media-remote") || type.equals("media-seek")) limitation = "sem seletor de player no tablet; configure no PC";
-        else if ((type.equals("quotas") || type.equals("codexbar")) && options.optBoolean("showOverview")) limitation = "cartão de visão geral";
         else if (type.equals("sessions")) limitation = "painel de detalhes e conversa ao tocar";
         else if (type.equals("obs-recording") || type.equals("obs-scenes")) limitation = "controles avançados do OBS";
         else if (type.equals("shortcuts") || type.equals("button")) limitation = "pressão longa e estados";

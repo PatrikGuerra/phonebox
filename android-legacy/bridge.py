@@ -58,6 +58,19 @@ def optional(path, fallback):
         return fallback
 
 
+def quota_overview(raw):
+    """The cost overview card (CodexBar `cost`): totals over a window, up to 6 subscriptions and 6 models, typed and bounded."""
+    if not isinstance(raw, dict): return None
+    num = lambda d, k, top=1e15: d[k] if type(d.get(k)) in (int, float) and not isinstance(d.get(k), bool) and math.isfinite(d[k]) and 0 <= d[k] <= top else 0
+    text = lambda d, k, n=60: d[k][:n] if isinstance(d.get(k), str) else ""
+    code = lambda d, fallback: d["currencyCode"].upper() if isinstance(d.get("currencyCode"), str) and re.fullmatch(r"[A-Za-z]{3}", d["currencyCode"]) else fallback
+    currency = code(raw, "USD")
+    subs = [{"name": text(s, "name"), "tokens": num(s, "tokens"), "cost": num(s, "cost"), "currencyCode": code(s, currency)} for s in (raw.get("subscriptions") or [])[:6] if isinstance(s, dict)]
+    models = [{"name": text(m, "modelName") or text(m, "name"), "cost": num(m, "cost"), "currencyCode": code(m, currency)} for m in (raw.get("topModels") or [])[:6] if isinstance(m, dict)]
+    return {"totalTokens": num(raw, "totalTokens"), "totalCost": num(raw, "totalCost"), "currencyCode": currency, "windowDays": int(num(raw, "windowDays", 366)) or 30,
+            "providerCount": int(num(raw, "providerCount", 1000)) or len(subs), "updatedAt": num(raw, "updatedAt", 4102444800000) or None, "subscriptions": subs, "topModels": models}
+
+
 def quota_provider(p):
     """One AI provider for the quota widgets: what W.quotas draws (rings, reset time, pace, plan, footer, Codex session)."""
     text = lambda v, n=80: str(v)[:n] if isinstance(v, str) else None
@@ -1236,7 +1249,7 @@ class SnapshotCollector:
         quotas = {}
         if wants({"quotas", "codexbar", "quotaring", "html"}):
             raw = self.panel_data.get("quotas", "/api/quotas", 30)
-            quotas = {"providers": [quota_provider(p) for p in (raw.get("providers") or [])[:20] if isinstance(p, dict)]}
+            quotas = {"providers": [quota_provider(p) for p in (raw.get("providers") or [])[:20] if isinstance(p, dict)], "overview": quota_overview(raw.get("overview"))}
         work = {}
         if wants({"sessions", "github", "html"}):
             raw = self.panel_data.get("work", "/api/work", 5); github = raw.get("github") or {}

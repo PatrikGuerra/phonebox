@@ -56,6 +56,8 @@ abstract class CardQuota extends CardSky {
             JSONArray w = options.optJSONArray("providers"); if (w == null && display != null) w = display.optJSONArray("providers"); // like the original: no list means the shared one
             if (w != null) { StringBuilder b = new StringBuilder(","); for (int i = 0; i < w.length(); i++) b.append(w.optString(i)).append(","); wanted = b.toString(); }
             if (all != null) for (int i = 0; i < all.length(); i++) { JSONObject p = all.optJSONObject(i); if (p != null && (wanted.length() <= 2 || wanted.contains("," + p.optString("id") + ","))) list.add(p); }
+            JSONObject overview = q == null ? null : q.optJSONObject("overview");
+            if (overview != null && options.optBoolean("showOverview")) try { JSONObject first = new JSONObject(); first.put("isOverview", true); first.put("overview", overview); list.add(0, first); } catch (org.json.JSONException ignored) { }
             boolean rotate = options.has("rotate") ? options.optBoolean("rotate") : display == null || display.optBoolean("rotate", true);
             int pageSize = options.has("pageSize") ? Math.max(0, Math.min(6, options.optInt("pageSize", 2))) : display == null ? 2 : display.optInt("pageSize", 2);
             int interval = options.has("rotateInterval") ? Math.max(2, Math.min(300, options.optInt("rotateInterval", 8))) : display == null ? 8 : display.optInt("rotateInterval", 8);
@@ -69,7 +71,7 @@ abstract class CardQuota extends CardSky {
             if (list.isEmpty()) { content.addView(outer.pageText(wanted.length() > 2 ? "Sem dados para os provedores escolhidos" : "Nenhum provedor de cota ativo", 13, 0xff91a8be, false)); return; }
             LinearLayout grid = new LinearLayout(outer.activity); content.addView(grid, new LayoutParams(-1, 0, 1));
             for (JSONObject p : visible) {
-                int color = quotaColor(p.optString("id")); JSONArray limits = p.optJSONArray("limits"); int n = limits == null ? 0 : limits.length();
+                if (p.optBoolean("isOverview")) { overviewCard(grid, p.optJSONObject("overview"), paging); continue; }                int color = quotaColor(p.optString("id")); JSONArray limits = p.optJSONArray("limits"); int n = limits == null ? 0 : limits.length();
                 LinearLayout card = new LinearLayout(outer.activity); card.setOrientation(VERTICAL); card.setPadding(outer.activity.dp(14), outer.activity.dp(10), outer.activity.dp(14), outer.activity.dp(10));
                 android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[] { color & 0x00ffffff | 0x21000000, outer.colors.get("surface", 0xff111316) }); bg.setCornerRadius(outer.activity.dp(18)); bg.setStroke(outer.activity.dp(1), outer.colors.get("border", 0x14ffffff)); outer.activity.background(card, bg);
                 LayoutParams cs = new LayoutParams(0, -1, paging ? 1 : Math.max(1, n) + .3f); if (grid.getChildCount() > 0) cs.leftMargin = outer.activity.dp(10); grid.addView(card, cs);
@@ -101,6 +103,30 @@ abstract class CardQuota extends CardSky {
                 for (int i = 0; i < list.size(); i++) { final int at = i; View dot = new View(outer.activity); android.graphics.drawable.GradientDrawable c = new android.graphics.drawable.GradientDrawable(); c.setShape(android.graphics.drawable.GradientDrawable.OVAL); c.setColor(i == quotaOffset ? 0xb3ffffff : 0x38ffffff); outer.activity.background(dot, c);
                     LayoutParams s = new LayoutParams(outer.activity.dp(7), outer.activity.dp(7)); s.leftMargin = s.rightMargin = outer.activity.dp(4); dots.addView(dot, s); }
                 content.setClickable(true); final int size = list.size(); content.setOnClickListener(new OnClickListener() { public void onClick(View v) { quotaOffset = (quotaOffset + 1) % size; quotaRotated = android.os.SystemClock.elapsedRealtime(); contentKey = ""; refresh(outer.payload); } }); }
+        }
+
+        String money(double amount, String code) { try { java.text.NumberFormat f = java.text.NumberFormat.getCurrencyInstance(new java.util.Locale("pt", "BR")); f.setCurrency(java.util.Currency.getInstance(code)); return f.format(amount); } catch (IllegalArgumentException e) { return code + " " + String.format(java.util.Locale.US, "%.2f", amount); } }
+
+        // the cost overview card (showOverview): spend and tokens over the window, the biggest subscriptions and models
+        void overviewCard(LinearLayout grid, JSONObject ov, boolean paging) {
+            if (ov == null) return; int color = 0xfff97316; String code = ov.optString("currencyCode", "USD");
+            LinearLayout card = new LinearLayout(outer.activity); card.setOrientation(VERTICAL); card.setPadding(outer.activity.dp(14), outer.activity.dp(10), outer.activity.dp(14), outer.activity.dp(10));
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[] { color & 0x00ffffff | 0x21000000, outer.colors.get("surface", 0xff111316) }); bg.setCornerRadius(outer.activity.dp(18)); bg.setStroke(outer.activity.dp(1), outer.colors.get("border", 0x14ffffff)); outer.activity.background(card, bg);
+            LayoutParams cs = new LayoutParams(0, -1, paging ? 1 : 1.5f); if (grid.getChildCount() > 0) cs.leftMargin = outer.activity.dp(10); grid.addView(card, cs);
+            LinearLayout head = new LinearLayout(outer.activity); head.setGravity(Gravity.CENTER_VERTICAL); card.addView(head, new LayoutParams(-1, -2));
+            head.addView(outer.activity.text("●", 15, color, true)); TextView nm = outer.pageText("Visão geral", 15, 0xffedf5ff, true); nm.setPadding(outer.activity.dp(8), 0, outer.activity.dp(8), 0); head.addView(nm);
+            TextView plan = outer.activity.text("gasto de " + ov.optInt("windowDays", 30) + " dias", 11, color, true); plan.setPadding(outer.activity.dp(8), outer.activity.dp(2), outer.activity.dp(8), outer.activity.dp(2)); outer.activity.background(plan, outer.activity.shape(color & 0x00ffffff | 0x26000000, 0)); head.addView(plan);
+            long at = ov.optLong("updatedAt", 0); TextView upd = outer.pageText(at > 0 ? "há " + duration(Math.max(0, System.currentTimeMillis() - at)) : "", 11, 0xff5b6472, false); upd.setGravity(Gravity.RIGHT); head.addView(upd, new LayoutParams(0, -2, 1));
+            LinearLayout hero = new LinearLayout(outer.activity); hero.setGravity(Gravity.CENTER_VERTICAL); card.addView(hero, new LayoutParams(-1, 0, 1));
+            String[][] stats = { { "Gasto estimado", money(ov.optDouble("totalCost", 0), code) }, { "Tokens registrados", tokens(ov.optDouble("totalTokens", 0)) } };
+            for (int i = 0; i < 2; i++) { LinearLayout col = new LinearLayout(outer.activity); col.setOrientation(VERTICAL); col.setGravity(Gravity.CENTER_HORIZONTAL); hero.addView(col, new LayoutParams(0, -2, 1));
+                TextView lab = outer.pageText(stats[i][0], 11, 0xff91a8be, false); lab.setGravity(Gravity.CENTER); col.addView(lab, new LayoutParams(-1, -2));
+                TextView val = outer.pageText(stats[i][1], 22, 0xffedf5ff, true); val.setGravity(Gravity.CENTER); val.setSingleLine(true); col.addView(val, new LayoutParams(-1, -2)); }
+            LinearLayout details = new LinearLayout(outer.activity); details.setOrientation(VERTICAL); card.addView(details, new LayoutParams(-1, -2));
+            JSONArray subs = ov.optJSONArray("subscriptions"), models = ov.optJSONArray("topModels");
+            for (int i = 0; subs != null && i < Math.min(3, subs.length()); i++) { JSONObject s = subs.optJSONObject(i); if (s != null) details.addView(detailRow(s.optString("name"), tokens(s.optDouble("tokens", 0)) + " · " + money(s.optDouble("cost", 0), s.optString("currencyCode", code)))); }
+            for (int i = 0; models != null && i < Math.min(2, models.length()); i++) { JSONObject m = models.optJSONObject(i); if (m != null) details.addView(detailRow(m.optString("name"), money(m.optDouble("cost", 0), m.optString("currencyCode", code)))); }
+            int count = ov.optInt("providerCount", subs == null ? 0 : subs.length()); TextView foot = outer.activity.text(count + (count == 1 ? " provedor" : " provedores"), 11, 0xff8a94a3, false); LayoutParams fs = new LayoutParams(-1, -2); fs.topMargin = outer.activity.dp(6); card.addView(foot, fs);
         }
 
         View detailRow(String label, String value) { LinearLayout row = new LinearLayout(outer.activity); TextView l = outer.pageText(label, 11, 0xff91a8be, false); row.addView(l, new LayoutParams(0, -2, 1)); TextView v = outer.pageText(value, 11, 0xffedf5ff, true); v.setSingleLine(true); row.addView(v); return row; }
