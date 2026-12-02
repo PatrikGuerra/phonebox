@@ -36,7 +36,7 @@ final class Breathe extends View {
         paint.setStyle(Paint.Style.FILL); paint.setColor(0xffedf5ff); paint.setTextAlign(Paint.Align.CENTER);
         float h = getHeight() / density; paint.setFakeBoldText(true); paint.setTextSize(Math.max(13, Math.min(26, h * .09f)) * density);
         if (count.length() == 0) paint.setTextSize(Math.max(12, Math.min(18, h * .07f)) * density);
-        canvas.drawText(word, cx, cy - (count.length() == 0 ? 0 : 4 * density), paint);
+        if (count.length() == 0) { canvas.drawText("Toque para", cx, cy - 4 * density, paint); canvas.drawText("começar", cx, cy + paint.getTextSize(), paint); } else canvas.drawText(word, cx, cy - 4 * density, paint);
         if (count.length() > 0) { paint.setFakeBoldText(false); paint.setTextSize(Math.max(18, Math.min(52, h * .16f)) * density); canvas.drawText(count, cx, cy + paint.getTextSize() * .9f, paint); }
         if (start != 0) postInvalidateDelayed(40);
     }
