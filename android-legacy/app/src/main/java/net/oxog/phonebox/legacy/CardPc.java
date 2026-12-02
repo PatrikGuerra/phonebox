@@ -31,21 +31,21 @@ abstract class CardPc extends CardMedia {
 
         /** Metric tile like the original's W.stat: colored label, big value with small unit, detail line, sparkline. */
         void renderStat(JSONObject data) {
-            String metric = options.optString("metric", "cpu"); JSONObject pc = data.optJSONObject("pc"), outer.gpu = pc == null ? null : pc.optJSONObject("gpu"), outer.ping = data.optJSONObject("ping");
+            String metric = options.optString("metric", "cpu"); JSONObject pc = data.optJSONObject("pc"), gpu = pc == null ? null : pc.optJSONObject("gpu"), ping = data.optJSONObject("ping");
             String label = metric.equals("net") ? "REDE" : metric.equals("down") ? "DOWNLOAD" : metric.equals("up") ? "UPLOAD" : metric.toUpperCase(java.util.Locale.US), value = "—", unit = "", sub = " ";
             ArrayList<Float> history = metric.equals("gpu") ? LayoutPanel.this.gpu : metric.equals("ram") ? outer.ram : metric.equals("net") || metric.equals("down") ? outer.down : metric.equals("up") ? outer.up : outer.cpu; float top = 100;
             if (pc != null) {
                 if (metric.equals("cpu")) { if (!pc.isNull("cpu")) value = String.valueOf(Math.round(pc.optDouble("cpu"))); unit = "%";
                     String parts = join(pc.isNull("cpuTemp") ? null : Math.round(pc.optDouble("cpuTemp")) + "°C", pc.isNull("cpuPower") ? null : Math.round(pc.optDouble("cpuPower")) + " W");
                     sub = parts.length() > 0 ? parts : shortCpu(pc.optString("cpuName", "")); }
-                else if (metric.equals("gpu")) { unit = "%"; if (outer.gpu == null) sub = "Sem dados da GPU"; else { if (!outer.gpu.isNull("util")) value = String.valueOf(Math.round(outer.gpu.optDouble("util")));
-                    String parts = join(outer.gpu.isNull("temp") ? null : Math.round(outer.gpu.optDouble("temp")) + "°C", !outer.gpu.isNull("power") ? Math.round(outer.gpu.optDouble("power")) + " W" : !outer.gpu.isNull("powerPct") ? Math.round(outer.gpu.optDouble("powerPct")) + "% energia" : null);
-                    sub = parts.length() > 0 ? parts : outer.gpu.optString("name", "GPU"); } }
+                else if (metric.equals("gpu")) { unit = "%"; if (gpu == null) sub = "Sem dados da GPU"; else { if (!gpu.isNull("util")) value = String.valueOf(Math.round(gpu.optDouble("util")));
+                    String parts = join(gpu.isNull("temp") ? null : Math.round(gpu.optDouble("temp")) + "°C", !gpu.isNull("power") ? Math.round(gpu.optDouble("power")) + " W" : !gpu.isNull("powerPct") ? Math.round(gpu.optDouble("powerPct")) + "% energia" : null);
+                    sub = parts.length() > 0 ? parts : gpu.optString("name", "GPU"); } }
                 else if (metric.equals("ram")) { double used = pc.optDouble("ramUsedGb", Double.NaN), total = pc.optDouble("ramTotalGb", Double.NaN); unit = "GB";
                     if (!Double.isNaN(used)) value = String.format(java.util.Locale.US, "%.1f", used);
                     if (total > 0 && !Double.isNaN(used)) { label = "RAM (" + Math.round(used * 100 / total) + "%)"; sub = String.format(java.util.Locale.US, "%.1f / %d GB", used, Math.round(total)); } }
                 else if (metric.equals("net") || metric.equals("down") || metric.equals("up")) { String[] r = outer.rate(pc.optDouble(metric.equals("up") ? "netUpBps" : "netDownBps", Double.NaN)); value = r[0]; unit = r[1];
-                    if (metric.equals("net")) { String[] u = outer.rate(pc.optDouble("netUpBps", Double.NaN)); sub = "↑ " + u[0] + " " + u[1] + (outer.ping == null || outer.ping.isNull("ms") ? "" : " · " + Math.round(outer.ping.optDouble("ms")) + " ms"); }
+                    if (metric.equals("net")) { String[] u = outer.rate(pc.optDouble("netUpBps", Double.NaN)); sub = "↑ " + u[0] + " " + u[1] + (ping == null || ping.isNull("ms") ? "" : " · " + Math.round(ping.optDouble("ms")) + " ms"); }
                     top = 1; for (Float v : outer.down) if (v != null && !v.isNaN()) top = Math.max(top, v); for (Float v : outer.up) if (v != null && !v.isNaN()) top = Math.max(top, v); top *= 1.15f; }
             }
             caption.setText(label);
@@ -190,7 +190,7 @@ abstract class CardPc extends CardMedia {
             if (type.equals("html")) { if (html != null) html.refresh(data); return; }
             if (chart != null) { renderChart(data); return; }
             if (type.equals("meters")) { renderMeters(data); return; }
-            JSONObject pc = data.optJSONObject("pc"), outer.gpu = pc == null ? null : pc.optJSONObject("gpu"), media = data.optJSONObject("media");
+            JSONObject pc = data.optJSONObject("pc"), gpu = pc == null ? null : pc.optJSONObject("gpu"), media = data.optJSONObject("media");
             String value = null;
             if (type.equals("clock")) { updateClock(); return; }
             else if (type.equals("stat")) { renderStat(data); return; }
@@ -216,10 +216,10 @@ abstract class CardPc extends CardMedia {
             else if (type.equals("github")) { renderGithub(data); return; }
             else if (type.equals("stat") || type.equals("gauge") || type.equals("chart")) {
                 String metric = options.optString("metric", "cpu"); if (type.equals("chart")) metric = chartMetrics.optString(0, "");
-                if (!type.equals("chart")) caption.setText(metric.toUpperCase(java.util.Locale.US)); value = metric.length() == 0 ? "Métricas indisponíveis" : outer.metric(pc, outer.gpu, data, metric);
+                if (!type.equals("chart")) caption.setText(metric.toUpperCase(java.util.Locale.US)); value = metric.length() == 0 ? "Métricas indisponíveis" : outer.metric(pc, gpu, data, metric);
             }
-            else if (type.equals("meters")) value = "CPU  " + outer.metric(pc,outer.gpu,data,"cpu") + "\nGPU  " + outer.metric(pc,outer.gpu,data,"gpu") + "\nRAM  " + outer.metric(pc,outer.gpu,data,"ram") + "\nRede  " + outer.metric(pc,outer.gpu,data,"net");
-            else if (type.equals("gpu")) value = outer.gpu == null ? "GPU indisponível" : outer.gpu.optString("name") + "\n" + outer.metric(pc,outer.gpu,data,"gpu") + "  •  " + outer.gpu.optString("temp", "--") + " °C";
+            else if (type.equals("meters")) value = "CPU  " + outer.metric(pc,gpu,data,"cpu") + "\nGPU  " + outer.metric(pc,gpu,data,"gpu") + "\nRAM  " + outer.metric(pc,gpu,data,"ram") + "\nRede  " + outer.metric(pc,gpu,data,"net");
+            else if (type.equals("gpu")) value = gpu == null ? "GPU indisponível" : gpu.optString("name") + "\n" + outer.metric(pc,gpu,data,"gpu") + "  •  " + gpu.optString("temp", "--") + " °C";
             else if (type.equals("weather") || type.equals("forecast")) { JSONObject weather = data.optJSONObject("weather"); value = weather == null ? "Clima indisponível" : weather.optString("city") + "\n" + weather.optString("temperature") + " °C"; }
             else if (type.equals("media") || type.equals("media-remote") || type.equals("media-seek")) { renderMedia(data); return; }
             else if (type.equals("calendar") || type.equals("agenda") || type.equals("nextup")) { JSONObject cal = data.optJSONObject("calendar"); JSONArray events = cal == null ? null : cal.optJSONArray("events"); StringBuilder b = new StringBuilder(); if (events != null) for (int i = 0; i < events.length(); i++) { JSONObject e = events.optJSONObject(i); if (e != null) b.append(e.optString("date")).append("  ").append(e.optString("title")).append("\n"); } value = b.length() == 0 ? "Nenhum evento" : b.toString(); }

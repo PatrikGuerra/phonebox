@@ -392,12 +392,12 @@ abstract class CardWeb extends CardPc {
 
         // stocks (list mode): name, price, change in percent and points, the whole row in the up or down colour
         void renderStocks(JSONObject data) {
-            JSONObject st = data.optJSONObject("stocks"); JSONArray quotes = st == null ? null : st.optJSONArray("quotes"); boolean greenUp = "green-up".equals(options.optString("colours")); int up = greenUp ? 0xff22c55e : 0xffef4444, outer.down = greenUp ? 0xffef4444 : 0xff22c55e;
+            JSONObject st = data.optJSONObject("stocks"); JSONArray quotes = st == null ? null : st.optJSONArray("quotes"); boolean greenUp = "green-up".equals(options.optString("colours")); int up = greenUp ? 0xff22c55e : 0xffef4444, down = greenUp ? 0xffef4444 : 0xff22c55e;
             float d = outer.activity.getResources().getDisplayMetrics().density; int fit = Math.max(1, (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d - 30) / 34);
             String key = String.valueOf(st) + fit + greenUp; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
             TextView sub = skyHeader("Ações", 0xff38bdf8); if (quotes != null && quotes.length() > 0) sub.setText(!st.isNull("error") ? "Dados podem estar desatualizados" : "");
             if (quotes == null || quotes.length() == 0) { content.addView(outer.pageText(st == null || st.length() == 0 ? "Carregando..." : "Cotações indisponíveis", 13, 0xff91a8be, false)); return; }
-            for (int i = 0; i < Math.min(fit, quotes.length()); i++) { JSONObject q = quotes.optJSONObject(i); if (q == null) continue; double pct = q.optDouble("changePct"), chg = q.optDouble("change"); int color = pct > 0 ? up : pct < 0 ? outer.down : 0xff91a8be;
+            for (int i = 0; i < Math.min(fit, quotes.length()); i++) { JSONObject q = quotes.optJSONObject(i); if (q == null) continue; double pct = q.optDouble("changePct"), chg = q.optDouble("change"); int color = pct > 0 ? up : pct < 0 ? down : 0xff91a8be;
                 LinearLayout row = new LinearLayout(outer.activity); row.setGravity(Gravity.CENTER_VERTICAL); LayoutParams rs = new LayoutParams(-1, outer.activity.dp(32)); rs.topMargin = outer.activity.dp(2); content.addView(row, rs);
                 String name = q.optString("englishName").length() > 0 ? q.optString("englishName") : q.optString("name").length() > 0 ? q.optString("name") : q.optString("code");
                 TextView n = outer.pageText(name, 14, color, true); n.setSingleLine(true); n.setEllipsize(android.text.TextUtils.TruncateAt.END); row.addView(n, new LayoutParams(0, -2, 1));
