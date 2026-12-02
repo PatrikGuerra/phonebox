@@ -99,7 +99,8 @@ Hoje passam 52 testes da ponte e 4 do visualizador.
 
 | Arquivo | Papel |
 |---|---|
-| `LayoutPanel.java` (≈1.600 linhas) | grade, barra de páginas, `Card` de cada widget, histórico de métricas, cache de ícones de processos |
+| `LayoutPanel.java` (≈1.600 linhas) | grade, barra de páginas, histórico de métricas, cache de ícones de processos |
+| `CardBase.java`, `CardTime.java`, `CardSky.java`, `CardQuota.java`, `CardMedia.java`, `CardPc.java`, `CardWeb.java`, `CardIntegrations.java`, `Card.java` | o antigo `Card` de cada widget, em uma cadeia de classes (`Card` herda de `CardIntegrations`, que herda de `CardWeb`... até `CardBase`). `CardBase` guarda todos os campos e uma declaração `abstract` de cada método, então a ordem da cadeia não importa; `Card` tem o construtor, `refresh` e `tick`. Para achar um widget: `grep "void renderX"` nesses arquivos. O acesso ao `LayoutPanel` é pelo campo `outer`. |
 | `MainActivity.java` | conexão USB, fila de ações, fábrica de botões (`actionButton`, `styleButton`, `flatButton`, `roundButton`), ícones (`icon`, `configuredIcon`, `muteIcon`, `lucide`), fonte fina (`light()`) |
 | `PanelIcon.java` | ícones desenhados em código (setas, play, nuvem, sol, lua, raio, neblina, alerta...) |
 | `LucideIcons.java` | fonte Lucide em `assets/lucide/`, nomes em `codepoints.json` |
