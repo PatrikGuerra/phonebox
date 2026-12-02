@@ -402,7 +402,8 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("worldclock")) allowed = ",zones,";
         else if (type.equals("breathe")) allowed = ",pattern,";
         else if (type.equals("hackernews")) allowed = ",";
-        else if (type.equals("apps") || type.equals("pcswitch") || type.equals("command") || type.equals("rules")) allowed = ",title,";
+        else if (type.equals("apps") || type.equals("pcswitch") || type.equals("rules")) allowed = ",title,";
+        else if (type.equals("command")) allowed = ",title,command,commandUnix,interval,";
         else if (type.equals("chargecare")) allowed = ",";
         else if (type.equals("exchange")) allowed = ",base,symbols,";
         else if (type.equals("crypto")) allowed = ",coins,currency,";
@@ -2355,7 +2356,7 @@ final class LayoutPanel extends LinearLayout {
             String name = hostName(data); String key = "pcs" + name + box.getHeight(); if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
             if (options.optString("title", "x").length() > 0) skyHeader(options.optString("title", "").length() > 0 ? options.optString("title") : "Computadores", 0xff38bdf8);
             LinearLayout pc = pill(10, 0x1438bdf8, 0x8038bdf8); pc.setPadding(activity.dp(12), 0, activity.dp(12), 0); LayoutParams ps = new LayoutParams(-1, activity.dp(40)); ps.topMargin = activity.dp(6); content.addView(pc, ps);
-            pc.addView(pageText(name.length() > 0 ? name : "Este computador", 14, 0xffedf5ff, true));
+            pc.addView(pageText(name.length() > 0 ? name : "Este computador", 14, 0xffedf5ff, true), new LayoutParams(0, -2, 1)); ((TextView)pc.getChildAt(0)).setSingleLine(true); ((TextView)pc.getChildAt(0)).setEllipsize(android.text.TextUtils.TruncateAt.END);
             content.addView(pageText("Cabo USB conectado: o painel usa este computador", 11, 0xff91a8be, false), new LayoutParams(-1, -2));
         }
         // command: the output of a command the PC runs (the agent keeps it fresh); a tap runs it now
@@ -2373,7 +2374,7 @@ final class LayoutPanel extends LinearLayout {
             JSONObject rules = data.optJSONObject("rules"); JSONArray list = rules == null ? null : rules.optJSONArray("list"), active = rules == null ? null : rules.optJSONArray("active"); long until = rules == null || rules.isNull("pausedUntil") ? 0 : rules.optLong("pausedUntil"); final boolean paused = until > nowMillis();
             float d = activity.getResources().getDisplayMetrics().density; int fit = Math.max(1, (int)((box.getHeight() - box.getPaddingTop() - box.getPaddingBottom()) / d - 80) / 34);
             String key = String.valueOf(rules) + paused + fit; if (key.equals(contentKey)) return; contentKey = key; content.removeAllViews();
-            LinearLayout head = new LinearLayout(activity); head.setGravity(Gravity.CENTER_VERTICAL); content.addView(head, new LayoutParams(-1, -2));
+            LinearLayout head = new LinearLayout(activity); head.setGravity(Gravity.CENTER_VERTICAL); if (caption.getContentDescription() == null) caption.setVisibility(GONE); content.addView(head, new LayoutParams(-1, -2));
             TextView title = pageText((options.optString("title", "").length() > 0 ? options.optString("title") : "Regras").toUpperCase(java.util.Locale.getDefault()), 11, colors.get("title", 0xff22c55e), true); head.addView(title, new LayoutParams(0, -2, 1));
             if (rules == null) { content.addView(pageText("Carregando...", 13, 0xff91a8be, false)); return; }
             TextView pause = pageText(paused ? "Retomar" : "Pausar 1 h", 12, 0xffedf5ff, true); pause.setPadding(activity.dp(10), activity.dp(4), activity.dp(10), activity.dp(4)); activity.background(pause, activity.shape(0x14ffffff, 0)); pause.setClickable(true); head.addView(pause);
@@ -2395,7 +2396,7 @@ final class LayoutPanel extends LinearLayout {
             JSONObject ch = data.optJSONObject("charge"); boolean enabled = ch != null && ch.optBoolean("enabled"); int min = ch == null ? 50 : ch.optInt("min", 50), max = ch == null ? 80 : ch.optInt("max", 80);
             android.content.Intent b = activity.registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)); if (b == null) return;
             int level = b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / Math.max(1, b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100)); boolean plugged = b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0; float temp = b.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) / 10f;
-            if (careRing == null) { content.removeAllViews(); skyHeader("Cuidado da bateria", 0xff22c55e); careRing = ringIn(content, 0xff22c55e); careText = pageText("", 11, 0xff91a8be, false); careText.setGravity(Gravity.CENTER); careText.setSingleLine(true); careText.setEllipsize(android.text.TextUtils.TruncateAt.END); content.addView(careText, new LayoutParams(-1, -2)); }
+            if (careRing == null) { content.removeAllViews(); skyHeader("Cuidado da bateria", 0xff22c55e); careRing = ringIn(content, 0xff22c55e); careText = pageText("", 11, 0xff91a8be, false); careText.setGravity(Gravity.CENTER); content.addView(careText, new LayoutParams(-1, -2)); }
             int color = level <= 20 ? 0xffef4444 : enabled && level > max ? 0xfff59e0b : plugged ? 0xff22c55e : accent;
             careRing.band(enabled ? min : -1, enabled ? max : -1); careRing.set(Math.max(0, level), color, level < 0 ? "—" : String.valueOf(level), level < 0 ? "" : "%", -1);
             careText.setText(!enabled ? "Cuidado desligado" + (temp > 0 ? " · " + Math.round(temp) + "°C" : "") : plugged ? "Carrega até " + max + "%" + (level >= max ? " · desliga logo" : "") : "Volta a carregar em " + min + "%");
