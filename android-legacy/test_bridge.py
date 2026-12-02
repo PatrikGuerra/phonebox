@@ -344,6 +344,21 @@ class BridgeTest(unittest.TestCase):
         with patch("bridge.api", return_value={"ids":[], "error":"Escolha uma pasta"}): show.advance(empty, True, 10)
         self.assertEqual((empty["status"], empty["error"]), ("setup", "Escolha uma pasta"))
 
+    def test_console_view_is_bounded_and_keys_go_only_to_the_current_profile(self):
+        view = bridge.console_view({"supported":True, "control":True, "profile":{"id":"vscode", "label":"L"*90, "keys":["a"]*20, "dial":{"left":True, "right":1}}})
+        self.assertEqual((len(view["profile"]["label"]), len(view["profile"]["keys"]), view["profile"]["dial"]), (60, 12, {"left":True, "right":False, "press":False}))
+        self.assertIsNone(bridge.console_view({"supported":True, "profile":{"id":"../x"}})["profile"])
+        layout = {"pages":[{"id":"home", "widgets":[{"id":"c", "type":"app-console", "options":{"control":True}}]}]}
+        controls = {"console":{"home/c":"vscode"}}
+        with patch("bridge.api", return_value={"ok":True}) as api:
+            bridge.execute('action:{"kind":"console","id":"home/c","op":"k2","value":1}', [], controls, [], layout=layout)
+            api.assert_called_once_with("/api/console/vscode/k2?widget=home%2Fc&times=1", post=True)
+            for bad in ('{"kind":"console","id":"home/c","op":"k2","value":9}', '{"kind":"console","id":"home/zz","op":"k2","value":1}', '{"kind":"console","id":"home/c","op":"../x","value":1}'):
+                with self.assertRaises(ValueError): bridge.execute("action:" + bad, [], controls, [], layout=layout)
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"console","id":"home/c","op":"k1","value":1}', [], {}, [], layout=layout)
+            off = {"pages":[{"id":"home", "widgets":[{"id":"c", "type":"app-console"}]}]}
+            with self.assertRaises(ValueError): bridge.execute('action:{"kind":"console","id":"home/c","op":"k1","value":1}', [], controls, [], layout=off)
+
     def test_vikunja_is_fetched_only_with_the_widget_and_cut_to_40_tasks(self):
         config = {"pages":[{"id":"home", "widgets":[{"type":"stat"}]}, {"id":"tasks", "widgets":[{"type":"vikunja"}]}], "shortcuts":[]}
         raw = {"tasks":[{"id":i, "title":"T" * 300, "due":1700000000000, "priority":9, "project":"Casa"} for i in range(60)] + [{"id":"x", "title":"bad"}], "configured":True, "canDone":True}

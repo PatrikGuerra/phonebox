@@ -389,4 +389,33 @@ abstract class CardIntegrations extends CardWeb {
         }
 
         void addCommand(LinearLayout row, String text, final String kind, final String id, final String op) { Button b = outer.pageButton(text); row.addView(b, new LayoutParams(0, -2, 1)); b.setOnClickListener(new OnClickListener() { public void onClick(View v) { outer.activity.send(kind, id, op, null, null); } }); }
+        // app-console: keys and a dial for the app in front on the PC. The agent says which profile matches (labels only); a key press or dial clicks go back by profile and slot.
+        int dialPending; boolean dialSending; String consoleIdent = "";
+        void sendDial() {
+            if (dialSending || dialPending == 0) return; final int n = Math.max(-5, Math.min(5, dialPending)); dialPending -= n; dialSending = true;
+            outer.activity.send("console", consoleIdent, n > 0 ? "dial-right" : "dial-left", Math.abs(n), null);
+            content.postDelayed(new Runnable() { public void run() { dialSending = false; sendDial(); } }, 150);
+        }
+        void renderAppConsole(JSONObject data) {
+            if (caption.getContentDescription() == null) caption.setVisibility(GONE);
+            consoleIdent = pageId + "/" + widget.optString("id"); JSONObject all = data.optJSONObject("consoles"), view = all == null ? null : all.optJSONObject(consoleIdent);
+            JSONObject profile = view == null ? null : view.optJSONObject("profile"); final boolean usable = profile != null && view.optBoolean("control") && options.optBoolean("control");
+            String key = String.valueOf(view) + usable + outer.activity.getResources().getDisplayMetrics().widthPixels + box.getHeight() + box.getWidth(); if (key.equals(contentKey)) return; contentKey = key; dialPending = 0; content.removeAllViews();
+            float d = outer.activity.getResources().getDisplayMetrics().density;
+            if (profile != null) { TextView title = outer.pageText(profile.optString("label").toUpperCase(java.util.Locale.getDefault()), 11, 0xff38bdf8, true); content.addView(title, new LayoutParams(-1, -2)); }
+            String note = view == null || !view.optBoolean("known") ? "Console indisponível: confira o aparelho cadastrado no agente" : !view.optBoolean("supported") ? "O console de apps só funciona no Windows" : profile == null ? "Nenhum perfil para o app em foco" : !view.optBoolean("control") || !options.optBoolean("control") ? "Ative \"Enviar teclas ao computador\" nas opções do widget" : "";
+            JSONArray keys = profile == null ? null : profile.optJSONArray("keys"); JSONObject dial = profile == null ? null : profile.optJSONObject("dial");
+            boolean hasDial = usable && options.optBoolean("dial", true) && dial != null && (dial.optBoolean("left") || dial.optBoolean("right") || dial.optBoolean("press"));
+            int cols = keys == null ? 1 : (int)Math.max(1, Math.min(keys.length(), Math.min(4, box.getWidth() / d / 90)));
+            if (keys != null && keys.length() > 0) { LinearLayout row = null; for (int i = 0; i < keys.length(); i++) { final int slot = i;
+                if (i % cols == 0) { row = new LinearLayout(outer.activity); LayoutParams rs = new LayoutParams(-1, outer.activity.dp(40)); rs.topMargin = outer.activity.dp(6); content.addView(row, rs); }
+                Button b = smallButton(keys.optString(i), 0xffedf5ff); b.setEnabled(usable); b.setSingleLine(true); LayoutParams bp = new LayoutParams(0, -1, 1); if (i % cols > 0) bp.leftMargin = outer.activity.dp(6); row.addView(b, bp);
+                b.setOnClickListener(new OnClickListener() { public void onClick(View v) { outer.activity.send("console", consoleIdent, "k" + slot, 1, null); } }); } }
+            if (note.length() > 0) { TextView t = outer.pageText(note, 12, 0xff91a8be, false); LayoutParams ns = new LayoutParams(-1, -2); ns.topMargin = outer.activity.dp(8); content.addView(t, ns); }
+            if (hasDial) { final JSONObject dialInfo = dial; ConsoleDial wheel = new ConsoleDial(outer.activity, new ConsoleDial.Listener() {
+                    public void turned(int direction) { if (direction > 0 ? dialInfo.optBoolean("right") : dialInfo.optBoolean("left")) { dialPending += direction; sendDial(); } }
+                    public void pressed() { if (dialInfo.optBoolean("press")) outer.activity.send("console", consoleIdent, "dial-press", 1, null); } }, outer.accent, d);
+                int size = (int)Math.max(outer.activity.dp(90), Math.min(outer.activity.dp(170), box.getHeight() - box.getPaddingTop() - box.getPaddingBottom() - outer.activity.dp(110)));
+                LayoutParams ws = new LayoutParams(size, size); ws.gravity = Gravity.CENTER_HORIZONTAL; ws.topMargin = outer.activity.dp(8); content.addView(wheel, ws); }
+        }
 }

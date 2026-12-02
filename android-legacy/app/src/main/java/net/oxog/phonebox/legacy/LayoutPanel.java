@@ -407,6 +407,7 @@ final class LayoutPanel extends LinearLayout {
         else if (type.equals("apps") || type.equals("pcswitch") || type.equals("rules")) allowed = ",title,";
         else if (type.equals("command")) allowed = ",title,command,commandUnix,interval,";
         else if (type.equals("chargecare")) allowed = ",";
+        else if (type.equals("app-console")) allowed = ",control,dial,";
         else if (type.equals("image")) allowed = ",url,fit,caption,minutes,";
         else if (type.equals("photos")) allowed = ",interval,fit,shuffle,";
         else if (type.equals("camera") || type.equals("dictate")) allowed = ",";

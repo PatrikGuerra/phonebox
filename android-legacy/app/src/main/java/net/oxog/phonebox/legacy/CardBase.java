@@ -427,4 +427,5 @@ abstract class CardBase {
     abstract void renderUnavailable(String what);
     abstract void editNote();
     abstract void addCommand(LinearLayout row, String text, String kind, String id, String op);
+    abstract void renderAppConsole(JSONObject data);
 }

@@ -257,6 +257,7 @@ abstract class CardPc extends CardMedia {
             else if (type.equals("photos")) { renderPhotos(data); return; }
             else if (type.equals("camera")) { renderUnavailable("Câmera"); return; }
             else if (type.equals("dictate")) { renderUnavailable("Ditado"); return; }
+            else if (type.equals("app-console")) { renderAppConsole(data); return; }
             else if (type.equals("apps")) { renderApps(data); return; }
             else if (type.equals("pcswitch")) { renderPcSwitch(data); return; }
             else if (type.equals("command")) { renderCommand(data); return; }

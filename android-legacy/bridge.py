@@ -580,6 +580,18 @@ class PhotoShow:
             frame["next"], frame["busy"] = time.monotonic() + delay, False
 
 
+def console_view(raw):
+    """The app console's state for one widget: the focused app's profile (labels only), typed and bounded."""
+    raw = raw if isinstance(raw, dict) else {}
+    profile = raw.get("profile") if isinstance(raw.get("profile"), dict) else None
+    if profile is not None and not (isinstance(profile.get("id"), str) and re.fullmatch(r"[A-Za-z0-9._~-]{1,64}", profile["id"])): profile = None
+    dial = (profile or {}).get("dial") if isinstance((profile or {}).get("dial"), dict) else {}
+    view = None if profile is None else {"id": profile["id"], "label": str(profile.get("label") or "")[:60],
+                                         "keys": [str(k)[:30] for k in (profile.get("keys") or [])[:12]],
+                                         "dial": {k: dial.get(k) is True for k in ("left", "right", "press")}}
+    return {"supported": raw.get("supported") is True, "control": raw.get("control") is True, "profile": view, "known": bool(raw)}
+
+
 def calendar_events(calendar, limit=40):
     """Upcoming events for the agenda widgets: the fields W.agenda draws, cut to a size the USB link carries easily."""
     events = []
@@ -812,6 +824,14 @@ def execute(command, shortcuts, controls, processes, obs=None, layout=None, onli
                 or not re.fullmatch(r"[0-9]{1,18}", ident) or int(ident) not in vikunja.get("ids", []):
             raise ValueError("Marcar tarefa indisponível")
         path = "/api/vikunja/done?" + urllib.parse.urlencode({"id": ident})
+    elif kind == "console" and re.fullmatch(r"k\d{1,2}|dial-left|dial-right|dial-press", op):
+        page_id, _, widget_id = ident.partition("/")
+        profile = (controls.get("console") or {}).get(ident)
+        times = action.get("value", 1)
+        if not layout or not profile or type(times) is not int or not 1 <= times <= 5 or not any(w.get("id") == widget_id and (w.get("options") or {}).get("control") is True
+                for p in layout.get("pages", []) if p.get("enabled", True) and p.get("id") == page_id for w in (p.get("widgets") or []) if w.get("type") == "app-console"):
+            raise ValueError("Console indisponível")
+        path = "/api/console/" + urllib.parse.quote(profile, safe="") + "/" + op + "?" + urllib.parse.urlencode({"widget": ident, "times": times})
     elif kind == "command" and op == "run":
         page_id, _, widget_id = ident.partition("/")
         if not layout or not any(w.get("id") == widget_id for p in layout.get("pages", []) if p.get("enabled", True) and p.get("id") == page_id for w in (p.get("widgets") or []) if w.get("type") == "command"):
@@ -1203,6 +1223,14 @@ class SnapshotCollector:
                 for w in p.get("widgets") or []:
                     if w.get("type") == "photos" and isinstance(w.get("id"), str) and isinstance(p.get("id"), str) and len(photos) < 4:
                         photos[p["id"] + "/" + w["id"]] = self.photos.get(p["id"] + "/" + w["id"], w.get("options") or {})
+        consoles = {}
+        for p in active.get("pages", []):
+            if p.get("enabled", True) and (all_data or p.get("id") == page):
+                for w in p.get("widgets") or []:
+                    if w.get("type") == "app-console" and isinstance(w.get("id"), str) and isinstance(p.get("id"), str) and len(consoles) < 3:
+                        ident = p["id"] + "/" + w["id"]
+                        consoles[ident] = console_view(self.panel_data.get("console:" + ident, "/api/console?widget=" + urllib.parse.quote(ident, safe=""), 1))
+        if consoles: controls["console"] = {k: v["profile"]["id"] for k, v in consoles.items() if v["profile"]}
         raw_obs = optional("/api/controls/obs", {}) if wants({"obs", "obs-recording", "obs-scenes"}) else {}
         obs = obs_view(raw_obs, optional("/api/obs", {}) if wants({"obs"}) else {})
         quotas = {}
@@ -1230,7 +1258,7 @@ class SnapshotCollector:
         sun = self.environment.update(config, "sun") if wants({"sun"}) else None
         air = self.environment.update(config, "air") if wants({"air"}) else None
         payload = {"pc": state.get("pc"), "ping": state.get("ping"), "host": state.get("host"), "update": state.get("update"), "media": media, "mediaArt": art, "shortcuts": shortcuts,
-                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media", "volume"}) else None, "processes": processes, "procsSummary": procs_summary, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "vikunja": vikunja, "glucose": glucose, "llamaswap": llamaswap, "lyrics": lyrics, "spectrum": spectrum, "discord": discord, "steam": steam, "steamLibrary": steam_library, "guba": guba, "images": images, "photos": photos, "commands": commands, "rules": rules, "charge": charge, "web": web, "stocks": stocks, "feeds": feeds, "obs": obs, "weather": self.weather.value,
+                   "controls": controls, "audio": {k: (state.get("audio") or {}).get(k) for k in ("volume", "muted", "canControl")} if wants({"media", "volume"}) else None, "processes": processes, "procsSummary": procs_summary, "procIcons": self.icons.update(processes) if processes else {}, "calendar": calendar, "vikunja": vikunja, "glucose": glucose, "llamaswap": llamaswap, "lyrics": lyrics, "spectrum": spectrum, "discord": discord, "steam": steam, "steamLibrary": steam_library, "guba": guba, "images": images, "photos": photos, "consoles": consoles, "commands": commands, "rules": rules, "charge": charge, "web": web, "stocks": stocks, "feeds": feeds, "obs": obs, "weather": self.weather.value,
                    "layout": layout, "quotas": quotas, "work": work, "pushed": pushed, "notifications": self.notifications[:], "batteries": batteries, "sun": sun, "air": air,
                    "htmlPush": html_push, "ha": ha, "mqtt": mqtt, "privacy": state.get("privacy") if wants({"meeting-status", "onair"}) else None,
                    "meetingObs": state.get("obs") if wants({"meeting-status", "onair"}) else None,
