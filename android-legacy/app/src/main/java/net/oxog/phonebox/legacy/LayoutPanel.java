@@ -706,6 +706,7 @@ final class LayoutPanel extends LinearLayout {
             if (type.equals("pomodoro")) { content.removeAllViews(); initPomodoro(); }
             if (type.equals("stopwatch")) { content.removeAllViews(); initStopwatch(); }
             if (type.equals("breathe")) initBreathe();
+            if ((type.equals("llama-swap") || type.equals("lyrics") || type.equals("spectrum") || type.equals("discord") || type.equals("discord-bar") || type.equals("steam") || type.equals("steam-activity") || type.equals("steam-library") || type.equals("guba") || type.equals("hadash")) && caption.getContentDescription() == null) caption.setVisibility(GONE); // these draw their own title
             if (type.equals("lyrics")) initLyrics();
             if (type.equals("spectrum")) initSpectrum();
             if (type.equals("note")) styleNote();
@@ -2468,7 +2469,7 @@ final class LayoutPanel extends LinearLayout {
             lyNote = pageText("", 12, 0xff91a8be, false); lyNote.setGravity(Gravity.CENTER); content.addView(lyNote, new LayoutParams(-1, -2));
             lyScroll = new android.widget.ScrollView(activity); lyScroll.setVerticalScrollBarEnabled(false); lyList = new LinearLayout(activity); lyList.setOrientation(LinearLayout.VERTICAL); lyScroll.addView(lyList, new android.widget.FrameLayout.LayoutParams(-1, -2)); content.addView(lyScroll, new LayoutParams(-1, 0, 1));
         }
-        void lyricsNote(String text) { lyList.removeAllViews(); lyRows.clear(); lyTimes = new long[0]; lyScroll.setVisibility(GONE); lyNote.setText(text); lyNote.setVisibility(VISIBLE); lyNote.setLayoutParams(new LayoutParams(-1, 0, 1)); }
+        void lyricsNote(String text) { lyList.removeAllViews(); lyRows.clear(); lyTimes = new long[0]; lyScroll.setVisibility(GONE); lyNote.setText(text); lyNote.setVisibility(VISIBLE); lyNote.setLayoutParams(new LayoutParams(-1, -2)); }
         int lyOffset(String app) {
             int general = Math.max(-5000, Math.min(5000, options.optInt("offset", 0))); JSONArray per = options.optJSONArray("playerOffsets");
             for (int i = 0; per != null && i < per.length(); i++) { String s = per.optString(i); int at = s.lastIndexOf('='); if (at < 1 || !s.substring(0, at).trim().equalsIgnoreCase(app.trim())) continue; try { return Math.max(-5000, Math.min(5000, Integer.parseInt(s.substring(at + 1).trim()))); } catch (NumberFormatException blank) { /* "Spotify=" keeps the general offset */ } }
@@ -2476,6 +2477,7 @@ final class LayoutPanel extends LinearLayout {
         }
         void renderLyrics(JSONObject data) {
             if (lyList == null) return;
+            if (box.getHeight() > 0) { int want = Math.max(activity.dp(60), box.getHeight() - box.getPaddingTop() - box.getPaddingBottom() - activity.dp(34)); if (lyScroll.getLayoutParams() == null || lyScroll.getLayoutParams().height != want) lyScroll.setLayoutParams(new LayoutParams(-1, want)); } // the card sits in a scroller, so a weight would not bound the list
             JSONObject ly = data.optJSONObject("lyrics"), m = ly == null ? null : ly.optJSONObject("media"), items = ly == null ? null : ly.optJSONObject("items"), res = items == null ? null : items.optJSONObject(pageId + "/" + widget.optString("id"));
             String status = res == null ? "loading" : res.optString("status", "loading"), plain = res == null ? "" : res.optString("plain", ""); JSONArray lines = res == null ? null : res.optJSONArray("lines"); int count = lines == null ? 0 : lines.length();
             boolean timed = count > 0 && m != null && m.optLong("durMs") > 0, instrumental = res != null && res.optBoolean("instrumental");
