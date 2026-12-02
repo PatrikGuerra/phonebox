@@ -374,7 +374,11 @@ Testada no tablet: `command` (saída do comando; um toque executa agora), `rules
 | `rules` | `pc.js:1990` | `state` | Lista de regras com interruptor. |
 | `chargecare` | `pc.js:2019` | `tick` + bateria | Faixa de carga ideal do notebook ou do tablet. |
 
-### Onda 10: integrações
+### Onda 10: integrações (feita)
+
+Testada no tablet com dados falsos (`PHONEBOX_FIXTURE`), pois este PC não tem llama-swap, Discord, Steam nem música tocando. Diferenças em relação ao original: `lyrics` não muda a posição ao tocar numa linha; `spectrum` recebe quadros por um canal rápido da ponte (cerca de 5 por segundo, não medido no USB real); `discord` mostra servidores e canais em lista, sem avatares, favoritos, chat nem tela compartilhada; `discord-bar` não tem os botões Tela e Chat; `steam` e `steam-activity` mostram iniciais coloridas no lugar das fotos; `steam-library` é uma lista (sem capas) e só abre jogos da Steam; `hadash` mostra um aviso, porque o original é uma página web que o tablet não abre (use o widget `ha`); `guba` mostra a lista de posts. Nada disso foi testado com os serviços de verdade.
+
+### Onda 10: integrações (detalhe original)
 
 | Widget | Fonte | O que fazer |
 |---|---|---|
