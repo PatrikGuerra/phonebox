@@ -55,6 +55,25 @@ O `vm` com `window` falso pode divergir do navegador. Mitigação: o teste de na
 
 ## Item 2. Testes de navegador mais rápidos
 
+**Estado: feito em parte (2026-12-03).** Os passos 1 a 3 e 6 estão feitos. O passo 4 (`fullyParallel`) e o passo 5 (rodar só o que mudou) ficaram de fora, ver "Feito" abaixo.
+
+### Feito
+- Medi o tempo por arquivo no registro do CI (922 testes, 1.319 s de teste, 11,2 min com 2 trabalhadores). Os maiores: `panel.spec.js` 153 s, `integration.spec.js` 114 s, `discord.spec.js` 110 s.
+- `build.yml`: o trabalho `ui` virou `ui-shards` (4 partes com `--shard=N/4`) mais um `ui` que mantém o nome do check antigo, junta os relatórios e só passa se as quatro partes e as traduções passaram.
+- `playwright.config.js`: no CI cada parte grava um relatório `blob`; o relatório HTML é montado pelo `ui` e guardado só quando algo falha.
+- Resultado na rodada de teste (`workflow_dispatch` na branch `test/shards`): partes de 4,8, 4,6, 4,2 e 3,3 minutos, e o check "UI tests" passou. Antes eram 12,2 minutos.
+- A divisão padrão do Playwright (por arquivos seguidos, contando testes) dá partes de 367, 280, 394 e 279 s de teste; uma divisão por tempo daria 330 s cada. A diferença é de uns 40 s, então ficou a divisão padrão, que não precisa de manutenção.
+
+### Ficou de fora
+- Passo 4, `fullyParallel`: não tentei. Pode dar flakiness em testes que dependem de ordem; só vale se as partes ficarem lentas de novo.
+- Passo 5, "só o que mudou" (`affected.py`): fica para depois. Com as 4 partes o ganho adicional é menor e o risco (deixar passar um teste que dependia de outro arquivo) é maior.
+- Cache do navegador (`actions/cache`): a ação não está fixada por SHA em nenhum outro fluxo do repositório, então não a adicionei sem poder confirmar o SHA.
+
+### Observação do CI
+Na mesma rodada, `Agent (win-arm64)` falhou em `QuotaConnectTests.DeadAddressesLeaveTimeForTheLastOne` (1 de 3.982). No PR #4 antes falhou outro teste de tempo, `DiscordFavoritesTests.A_slow_Discord_ends_the_pass...`. São testes de tempo e rede no runner ARM, não ligados aos navegadores.
+
+### Plano original (mantido)
+
 ### Objetivo
 Cair de uns 13 minutos para uns 4 a 5 minutos no CI, sem perder cobertura.
 
