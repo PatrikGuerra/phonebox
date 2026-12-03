@@ -26,7 +26,7 @@ Browser tests: `cd tools/ui-tests && npx playwright test` (about 15 minutes; one
 
 1. One file, one job, under 500 lines. (`main.js` and `settings.html` break this today; V2 and V3 of `android-legacy/docs/plano-vite.md` split them.)
 2. The panel does not import from the editor, and the editor does not import from the panel.
-3. A widget is an isolated module that registers itself in `registry.js`: `W[type] = { needs, create(box, ctx) -> { update(kind), destroy() } }`.
+3. A widget is an isolated module that registers itself in `registry.js`: `W[type] = { needs, create(box, ctx) -> { update(kind), destroy() } }`. Its type is listed under its file in `packages/panel/widget-files.js`: the panel loads a widget file only when a page shows one of its widgets (`tools/ui-tests/widget-files.spec.js` checks the list). Code that needs every widget calls `loadAllWidgets()` from `main.js`.
 4. All code, names, routes and pages are in English. Every user-visible text goes through `t()`/`tp()` and has a translation in all 23 languages (`node tools/check-i18n.cjs`).
 
 ## Things that look odd, and why

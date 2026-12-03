@@ -794,6 +794,7 @@ test('a gauge keeps its ring while the value does not change, and redraws it whe
   await expect(page.locator('.w').first()).toBeVisible();
   const r = await page.evaluate(async () => {
     const { D } = await import('/panel/main.js');
+    await (await import('/panel/main.js')).loadAllWidgets(); // widget files load per page: this test uses any type
     const { W } = await import('/panel/registry.js');
     const box = document.createElement('section');
     document.body.append(box);

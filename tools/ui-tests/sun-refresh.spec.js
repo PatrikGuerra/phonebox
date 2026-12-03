@@ -6,6 +6,7 @@ for (const missing of [false, true]) {
     await page.goto('/panel/');
     const result = await page.evaluate(async missing => {
       const m = await import('/panel/main.js');
+      await (await import('/panel/main.js')).loadAllWidgets(); // widget files load per page: this test uses any type
       const { W } = await import('/panel/registry.js');
       const box = document.createElement('div');
       document.body.append(box);

@@ -565,6 +565,8 @@ test('the shortcut delete button is localized in Arabic without changing its Eng
 for (const language of ['ar', 'de']) {
   test(`the calendar uses localized Monday-first weekday headings (${language})`, async ({ page }) => {
     await show(page, [{ id: 'calendar', type: 'calendar', x: 0, y: 0, w: 4, h: 4 }], { language });
+    // the language comes with the settings, after the first draw: read the locale once the panel uses it
+    await page.waitForFunction((l) => window.PhoneBoxI18n.getLang() === l, language);
     const headings = await page.evaluate(() => {
       const formatter = new Intl.DateTimeFormat(window.PhoneBoxI18n.getLocale(), { weekday: 'narrow' });
       return Array.from({ length: 7 }, (_, i) => formatter.format(new Date(2024, 0, i + 1)));

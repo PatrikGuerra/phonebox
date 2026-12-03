@@ -16,7 +16,7 @@ const classic = ['compat.js', 'cq-units.js', 'locale-en.js', 'lang-boot.js', 'i1
 // The UI tests (and the editor's `import('../panel/grid.js')`) load these files by name and need the same module
 // instance the page uses, so each one is also an entry that keeps its exports: a small file that re-exports the bundle.
 const widgets = readdirSync(resolve(panel, 'widgets')).filter((f) => f.endsWith('.js')).map((f) => 'widgets/' + f.slice(0, -3));
-const named = ['main', 'registry', 'grid', ...widgets];
+const named = ['main', 'registry', 'grid', 'widget-files', ...widgets];
 
 export default defineConfig({
   root: panel,

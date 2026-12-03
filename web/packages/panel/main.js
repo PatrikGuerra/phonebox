@@ -5,20 +5,9 @@ import { designGrid, gridForViewport, placeWidget, portraitLayout, uprightPlace,
 import { W } from './registry.js';
 import './appearance.js';
 import { cached } from './widgets/helpers.js';
-import './widgets/basic.js';
-import './widgets/stack.js';
-import './widgets/time.js';
-import './widgets/pc.js';
-import './widgets/sky.js';
-import './widgets/web.js';
-import './widgets/photos.js';
-import './widgets/controls.js';
-import './widgets/console.js';
-import './widgets/dictate.js';
-import './widgets/camera.js';
-import './widgets/spectrum.js';
-import './widgets/steam-library.js';
-import './widgets/lyrics.js';
+// the Smart Stack stays loaded up front: its card list says which other widget files a page needs (see buildLayout)
+import { parseWidgets } from './widgets/stack.js';
+import { WIDGET_FILES } from './widget-files.js';
 
 // PhoneBox desk panel. Pages are grids of widgets, designed in the agent's settings page.
 // A phone is 12 × 6. A tablet keeps the 12 columns and adds rows, so the page holds more widgets.
@@ -1826,9 +1815,41 @@ export const isPortrait = () => window.innerHeight > window.innerWidth * 1.05;
 // Settings › Display › More rows on a tablet. Off by default, so an arranged tablet keeps its 12 × 6 pages.
 const gridOptions = () => ({ tabletRows: cfg.display?.tabletRows === true });
 
-export function buildLayout() {
+// ---- widgets load on demand: a page brings only the files of the widgets it shows (widget-files.js)
+const widgetFileOf = new Map(Object.values(WIDGET_FILES).flatMap((f) => f.types.map((type) => [type, f])));
+const widgetLoads = new Map(); // file -> its import; a file is asked for once, a failed one is not asked again
+const widgetDone = new Set();  // files whose import finished, loaded or not
+function loadWidgetFile(f) {
+  if (!widgetLoads.has(f)) {
+    widgetLoads.set(f, f.load().catch((e) => console.warn('a widget file did not load', e)).finally(() => widgetDone.add(f)));
+  }
+  return widgetLoads.get(f);
+}
+// the files still to load for these pages: their widgets and the cards inside their Smart Stacks
+function widgetFilesFor(list) {
+  const files = new Set();
+  const want = (type) => { const f = widgetFileOf.get(type); if (f && !W[type] && !widgetDone.has(f)) files.add(f); };
+  for (const p of list || []) for (const w of p.widgets || []) {
+    want(w.type);
+    if (w.type === 'stack') for (const item of parseWidgets(w.options?.widgets)) want(item.type);
+  }
+  return [...files];
+}
+/** Resolves once the widget files these pages need have loaded (or failed to). */
+export const whenWidgetsReady = (list) => Promise.all(widgetFilesFor(list).map(loadWidgetFile));
+/** Loads every widget file: for tests and tools that use W.<type> directly. */
+export const loadAllWidgets = () => Promise.all(Object.values(WIDGET_FILES).map(loadWidgetFile));
+
+function shownPages() {
   const enabled = (cfg.pages || []).filter((p) => p.enabled !== false && Array.isArray(p.widgets));
-  const next = enabled.length ? enabled : FALLBACK_PAGES;
+  return enabled.length ? enabled : FALLBACK_PAGES;
+}
+
+export function buildLayout() {
+  const next = shownPages();
+  // a widget whose file has not arrived yet would be left out: draw once the files are here (they are local, so it is quick)
+  const need = widgetFilesFor(next);
+  if (need.length) { Promise.all(need.map(loadWidgetFile)).then(() => buildLayout()); return; }
   const viewport = gridForViewport(window.innerWidth, window.innerHeight, gridOptions());
   const portrait = viewport.portrait;
   const designed = designGrid(window.innerWidth, window.innerHeight, gridOptions());
@@ -3435,6 +3456,9 @@ function beat() {
 }
 
 // ---------------------------------------------------------------- start
+// The first page's widget files load first (local files, a few ms): the first layout, the weather request and the data
+// polls below all look at the widgets that are on screen.
+function start() {
 nightBeforeBuild();
 buildLayout();
 applyDisplay();
@@ -3462,23 +3486,36 @@ document.addEventListener('visibilitychange', () => {
 // page has loaded
 window.onPhoneMedia(bridge?.phoneMedia?.() ?? 'null');
 poll();
+// index.html's boot watchdog waits for this: getting here means the panel got through its first render, so a throw
+// anywhere above shows up as a message there instead of a black screen.
+window.__pbUp = true;
+// A slow module graph can still arrive after the watchdog spoke: with the boot warning left in place the panel would
+// report a failure while working normally.
+if (window.__pbClear) window.__pbClear('the panel did not finish booting');
+}
+whenWidgetsReady(shownPages()).then(start);
 
 if (PREVIEW) {
-  let weatherKey = '';
+  let weatherKey = '', previewSeq = 0;
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || e.data?.type !== 'phonebox-preview') return;
     const c = e.data.config || {};
     // no night screen and no idle return in the preview
     cfg = { ...DEFAULT_CFG, ...c, night: { ...(c.night || {}), enabled: false }, display: { ...(c.display || {}), idleReturnSec: 0 } };
-    buildLayout();
-    applyDisplay();
-    const wk = JSON.stringify(cfg.weather);
-    if (wk !== weatherKey) { weatherKey = wk; loadWeather(); }
-    // the editor's page index counts hidden pages too; the panel only has the shown ones
-    const list = cfg.pages || [], sel = list[e.data.page];
-    const shown = (p) => p.enabled !== false && Array.isArray(p.widgets);
-    const i = sel && shown(sel) ? list.slice(0, e.data.page).filter(shown).length : -1;
-    if (i >= 0 && i !== curPage) goPage(i, true);
+    // draw once the new widgets' files are here, so the page chosen in the editor is shown (only the newest message counts)
+    const seq = ++previewSeq;
+    whenWidgetsReady(cfg.pages).then(() => {
+      if (seq !== previewSeq) return;
+      buildLayout();
+      applyDisplay();
+      const wk = JSON.stringify(cfg.weather);
+      if (wk !== weatherKey) { weatherKey = wk; loadWeather(); }
+      // the editor's page index counts hidden pages too; the panel only has the shown ones
+      const list = cfg.pages || [], sel = list[e.data.page];
+      const shown = (p) => p.enabled !== false && Array.isArray(p.widgets);
+      const i = sel && shown(sel) ? list.slice(0, e.data.page).filter(shown).length : -1;
+      if (i >= 0 && i !== curPage) goPage(i, true);
+    });
   });
   window.parent.postMessage({ type: 'phonebox-preview-ready' }, location.origin);
 }
@@ -3500,10 +3537,3 @@ window.addEventListener('resize', () => {
 });
 setInterval(reportBattery, 30_000);
 setTimeout(reportBattery, 5000);
-
-// index.html's boot watchdog waits for this: reaching the end of the module means the panel got through its first
-// render, so a throw anywhere above shows up as a message there instead of a black screen.
-window.__pbUp = true;
-// A slow module graph can still arrive after the watchdog spoke: with the boot warning left in place the panel would
-// report a failure while working normally.
-if (window.__pbClear) window.__pbClear('the panel did not finish booting');

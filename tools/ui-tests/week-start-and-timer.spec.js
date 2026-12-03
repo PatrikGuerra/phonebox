@@ -8,6 +8,7 @@ test('changing the first day also moves the weekend and restarts weekly progress
   await page.clock.setFixedTime(new Date('2026-11-01T12:00:00Z'));
   const results = await page.evaluate(async () => {
     const { cfg } = await import('/panel/main.js');
+    await (await import('/panel/main.js')).loadAllWidgets(); // widget files load per page: this test uses any type
     const { W } = await import('/panel/registry.js');
     const calendar = document.createElement('div'), progress = document.createElement('div');
     const cal = W.calendar.create(calendar), prog = W.progress.create(progress);
@@ -32,6 +33,7 @@ test('time widget controls stack to the right only in wide tiles', async ({ page
   await page.goto('/panel/');
   const directions = await page.evaluate(async () => {
     await import('/panel/main.js');
+    await (await import('/panel/main.js')).loadAllWidgets(); // widget files load per page: this test uses any type
     const { W } = await import('/panel/registry.js');
     return ['pomodoro', 'timer', 'stopwatch', 'counter'].map(type => {
       const box = document.createElement('div');
@@ -57,6 +59,7 @@ test('the Quick timer plays the opt-in chime once when it expires', async ({ pag
   await page.goto('/panel/');
   await page.clock.setFixedTime(start);
   await page.evaluate(async () => {
+    await (await import('/panel/main.js')).loadAllWidgets(); // widget files load per page: this test uses any type
     const { W } = await import('/panel/registry.js');
     window.alarmNotes = 0;
     window.AudioContext = class {
