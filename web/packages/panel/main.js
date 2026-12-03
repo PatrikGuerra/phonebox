@@ -9,6 +9,7 @@ import { cached } from './widgets/helpers.js';
 import { parseWidgets } from './widgets/stack.js';
 import { WIDGET_FILES } from './widget-files.js';
 import { api, buzz, chime, emo, fmtDur, fmtHM, fmtMem, fmtNightClock, fmtRate, h, haptic, hour12, icon, r1, rateStr, rich, safeFetch, shortDur, toast, transport } from './core/helpers.js';
+export { Q_STYLE, fmtReset, paceInfo } from './core/quotas.js';
 export { keyButton, runShortcut, setKeyFace } from './core/shortcuts.js';
 export { ALL_PROVIDERS, phoneBattery, providersFor, quotaProviders, quotaWanted, renderStatus } from './core/status-line.js';
 export { ago, api, buzz, chime, clockPeriod, color, cssVar, emo, emojiIcon, en, fmtClock, fmtDur, fmtHM, fmtMem, fmtRate, fmtTime, h, haptic, hour12, icon, labelled, pad, r1, rateStr, rich, safeFetch, shortDur, toast, toastTimer, transport } from './core/helpers.js';
@@ -588,34 +589,6 @@ export const mediaHtml = () => `
   </div>
   <div class="offline-msg"><b data-i18n="panel.computerNotConnected">${t('panel.computerNotConnected')}</b>
     <span data-i18n="panel.offlineHelp">${t('panel.offlineHelp')}</span></div>`;
-
-// ---------------------------------------------------------------- quotas
-export const Q_STYLE = { antigravity: { color: '#38bdf8', logo: '✦' }, claude: { color: '#d97757', logo: '✳' }, codex: { color: '#e5e7eb', logo: '◎' }, cursor: { color: '#67e8f9', logo: '◆' }, grok: { color: '#f8fafc', logo: '✶' } };
-
-export function fmtReset(ts) {
-  if (!ts) return '';
-  const d = new Date(ts);
-  const hm = fmtHM(d);
-  const day = d.toDateString() === new Date().toDateString() ? hm : d.toLocaleDateString(LOCALE, { weekday: 'short' }) + ' ' + hm;
-  return `${day} · ${t('time.inDur', { dur: fmtDur(ts - Date.now()) })}`;
-}
-
-/** Compares the share of the quota used with the share of the window elapsed. */
-export function paceInfo(l) {
-  if (!l.resetsAt || !l.windowSec) return null;
-  const win = l.windowSec * 1000;
-  const left = l.resetsAt - Date.now();
-  const elapsed = Math.min(1, Math.max(0, 1 - left / win));
-  if (l.percent >= 100) return { elapsed, cls: 'over', text: t('pace.limitReached') };
-  if (elapsed < 0.04 || l.percent < 1) return { elapsed, cls: 'calm', text: t('pace.plentyLeft') };
-  const rate = l.percent / (elapsed * win);          // % per ms
-  const msTo100 = (100 - l.percent) / rate;
-  if (msTo100 < left) return { elapsed, cls: 'over', text: t('pace.fullIn', { dur: fmtDur(msTo100) }) };
-  const diff = l.percent - elapsed * 100;
-  if (diff > 10) return { elapsed, cls: 'fast', text: t('pace.ahead') };
-  if (diff < -10) return { elapsed, cls: 'calm', text: t('pace.plentyLeft') };
-  return { elapsed, cls: '', text: t('pace.onPace') };
-}
 
 // ---------------------------------------------------------------- sessions & GitHub
 export const S_ORDER = { waiting: 0, failed: 1, busy: 2, shell: 3, completed: 4, stopped: 4, idle: 5, unknown: 6 };
