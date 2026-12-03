@@ -110,6 +110,8 @@ Testes que dependem da ordem ou compartilham porta (o servidor usa `8781`; cada 
 
 ## Item 3. Carregar só o idioma em uso
 
+**Estado: feito em parte (2026-12-03), branch `feat/locale-on-demand`.** Em vez de um gerador, os arquivos `www/locales/<idioma>.js` viraram a fonte das traduções (migração única; as tabelas de cada idioma ficaram idênticas às de antes, conferido por comparação). `i18n.js` caiu de 1,1 MB para 93 KB e só tem o inglês; `locale-en.js` tem o resto do inglês; `lang-boot.js` carrega o idioma em uso antes do `i18n.js`. Trocar de idioma busca o arquivo na hora (`load`, `loadFor`, `onChange`). Falta: o passo 5 (separar as chaves `s.*` do editor) e medir o tempo em um aparelho antigo.
+
 ### Objetivo
 O painel e o editor pararem de baixar e executar 3,5 MB de traduções que não usam.
 

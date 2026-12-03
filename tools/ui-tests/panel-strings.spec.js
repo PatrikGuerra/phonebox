@@ -11,6 +11,7 @@ test('every language in PANEL translates each panel literal and keeps its placeh
   const used = panelLiterals();
   expect(used.length).toBeGreaterThan(150); // the parser still finds the call sites
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const tables = await page.evaluate(() => window.PhoneBoxI18n.PANEL);
   expect(Object.keys(tables).length).toBeGreaterThan(0);
   for (const [lang, table] of Object.entries(tables)) {
@@ -21,6 +22,7 @@ test('every language in PANEL translates each panel literal and keeps its placeh
 
 test('tp() translates panel labels and preserves unknown text', async ({ page }) => {
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const out = await page.evaluate(async () => {
     const I = window.PhoneBoxI18n;
     const main = await import('/panel/main.js');
