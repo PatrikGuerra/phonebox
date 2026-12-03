@@ -82,10 +82,10 @@
     <Exec Command="npm ci" WorkingDirectory="$(WebDir)" Condition="!Exists('$(WebDir)\node_modules')" />
     <Exec Command="npm run build" WorkingDirectory="$(WebDir)" />
   </Target>
-  <Target Name="EmbedWeb" DependsOnTargets="BuildWeb" BeforeTargets="AssignTargetPath">
+  <Target Name="EmbedWeb" DependsOnTargets="BuildWeb" BeforeTargets="PrepareForBuild">
     <ItemGroup>
       <WebPanelFile Include="$(WebDir)\dist\panel\**\*.*" />
-      <EmbeddedResource Include="@(WebPanelFile)" LogicalName="www/$([System.String]::new('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+      <EmbeddedResource Include="@(WebPanelFile)" LogicalName="www/$([System.String]::Copy('%(WebPanelFile.RecursiveDir)').Replace('\','/'))%(WebPanelFile.Filename)%(WebPanelFile.Extension)" />
       <EmbeddedResource Include="$(WebDir)\dist\editor\index.html" LogicalName="settings.html" />
     </ItemGroup>
   </Target>
