@@ -396,6 +396,7 @@ test('meeting-status renders live on-air state and out-of-order work/push polls 
 test('Control Deck settings update on input without blur and Smart Stack canvas drop enforces defaults and 12-item cap', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto('/settings/#general');
+  await page.waitForFunction(() => typeof saved === 'string' && saved !== '' && cfg && cfg.pages); // the settings are loaded
   await expect(page.locator('[data-bind="ping.host"]')).toBeVisible();
 
   await page.evaluate(() => {
