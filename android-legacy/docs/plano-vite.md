@@ -89,7 +89,8 @@ O painel do tablet 2.3 (`android-legacy/`), a lógica do agente em C# (só os po
 | Item | Estado |
 |---|---|
 | V0 | feito (veredito: seguir, com condições; veja "Resultado do V0"), branch `web/v0-vite-feasibility` |
-| V1 a V8 | não começados |
+| V1 | feito localmente (924 de 924 testes de navegador passam); falta o CI (C#, APK, iOS) — branch `web/v1-skeleton` |
+| V2 a V8 | não começados |
 
 ---
 

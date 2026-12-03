@@ -64,10 +64,10 @@ targets:
         basedOnDependencyAnalysis: false
         script: |
           set -eu
-          panel_src="${SRCROOT}/../../android/app/src/main/assets/www"
+          panel_src="${SRCROOT}/../../web/dist/panel"
           resources_dir="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
           if [ ! -f "${panel_src}/index.html" ]; then
-            echo "error: the PhoneBox panel is missing at ${panel_src}" >&2
+            echo "error: the PhoneBox panel is missing at ${panel_src}: run npm ci and npm run build in the web folder first" >&2
             exit 1
           fi
           mkdir -p "${resources_dir}/www"

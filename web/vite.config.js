@@ -1,32 +1,54 @@
-// V0 feasibility prototype: bundles the panel as it is today (no product code changes).
+// Builds the panel (web/dist/panel) and copies the settings editor next to it (web/dist/editor).
+// The agent, the APK, the iOS app and the web demo all take web/dist; nothing reads web/packages at run time.
 import { defineConfig } from 'vite';
-import { cpSync, mkdirSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const www = resolve(import.meta.dirname, '../android/app/src/main/assets/www');
-const out = resolve(import.meta.dirname, 'dist/panel');
-// Classic scripts stay classic and in order: Vite does not touch them, so copy them as they are.
-const classic = ['compat.js', 'cq-units.js', 'locale-en.js', 'lang-boot.js', 'i18n.js', 'lucide.js'];
+const here = import.meta.dirname;
+const panel = resolve(here, 'packages/panel');
+const editor = resolve(here, 'packages/editor');
+const dist = resolve(here, 'dist');
+
+// Classic scripts stay classic and in the order index.html lists them: Vite does not touch them, so they are copied as they are.
+// appearance.js is also a classic script for the editor (the panel imports it as a module, so it is in the bundle too).
+const classic = ['compat.js', 'cq-units.js', 'locale-en.js', 'lang-boot.js', 'i18n.js', 'lucide.js', 'lucide.css', 'appearance.js', 'storage-move.html'];
+
+// The UI tests (and the editor's `import('../panel/grid.js')`) load these files by name and need the same module
+// instance the page uses, so each one is also an entry that keeps its exports: a small file that re-exports the bundle.
+const widgets = readdirSync(resolve(panel, 'widgets')).filter((f) => f.endsWith('.js')).map((f) => 'widgets/' + f.slice(0, -3));
+const named = ['main', 'registry', 'grid', ...widgets];
 
 export default defineConfig({
-  root: www,
+  root: panel,
   base: './',
   publicDir: false,
   build: {
-    outDir: out,
+    outDir: resolve(dist, 'panel'),
     emptyOutDir: true,
     target: 'chrome83',
     cssTarget: 'chrome83',
     modulePreload: { polyfill: false },
-    // ~46 UI specs do `import('/panel/main.js')` to reach the panel's live module state (D, emit, ...): keep that file name and its exports.
-    rollupOptions: { input: { index: resolve(www, 'index.html'), main: resolve(www, 'main.js') }, preserveEntrySignatures: 'strict', output: { entryFileNames: '[name].js' } },
+    rollupOptions: {
+      input: { index: resolve(panel, 'index.html'), ...Object.fromEntries(named.map((n) => [n, resolve(panel, n + '.js')])) },
+      preserveEntrySignatures: 'strict',
+      output: {
+        // function names stay: a UI test finds the wake button's timer by its function's source text ("wakeRender")
+        minify: { mangle: { keepNames: true } },
+        entryFileNames: '[name].js',
+        chunkFileNames: 'assets/[name]-[hash].js',
+        // style.css and lucide.ttf keep their names: the editor links /panel/lucide.css (which points at lucide.ttf) and the tests open /panel/style.css
+        assetFileNames: (a) => /\.(css|ttf)$/.test(a.names?.[0] ?? '') ? (a.names[0].endsWith('.css') ? 'style.css' : a.names[0]) : 'assets/[name]-[hash][extname]',
+      },
+    },
   },
   plugins: [{
-    name: 'copy-classic-scripts',
+    name: 'copy-classic-files',
     closeBundle() {
-      mkdirSync(out, { recursive: true });
-      for (const f of classic) cpSync(resolve(www, f), resolve(out, f));
-      cpSync(resolve(www, 'locales'), resolve(out, 'locales'), { recursive: true });
+      const out = resolve(dist, 'panel');
+      for (const f of classic) cpSync(resolve(panel, f), resolve(out, f));
+      cpSync(resolve(panel, 'locales'), resolve(out, 'locales'), { recursive: true, filter: (f) => !f.endsWith('.md') });
+      mkdirSync(resolve(dist, 'editor'), { recursive: true });
+      cpSync(resolve(editor, 'index.html'), resolve(dist, 'editor/index.html'));
     },
   }],
 });

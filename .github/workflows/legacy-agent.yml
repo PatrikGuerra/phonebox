@@ -1,7 +1,7 @@
 name: Legacy Windows agent
 on:
   push:
-    paths: ["agent/**", "android/app/src/main/assets/www/**", "tools/pages/**", "tools/ui-tests/appearance.spec.js", "tools/test-page-palette.cjs", ".github/workflows/legacy-agent.yml"]
+    paths: ["agent/**", "web/**", "tools/pages/**", "tools/ui-tests/appearance.spec.js", "tools/test-page-palette.cjs", ".github/workflows/legacy-agent.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,6 +10,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           dotnet-version: 10.0.x

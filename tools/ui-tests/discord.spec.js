@@ -230,7 +230,7 @@ test('a favourite is saved after a settings read that overtook the save before i
     setInterval(wrap, 10);
   });
   await show(page);
-  await page.evaluate(async () => { const m = await import(document.querySelector('script[type=module]').src); window.__loadConfig = m.loadConfig; });
+  await page.evaluate(async () => { const m = await import('/panel/main.js'); window.__loadConfig = m.loadConfig; });
   await page.locator('.dc-favbtn').click();
   // tap the next star the moment the save lets go of it: the panel's regular refresh would bring the new version later
   await page.evaluate(async () => {

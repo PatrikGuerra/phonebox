@@ -20,7 +20,7 @@ reviews:
         - Every new outbound network connection needs a row in PRIVACY.md (host, what is sent, how to turn it off).
         - Files with keys (config.json, tokens) are written owner-only (AppPaths.WriteAllTextPrivate / CreatePrivate).
         - The Claude OAuth token is read-only: never refresh it.
-    - path: "android/app/src/main/assets/www/**"
+    - path: "web/packages/panel/**"
       instructions: |
         The phone panel (WebView). Build DOM with textContent / h(); flag innerHTML with data from the agent, widget
         options or the network. Native bridge calls go through the keyed `bridge` wrapper in main.js. Widgets must render
@@ -31,7 +31,7 @@ reviews:
         minSdk is 24 (Android 7.0): newer APIs need a Build.VERSION check or a values-vNN resource. Flag new
         permissions, broadcast receivers registered without the right export flag on Android 13+,
         and any change that lets a sandboxed frame or a non-panel request reach the native bridge or the agent.
-    - path: "agent/PhoneBox.Agent/settings.html"
+    - path: "web/packages/editor/index.html"
       instructions: |
         Local settings page (127.0.0.1 only). Same DOM rules as the panel. Settings saves use the X-Config-Version
         check; flag writes that bypass it.

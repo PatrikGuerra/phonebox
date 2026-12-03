@@ -62,14 +62,33 @@
     <EmbeddedResource Include="config.default.macos.json" LogicalName="config.default.macos.json" />
     <EmbeddedResource Include="phonebox.ico" LogicalName="phonebox.ico" />
     <EmbeddedResource Include="Unix/notifier.swift" LogicalName="notifier.swift" />
-    <EmbeddedResource Include="settings.html" LogicalName="settings.html" />
     <EmbeddedResource Include="widgets.json" LogicalName="widgets.json" />
     <EmbeddedResource Include="templates.json" LogicalName="templates.json" />
-    <!-- the phone's panel, served at /panel/ for the live preview in the layout editor -->
-    <EmbeddedResource Include="..\..\android\app\src\main\assets\www\*.*" LogicalName="www/%(Filename)%(Extension)" />
-    <EmbeddedResource Include="..\..\android\app\src\main\assets\www\widgets\*.*" LogicalName="www/widgets/%(Filename)%(Extension)" />
-    <EmbeddedResource Include="..\..\android\app\src\main\assets\www\locales\*.*" LogicalName="www/locales/%(Filename)%(Extension)" />
   </ItemGroup>
+
+  <!-- The phone's panel (served at /panel/, also the live preview in the layout editor) and the settings page come from the
+       web build (web/dist, see web/AGENTS.md). The build runs here when the sources are newer than web/dist. -->
+  <PropertyGroup>
+    <WebDir>$(MSBuildProjectDirectory)\..\..\web</WebDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <WebSources Include="$(WebDir)\packages\**\*.*;$(WebDir)\package.json;$(WebDir)\package-lock.json;$(WebDir)\vite.config.js" />
+  </ItemGroup>
+  <Target Name="BuildWeb" Condition="'$(SkipWebBuild)' != 'true'" Inputs="@(WebSources)" Outputs="$(WebDir)\dist\panel\index.html">
+    <Exec Command="npm --version" ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="NpmExit" />
+    </Exec>
+    <Error Condition="'$(NpmExit)' != '0'" Text="Node.js (npm) is needed to build the web part (the panel and the settings page). Install Node 22 or newer, or download the web/dist build from CI." />
+    <Exec Command="npm ci" WorkingDirectory="$(WebDir)" Condition="!Exists('$(WebDir)\node_modules')" />
+    <Exec Command="npm run build" WorkingDirectory="$(WebDir)" />
+  </Target>
+  <Target Name="EmbedWeb" DependsOnTargets="BuildWeb" BeforeTargets="AssignTargetPath">
+    <ItemGroup>
+      <WebPanelFile Include="$(WebDir)\dist\panel\**\*.*" />
+      <EmbeddedResource Include="@(WebPanelFile)" LogicalName="www/$([System.String]::new('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+      <EmbeddedResource Include="$(WebDir)\dist\editor\index.html" LogicalName="settings.html" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <InternalsVisibleTo Include="PhoneBox.Agent.Tests" />

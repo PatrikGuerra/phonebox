@@ -4,7 +4,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ['android/app/src/main/assets/www/**', 'agent/PhoneBox.Agent/settings.html', 'agent/PhoneBox.Agent/*.json', 'agent/PhoneBox.Agent/PhoneBox.Agent.csproj', 'tools/pages/**', '.github/workflows/pages.yml']
+    paths: ['web/**', 'agent/PhoneBox.Agent/*.json', 'agent/PhoneBox.Agent/PhoneBox.Agent.csproj', 'tools/pages/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -24,6 +24,9 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url || steps.deploy-retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
       - name: Assemble the demo
         run: python3 tools/pages/build.py _site
       # Package directly so composite actions cannot introduce unpinned nested dependencies.
