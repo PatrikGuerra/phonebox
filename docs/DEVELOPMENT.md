@@ -70,7 +70,7 @@ node tools/check-i18n.cjs
 
 To run it before every push, `git config core.hooksPath .githooks` (the hook in `.githooks/pre-push` runs it). `npm run quick` in `tools/ui-tests` runs the translation browser tests in about a minute.
 
-On Linux CI, use `npx playwright install --with-deps chromium`. Playwright starts its own demo on port 8781.
+On Linux CI, use `npx playwright install --with-deps chromium`. Playwright starts its own demo on port 8781. In CI the browser tests run in four parts at the same time (`--shard=1/4` to `4/4`), each writing a blob report; the `ui` job merges them into one HTML report (`ui-test-report`, kept when something fails). To run one part locally: `CI=1 npx playwright test --shard=2/4`.
 
 ### Build and run
 
