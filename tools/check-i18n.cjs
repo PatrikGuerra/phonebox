@@ -10,10 +10,11 @@ const path = require('path');
 const vm = require('vm');
 const { WWW, findBare, panelLiterals, placeholderHoles } = require('./i18n-rules.cjs');
 
-// The panel loads the locale packs and then i18n.js, in the order of index.html; do the same in a bare context.
+// The panel loads locale-en.js, the language in use (lang-boot.js) and then i18n.js; here every language file goes before i18n.js.
 const order = [...fs.readFileSync(path.join(WWW, 'index.html'), 'utf8').matchAll(/<script src="([^"]+)"><\/script>/g)]
   .map((m) => m[1]).filter((f) => /^locale-/.test(f) || f === 'i18n.js');
 if (!order.includes('i18n.js')) { console.error('check-i18n: i18n.js is not loaded by index.html'); process.exit(2); }
+order.splice(order.indexOf('i18n.js'), 0, ...fs.readdirSync(path.join(WWW, 'locales')).filter((f) => f.endsWith('.js')).map((f) => `locales/${f}`));
 
 const element = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : element()), apply: () => element(), set: () => true });
 const sandbox = {

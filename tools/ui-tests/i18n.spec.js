@@ -4,6 +4,7 @@ const { test, expect } = require('@playwright/test');
 
 async function show(page, widgets, display = { language: 'de' }) {
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   await page.evaluate(({ widgets, display }) => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({
@@ -63,6 +64,7 @@ test('the breathe widget greets in the panel language before the first tap', asy
 // A copied English label can pass a key-coverage check, so check the translations and their placeholders too.
 test('every translated key is really translated, and the rest fall back to English', async ({ page }) => {
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const result = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
     const S = I18n.STRINGS;
@@ -102,6 +104,7 @@ test('every translated key is really translated, and the rest fall back to Engli
 for (const lang of ['vi', 'pt-BR']) {
 test(`the ${lang} dictionary is complete`, async ({ page }) => {
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const gaps = await page.evaluate((lang) => {
     const S = window.PhoneBoxI18n.STRINGS;
     return Object.keys(S.en).filter((k) => !(k in S[lang]));
@@ -112,6 +115,7 @@ test(`the ${lang} dictionary is complete`, async ({ page }) => {
 
 test('the Greek dictionary and widget catalog are complete', async ({ page }) => {
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const out = await page.evaluate(async () => {
     const I18n = window.PhoneBoxI18n;
     const S = I18n.STRINGS;
@@ -134,6 +138,7 @@ test('the Greek dictionary and widget catalog are complete', async ({ page }) =>
 
 test('the widget catalog translates by its English text', async ({ page }) => {
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const out = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
     I18n.setLang('vi');
@@ -155,6 +160,7 @@ test('the widget catalog translates by its English text', async ({ page }) => {
 
 test('the widget catalog translates by its English text (pt-BR)', async ({ page }) => {
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const out = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
     I18n.setLang('pt-BR');
@@ -173,7 +179,7 @@ test('the widget catalog translates by its English text (pt-BR)', async ({ page 
 
 // A JavaScript object literal keeps the last of two equal keys without a warning, so a key defined twice in one
 // language silently replaces the first text (s.ha.hint once showed the token setup paragraph in the entity picker).
-test('i18n.js defines every key once per language', () => {
+test('i18n.js defines every English key once', () => {
   const fs = require('fs');
   const path = require('path');
   const lines = fs.readFileSync(path.join(__dirname, '..', '..', 'android', 'app', 'src', 'main', 'assets', 'www', 'i18n.js'), 'utf8').split('\n');
@@ -200,7 +206,8 @@ test('i18n.js defines every key once per language', () => {
     if (seen.has(key)) dupes.push(`${block} ${k[1]} (lines ${seen.get(key)} and ${i + 1})`);
     else seen.set(key, i + 1);
   });
-  expect(spaces.size).toBeGreaterThanOrEqual(14); // the parser still finds the language blocks (13 languages + catalog)
+  // Only English is left in i18n.js; the other languages are generated JSON in locales/, which cannot repeat a key.
+  expect(spaces.size).toBeGreaterThanOrEqual(1); // the parser still finds the English block
   expect(dupes).toEqual([]);
 });
 
@@ -217,6 +224,7 @@ test('translations preserve literal dollar tokens in session names', async ({ pa
 
 test('both settings language selectors stay in sync and Revert restores the saved language', async ({ page }) => {
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   await page.evaluate(async () => {
     localStorage.clear();
     const config = await (await fetch('/api/settings')).json();
@@ -239,6 +247,7 @@ test('both settings language selectors stay in sync and Revert restores the save
 
 test('a widget title typed in Turkish uses Turkish capitals', async ({ page }) => {
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({
@@ -269,12 +278,14 @@ test('the saved Japanese preference reaches the settings and the phone panel', a
   await page.reload();
   await expect(page.locator('#displayLangSel')).toHaveValue('ja');
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
   await expect(page.locator('#dots .page-all')).toHaveAttribute('title', /[^\x00-\x7f]/);
 });
 
 test('Arabic pages still turn: the pager keeps scrolling left to right', async ({ page }) => {
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({
@@ -339,6 +350,7 @@ test('Arabic settings wraps a long adb path and localizes the appearance default
 
 test('follow system distinguishes Traditional Chinese and the legacy Indonesian tag', async ({ page }) => {
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const resolved = await page.evaluate(() => {
     const i18n = window.PhoneBoxI18n;
     return ['zh-Hant-TW', 'zh-HK', 'zh_CN', 'in-ID', 'xx', 'constructor'].map((tag) => {
@@ -471,6 +483,7 @@ test('the clock falls back to AM/PM when Intl has no day period', async ({ page 
     };
   });
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const fallback = await page.evaluate(async () => {
     const { clockPeriod } = await import('/panel/main.js');
     return [10, 22].map(hour => clockPeriod(new Date(2026, 0, 1, hour)));
@@ -569,6 +582,7 @@ for (const language of ['ar', 'de']) {
 // below are.
 test('every llama-swap panel string is translated, not copied English, and keeps its number slots', async ({ page }) => {
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const problems = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
     const keys = [
@@ -598,6 +612,7 @@ test('every llama-swap panel string is translated, not copied English, and keeps
 // The MQTT widget: its catalog text (widgets.json) and its panel literals (tp), in every non-English dictionary.
 test('every MQTT widget string is translated and not copied English', async ({ page }) => {
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const problems = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
     const catalog = [

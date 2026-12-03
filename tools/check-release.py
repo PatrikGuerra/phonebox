@@ -70,11 +70,14 @@ def check_languages():
         check_placeholders(android, android_strings, r'%[0-9]+\$[sd]', code)
         check_placeholders(windows, tray_strings, r'\{[0-9]+\}', code)
 
-    packs = {p.name for p in www.glob('locale-*.js')}
+    packs = {p.name for p in www.glob('locale-*.js')} | {f'locales/{p.name}' for p in (www / 'locales').glob('*.js')}
     assert packs
+    assert {p[len('locales/'):-3] for p in packs if p.startswith('locales/')} == codes - {'en'}, 'one file per language in locales/'
+    boot = (www / 'lang-boot.js').read_text(encoding='utf-8')
+    assert set(re.findall(r"'([\w-]+)'", re.search(r'CODES = \[([^\]]+)\]', boot)[1])) == codes - {'en'}, 'lang-boot.js lists the languages of i18n.js'
     for page in (www / 'index.html', agent / 'settings.html'):
         loaded = re.findall(r'<script src="(?:\.\./panel/)?(locale-[\w-]+\.js)">', page.read_text(encoding='utf-8'))
-        assert len(loaded) == len(set(loaded)) and set(loaded) == packs, page
+        assert len(loaded) == len(set(loaded)) and set(loaded) == {p for p in packs if '/' not in p}, page
 
     # Machine-translated packs once carried English left-overs and raw bytes (#358): "ясне" + "weather condition",
     # "冰<0xE9><0x9B><0xB9>", "синій" + "color", and empty values where English has text.

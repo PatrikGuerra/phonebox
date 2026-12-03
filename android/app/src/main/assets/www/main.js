@@ -3121,6 +3121,9 @@ function applyWallpaper(w = {}) {
   }
 }
 
+// a language picked after startup is fetched on demand; draw again when its file arrives
+I18n?.onChange(() => applyDisplay());
+
 export function applyDisplay() {
   const d = cfg.display || {};
   const langChanged = I18n ? I18n.setLang(d.language || 'auto') : false;

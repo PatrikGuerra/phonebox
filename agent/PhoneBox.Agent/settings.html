@@ -1172,20 +1172,8 @@ nav a.on::before { color: var(--accent); }
 <div class="toast" id="toast"></div>
 <div class="modal" id="modal" hidden><div class="modal-box"><div id="modalBody"></div><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="modalClose" data-i18n="s.cancel">Cancel</button></div></div></div>
 
-<script src="../panel/locale-existing.js"></script>
-<script src="../panel/locale-tr.js"></script>
-<script src="../panel/locale-ja.js"></script>
-<script src="../panel/locale-ko.js"></script>
-<script src="../panel/locale-id.js"></script>
-<script src="../panel/locale-th.js"></script>
-<script src="../panel/locale-uk.js"></script>
-<script src="../panel/locale-hi.js"></script>
-<script src="../panel/locale-cs.js"></script>
-<script src="../panel/locale-ro.js"></script>
-<script src="../panel/locale-ar.js"></script>
-<script src="../panel/locale-zh-Hant.js"></script>
-<script src="../panel/locale-zz-night.js"></script>
-<script src="../panel/locale-zz-widgets.js"></script>
+<script src="../panel/locale-en.js"></script>
+<script src="../panel/lang-boot.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script>
@@ -4622,6 +4610,9 @@ function localizeCatalog() {
   }
 }
 
+// a language picked after startup is fetched on demand; draw again when its file arrives
+window.PhoneBoxI18n?.onChange(() => applyLanguageUi(window.PhoneBoxI18n.getPref()));
+
 function applyLanguageUi(langPref) {
   const I18n = window.PhoneBoxI18n;
   if (!I18n) return;
@@ -4645,7 +4636,8 @@ function bindLanguage() {
   if (!I18n) return;
   const pref = cfg.display?.language || 'auto';
   applyLanguageUi(pref);
-  const onPick = (val) => {
+  const onPick = async (val) => {
+    await I18n.loadFor(val || 'auto'); // the language file may not be here yet
     cfg.display ??= {};
     cfg.display.language = val || 'auto';
     applyLanguageUi(cfg.display.language);
@@ -4875,8 +4867,10 @@ async function load() {
   fillDefaults();
   // the saved language must be active before the first render: the settings page is built in JavaScript, so a browser
   // in English that has display.language = "vi" would otherwise render every editor in English and never rebuild them
-  if (window.PhoneBoxI18n) applyLanguageUi(cfg.display?.language || 'auto');
-  else localizeCatalog();
+  if (window.PhoneBoxI18n) {
+    await window.PhoneBoxI18n.loadFor(cfg.display?.language || 'auto');
+    applyLanguageUi(cfg.display?.language || 'auto');
+  } else localizeCatalog();
   renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderCharge(); bindForm();
   // the editors fill in the sections and fields they own (feeds, cameras, an action's "enabled", ...), so the
   // baseline is taken after they ran: otherwise a freshly loaded page already counts as unsaved, and Revert can never

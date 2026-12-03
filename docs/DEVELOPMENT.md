@@ -148,8 +148,12 @@ The script dispatches the gated GitHub release workflow; see [the release checkl
 
 ## Translations
 
-The Android panel and desktop editor load the same `assets/www/i18n.js` and
-`locale-*.js` dictionaries. Use `t()` for interface keys, `tc()` for widget,
+The Android panel and desktop editor load the same `assets/www/i18n.js` (English
+only) and `locale-en.js`. Every other language is one file,
+`assets/www/locales/<code>.js`. `lang-boot.js` loads the one in use first, and
+another is fetched when it is picked (`PhoneBoxI18n.load`, `loadFor`, `loadAll`;
+code that changes the language redraws in `PhoneBoxI18n.onChange`). Tests that
+read the tables of every language call `loadAll()` first. Use `t()` for interface keys, `tc()` for widget,
 template, and editor captions, and `tp()` for panel labels indexed by their
 English text. Preserve placeholders, HTML tags, paths, and protocol identifiers.
 Widget positions are measured from the left in both left-to-right and right-to-left interfaces.
@@ -157,6 +161,6 @@ Widget positions are measured from the left in both left-to-right and right-to-l
 Each locale also has Android pairing strings in `res/values-*/strings.xml`, a
 Windows `TrayStrings.<culture>.resx`, and a localized README. After adding a
 language to `i18n.js`, run `python tools/sync-locales.py` to update the two
-platform lists and the README links. Add the locale's dictionary to the panel
-and editor script lists. Run `python tools/check-release.py` and the Playwright
+platform lists and the README links. Add the code to `CODES` in `lang-boot.js`
+and the language's file to `locales/` (the agent embeds the folder as it is). Run `python tools/check-release.py` and the Playwright
 localization tests after changing a locale.
