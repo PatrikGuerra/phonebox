@@ -59,3 +59,7 @@ tools/ui-tests/test-results/
 
 *.log
 *.txt
+
+# Python bytecode
+__pycache__/
+*.pyc
