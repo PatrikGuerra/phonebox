@@ -26,7 +26,9 @@ with tempfile.TemporaryDirectory(prefix='phonebox-smoke-') as work:
     time.sleep(.3)
    assert get('/api/info')['version']==args.version,'Artifact version differs'
    catalog=get('/api/catalog');assert {'stack','codexbar'}<={w['type'] for w in catalog['widgets']}
-   assert b'W.stack' in urllib.request.urlopen(base+'/panel/widgets/stack.js',timeout=3).read(),'Stack module missing from artifact'
+   # widgets/stack.js re-exports the Vite bundle (web/vite.config.js): the stack widget's code is in the file it imports
+   stub=urllib.request.urlopen(base+'/panel/widgets/stack.js',timeout=3).read();bundle=re.search(rb'from"\.\./(assets/[\w.-]+\.js)"',stub)
+   assert bundle and b'.stack={needs:' in urllib.request.urlopen(base+'/panel/'+bundle[1].decode(),timeout=3).read(),'Stack module missing from artifact'
    try:urllib.request.urlopen(urllib.request.Request(base+'/api/settings',headers={'Origin':'https://foreign.example'}),timeout=3)
    except urllib.error.HTTPError as error:assert error.code==403
    else:raise AssertionError('Foreign browser origin was accepted')
