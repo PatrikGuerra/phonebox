@@ -45,8 +45,20 @@ jobs:
           name: phonebox-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
+  i18n:
+    name: Translations (no browser)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: node tools/check-i18n.cjs
+
   ui:
     name: UI tests (panel and settings in a browser)
+    # Fails fast: the browser tests below would stop on the same missing translations after ~13 minutes.
+    needs: i18n
     # Keep browser dependencies stable during the ubuntu-latest image migration.
     runs-on: ubuntu-24.04
     steps:

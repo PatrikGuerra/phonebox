@@ -62,6 +62,14 @@ npx playwright install chromium
 npx playwright test
 ```
 
+Translations can be checked in a few seconds without a browser (the same rules as `panel-strings.spec.js`; it lists every missing text, per language):
+
+```sh
+node tools/check-i18n.cjs
+```
+
+To run it before every push, `git config core.hooksPath .githooks` (the hook in `.githooks/pre-push` runs it). `npm run quick` in `tools/ui-tests` runs the translation browser tests in about a minute.
+
 On Linux CI, use `npx playwright install --with-deps chromium`. Playwright starts its own demo on port 8781.
 
 ### Build and run

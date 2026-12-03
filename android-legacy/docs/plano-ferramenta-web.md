@@ -326,6 +326,13 @@ Os dados de mentira envelhecerem em relação ao agente real: um teste de contra
 
 ---
 
+## Decisões do usuário (2026-12-02)
+
+1. Os arquivos de idioma gerados (item 3) **ficam no git**, com a checagem de que não estão velhos.
+2. O selo de compatibilidade do tablet (item 5) aparece **somente quando não há compatibilidade completa** (parcial ou nenhuma). Widget totalmente compatível não ganha selo.
+3. O "testar tecla" do item 7 pode mandar teclas de verdade para a janela em foco, com contagem visível, botão cancelar e confirmação na primeira vez.
+4. `PHONEBOX_FIXTURE` **fica** depois do agente de mentira (item 8), para casos pontuais em que um arquivo pequeno basta.
+
 ## Ordem recomendada
 
 1. **Item 1** (traduções): barato e evita a falha do PR #4 de voltar.
