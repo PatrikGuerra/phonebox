@@ -19,8 +19,6 @@ O painel nativo usa ícones desenhados no dispositivo, botões com estados de to
 
 Cada página pode substituir cores do tema global no editor do PC. Uso, campos, limites e recuperação de versões anteriores estão em [Cores por página](docs/cores-por-pagina.md).
 
-Como as partes se ligam (ponte, protocolo USB, classes do app e CI) está em [Arquitetura](docs/arquitetura.md).
-
 O aplicativo inclui a fonte de ícones [Lucide](https://lucide.dev/) (`lucide-static` 1.84.0), carregada localmente apenas quando necessária. O editor e a prévia web usam a mesma fonte e os mesmos nomes do tablet. Escolha um emoji reconhecido ou use nomes como `lucide:house` e `lucide:alarm-clock` nos campos de ícone de páginas e atalhos; o seletor pesquisável mostra o catálogo disponível. O editor sinaliza nomes desconhecidos. As imagens personalizadas dos atalhos ainda não são sincronizadas neste cliente. A fonte, a lista de nomes e as licenças ISC/MIT estão em `app/src/main/assets/lucide/`. Consulte [Ícones Lucide](docs/lucide.md) para atualizar o catálogo.
 
 Notificações enviadas por `POST /api/notify` aparecem como aviso temporário no tablet conectado e no widget nativo de notificações; valores enviados por `POST /api/push/{chave}` aparecem nos widgets correspondentes. O histórico de notificações dura enquanto a ponte estiver aberta. A ponte descarta avisos pendentes após 60 segundos e o painel original mostra seus próprios avisos. Docker, Home Assistant, MQTT e trackpad seguem as permissões dos widgets no editor. O trackpad oferece movimento, clique e rolagem básicos; o widget sinaliza as opções ainda não adaptadas. O relógio, os fusos e a contagem regressiva usam a hora recebida do PC. Se o PC não reconhecer um fuso, o widget indica que ele está indisponível.
