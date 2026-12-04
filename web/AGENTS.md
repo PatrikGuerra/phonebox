@@ -6,7 +6,7 @@ Read this first if you edit the phone panel or the settings page. Everything her
 
 | Path | What it is |
 |---|---|
-| `packages/panel/` | The phone panel: `index.html`, `main.js` (state and drawing), `core/*.js` (parts of `main.js` moved out of it; `main.js` re-exports their names), `widgets/*.js` (one file holds several widgets), `locales/<code>.js` (one file per language), CSS. Runs on the phone, the tablet browser and the PC's live preview. |
+| `packages/panel/` | The phone panel: `index.html`, `main.js` (imports, the pages' state and the start; it re-exports every name of `core/`), `core/*.js` (one file per subject: media, weather, navigation, approval prompts, agent data...), `widgets/*.js` (one file holds several widgets), `locales/<code>.js` (one file per language), CSS. Runs on the phone, the tablet browser and the PC's live preview. |
 | `packages/editor/index.html` | The settings page and layout editor (one file: HTML, CSS and a script). Opens only on the PC. |
 | `vite.config.js` | Builds the panel and copies the editor. |
 | `dist/` | The build output. **Not in git.** The agent, the APK, the iOS app and the web demo all take it from here. |
@@ -24,7 +24,8 @@ Browser tests: `cd tools/ui-tests && npx playwright test` (about 15 minutes; one
 
 ## Rules
 
-1. One file, one job, under 500 lines. (`main.js` and `settings.html` break this today; V2 and V3 of `android-legacy/docs/plano-vite.md` split them.)
+1. One file, one job, under 500 lines. (`editor/index.html` breaks this today; V3 of `android-legacy/docs/plano-vite.md` splits it. Some files in `widgets/` too; V2c splits them.)
+   A variable that another file must change has a setter next to it: `assignCurPage(i)`, not `curPage = i` (an imported binding cannot be assigned).
 2. The panel does not import from the editor, and the editor does not import from the panel.
 3. A widget is an isolated module that registers itself in `registry.js`: `W[type] = { needs, create(box, ctx) -> { update(kind), destroy() } }`. Its type is listed under its file in `packages/panel/widget-files.js`: the panel loads a widget file only when a page shows one of its widgets (`tools/ui-tests/widget-files.spec.js` checks the list). Code that needs every widget calls `loadAllWidgets()` from `main.js`.
 4. All code, names, routes and pages are in English. Every user-visible text goes through `t()`/`tp()` and has a translation in all 23 languages (`node tools/check-i18n.cjs`).

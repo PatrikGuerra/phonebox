@@ -38,6 +38,16 @@ Os 924 testes de navegador passam. O primeiro carregamento de uma página só co
 ## O que falta no V2b
 As outras seções (clima, mídia, avisos, aprovações, páginas, navegação, troca calma de página, barra de páginas, noite, sensores, proteção de tela, dados do agente, Wake-on-LAN) mexem em variáveis compartilhadas: `cfg`, `pages`, `curPage`, `online`, `media`, `lastTouch`, `wakeUntil` e outras. Para cortá-las, essas variáveis vão para `core/state.js` com uma função para mudar cada uma (`setCfg(...)` no lugar de `cfg = ...`). A leitura continua igual. É uma mudança de código, não só de lugar, e fica para a parte 2.
 
+## Resultado do V2b, parte 2 (2026-12-03)
+- Etapa 1, um commit só: as 43 variáveis do topo que são escritas fora da própria seção passam a mudar por uma função `assign<Nome>(valor)`, declarada logo depois da variável (por exemplo `assignCurPage(i)` no lugar de `curPage = i`). São 100 escritas. A leitura não muda. O prefixo é `assign` porque já existem funções `set...` com lógica (`setOnline`, `setNight`, `setCfgVersion`). Não foi preciso criar `core/state.js`: as variáveis ficam com a seção que as declara.
+- Etapa 2: mais 16 seções foram para `core/`, um commit por seção. `main.js` ficou com **293 linhas** (era 3.539). Nele ficam os imports, o estado das páginas (`pager`, `pages`, `mounted`) e o bloco de início. O maior arquivo de `core/` é `page-bar.js`, com 413 linhas, e nenhum passa de 500.
+- Testes: 927 de 927 passam. `settings-update.spec.js` passou a esperar a página de configurações carregar (a mesma corrida de antes).
+- A ferramenta de corte também passou a respeitar o escopo: uma variável local com o mesmo nome de uma do topo (`weatherKey` no bloco da prévia, por exemplo) não conta como escrita.
+
+## O que falta no V2
+- V2c: uma pasta por widget com `manifest.json`, para o relógio não trazer `controls.js`.
+- Um teste que reprove arquivo com mais de 500 linhas (o plano põe isso no V6, com o eslint).
+
 ## Riscos
 - Um widget novo fora de `widget-files.js` não aparece. O teste novo pega isso.
 - `basic.js` importa `controls.js`, `time.js` e `stack.js`. Então o relógio ainda traz esses arquivos. O V2c resolve.
