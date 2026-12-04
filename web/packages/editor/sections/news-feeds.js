@@ -1,5 +1,6 @@
 // Settings > News: the feed list and the feed import.
-// Uses the settings page's globals (cfg, $, h, t, changed ...) until they move to editor/store.js.
+// Uses the page script's globals (cfg, $, h, t ...) by name until they move here too.
+import { changed, toast } from '../store.js';
 
 function parseFeedsInput(text, defaultCategory = '') {
   const list = [];

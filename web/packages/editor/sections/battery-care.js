@@ -1,5 +1,6 @@
 // Settings > Battery care: charge control shortcuts and the test buttons.
-// Uses the settings page's globals (cfg, $, h, t, changed ...) until they move to editor/store.js.
+// Uses the page script's globals (cfg, $, h, t ...) by name until they move here too.
+import { toast } from '../store.js';
 
 function renderCharge() {
   cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'ha' };

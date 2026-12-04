@@ -1,5 +1,6 @@
 // Settings > Apps: the console widget's program list.
-// Uses the settings page's globals (cfg, $, h, t, changed ...) until they move to editor/store.js.
+// Uses the page script's globals (cfg, $, h, t ...) by name until they move here too.
+import { changed } from '../store.js';
 
 const consoleKeysText = (p) => (p.keys || []).map((k) => (k.label && k.label !== k.keys ? `${k.label} = ${k.keys}` : k.keys)).join('\n');
 const consoleKeysParse = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {

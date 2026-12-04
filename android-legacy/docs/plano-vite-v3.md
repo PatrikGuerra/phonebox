@@ -28,3 +28,12 @@ Parte do `plano-vite.md`. Esta nota diz o que foi medido e como o corte será fe
 - Como a página espera: `<script type="module" src="/panel/editor/main.js">` no fim do `<body>`. Ele roda depois do script da página e antes de `DOMContentLoaded`, e o evento `load` espera por ele. `load()` começa a buscar as configurações na hora, como antes, e só desenha depois de `sectionsReady`.
 - Testes: `bridge-settings`, `mqtt-settings` e o teste de câmera em `camera.spec.js` mudavam a página antes de ela carregar. Essa corrida já existia (os de MQTT e de ponte já falhavam às vezes na `legacy-android-2-3`). Ganharam a mesma espera que o PR #9 pôs nos outros.
 - Faltam, porque a ferramenta recusou: pareamento (`pairOverWifi` usado no nível de cima), webhooks (`loadPushed`), regras (`tl` é variável usada fora), calendários (`CAL_COLORS`), papel de parede (`wallpaperShown`), auxiliares (`getPath`), seletor de modelos (`onModalClose`). Para essas, primeiro o `store.js` ou mover junto quem as usa.
+
+### Segunda leva (store.js e as 7 restantes)
+
+- `editor/store.js`: os auxiliares (`toast`, `changed`, `getPath`, `setPath`) e o `tl` das regras. Cada seção importa deles o que usa (`import { changed, toast } from '../store.js'`). Eles também ficam em `globalThis`, porque o script da página e os testes os chamam pelo nome.
+- Novas seções: `modal.js` (fechar o diálogo; `setOnModalClose` no lugar de `onModalClose = ...`), `templates.js`, `pairing.js`, `calendars.js`, `rules.js`, `webhooks.js`, `wallpaper.js`. As linhas soltas do fim do script (botões do diálogo, do pareamento e dos webhooks) foram junto com a sua seção.
+- `wallpaperShown` (lido pela visualização ao vivo) fica em `globalThis` com um getter, para ser sempre o valor do módulo.
+- `route()`: na abertura em `#webhooks`, chama `loadPushed` depois de `sectionsReady`, porque ele agora está num módulo.
+- O estado (`cfg`, `saved`, `cfgVersion`, `catalogRaw`) ainda está no script da página: ele é trocado em `load()`, no Reverter e no JSON, que ficam na parte "carregar e salvar". Vai para o `store.js` junto com ela.
+- Testes: `antigravity-sessions` ganhou a mesma espera da carga (já falhava 1 em 4 vezes na `legacy-android-2-3`).

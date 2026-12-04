@@ -1,5 +1,6 @@
 // Settings > General: save the settings to a file and load them back.
-// Uses the settings page's globals (cfg, $, h, t, changed ...) until they move to editor/store.js.
+// Uses the page script's globals (cfg, $, h, t ...) by name until they move here too.
+import { changed, toast } from '../store.js';
 
 function download(name, obj) {
   const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' })), download: name + '.json' });

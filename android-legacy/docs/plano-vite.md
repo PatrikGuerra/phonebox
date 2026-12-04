@@ -91,7 +91,7 @@ O painel do tablet 2.3 (`android-legacy/`), a lógica do agente em C# (só os po
 | V0 | feito (veredito: seguir, com condições; veja "Resultado do V0"), branch `web/v0-vite-feasibility` |
 | V1 | feito, PR #7 (CI todo verde: agente nos 4 sistemas, APK, iOS, 924 testes de navegador). Não testado no celular nem no tablet. Branch `web/v1-skeleton` |
 | V2 | feito: V2a (PR #10), V2b (PRs #11 e #12; `main.js` com 293 linhas), V2c (uma pasta por widget; relógio e clima com 60% menos JavaScript). Veja `plano-vite-v2.md` |
-| V3 | em parte: 8 seções em `editor/sections/` (rede, aparelhos, importar e exportar, console de apps, câmeras, cuidado da bateria, notícias, atalhos); o `index.html` caiu de 5.132 para cerca de 4.410 linhas. Faltam as seções que outras partes usam no nível de cima (pareamento, webhooks, regras, calendários, papel de parede, auxiliares, seletor de modelos) e as 3 grandes. Veja `plano-vite-v3.md` |
+| V3 | em parte: `editor/store.js` (auxiliares compartilhados) e 15 seções em `editor/sections/`; o `index.html` caiu de 5.132 para 3.723 linhas. Faltam as 4 grandes (páginas, visualização ao vivo, geral, carregar e salvar) e o estado (`cfg`, `saved`...) no `store.js`. Veja `plano-vite-v3.md` |
 | V4 a V8 | não começados |
 
 ---

@@ -1,5 +1,6 @@
 // Settings > Phones: the paired phones and the preview device.
-// Uses the settings page's globals (cfg, $, h, t, changed ...) until they move to editor/store.js.
+// Uses the page script's globals (cfg, $, h, t ...) by name until they move here too.
+import { changed } from '../store.js';
 
 let phonesSeen = [];
 async function loadPhones(renderList = true) {

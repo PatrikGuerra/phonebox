@@ -1,5 +1,6 @@
 // Settings > Shortcuts: the list of shortcuts and their editor.
-// Uses the settings page's globals (cfg, $, h, t, changed ...) until they move to editor/store.js.
+// Uses the page script's globals (cfg, $, h, t ...) by name until they move here too.
+import { changed, tl, toast } from '../store.js';
 
 function renderDeck() {
   const deck = $('deck');

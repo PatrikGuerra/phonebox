@@ -1,5 +1,6 @@
 // Settings > General > Ping: the list of network adapters to ping from.
-// Uses the settings page's globals ($, h, t, cfg, changed) until they move to editor/store.js.
+// Uses the page script's globals (cfg, $, h, t ...) by name until they move here too.
+import { changed } from '../store.js';
 
 async function renderNetAdapters() {
   cfg.ping ??= {};

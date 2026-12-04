@@ -1,5 +1,6 @@
 // Settings > Cameras: the camera list and the Claude folders.
-// Uses the settings page's globals (cfg, $, h, t, changed ...) until they move to editor/store.js.
+// Uses the page script's globals (cfg, $, h, t ...) by name until they move here too.
+import { changed } from '../store.js';
 
 // Ids are made here, not from the name: a widget points at its camera by id, so renaming one keeps its widgets.
 const cameraId = () => Array.from({ length: 12 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 36)]).join('');
