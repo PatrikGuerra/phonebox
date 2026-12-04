@@ -58,7 +58,7 @@ Um ciclo completo para mudanças no app do tablet:
    ```
    gh run download $id -R PatrikGuerra/phonebox -n phonebox-android-2.3 -D <pasta>
    adb install -r <pasta>\app-debug.apk
-   adb shell am start -n net.oxog.phonebox.legacy/.MainActivity
+   adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n net.oxog.phonebox.legacy/.MainActivity
    ```
 
 4. Se `bridge.py` mudou, reiniciar a ponte. Pare só processos `python*` com `legacy-bridge-launch` na linha de comando. Não filtre todos os processos pelo texto, senão o próprio PowerShell é morto.

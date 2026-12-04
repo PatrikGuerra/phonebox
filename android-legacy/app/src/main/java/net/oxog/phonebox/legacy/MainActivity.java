@@ -35,7 +35,9 @@ public class MainActivity extends Activity {
     private byte[] key;
     private volatile boolean active;
     private volatile long lastUpdate;
-    private ServerSocket server;
+    /** True while another PhoneBox screen or app holds the USB port 18765 (serve() keeps retrying). */
+    volatile boolean portBusy;
+    private volatile ServerSocket server;
     private Button clickedButton;
     private final java.util.ArrayList<String> pending = new java.util.ArrayList<String>();
     private TextView status;
@@ -408,8 +410,21 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() { public void run() { serve(); } }).start();
     }
     private void serve() {
+        // The USB port can be taken by another screen or app (android-legacy/docs/bug-duas-telas.md): say so, and keep
+        // trying, so this screen gets the port as soon as the other one lets go of it.
+        while (active && server == null) {
+            try {
+                ServerSocket s = new ServerSocket(); s.setReuseAddress(true);
+                s.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 18765), 8);
+                if (!active) { s.close(); return; }
+                server = s;
+            } catch (IOException busy) {
+                if (!portBusy) { portBusy = true; runOnUiThread(new Runnable() { public void run() { if (layoutPanel != null) layoutPanel.updateIndicator(); } }); }
+                try { Thread.sleep(2000); } catch (InterruptedException e) { return; }
+            }
+        }
+        if (portBusy) { portBusy = false; runOnUiThread(new Runnable() { public void run() { if (layoutPanel != null) layoutPanel.updateIndicator(); } }); }
         try {
-            server = new ServerSocket(18765, 8, InetAddress.getByName("127.0.0.1"));
             while (active) {
                 Socket s = server.accept();
                 try { exchange(s); } catch (Exception ignored) { } finally { try { s.close(); } catch (IOException ignored) { } }
