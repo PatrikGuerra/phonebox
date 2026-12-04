@@ -214,11 +214,16 @@ E: o APK gerado contém `assets/index.html` e `assets/assets/*`; o app iOS cont�
 **Passos**
 1. Guardar o texto do `<script>` original (para a verificação do passo 5).
 2. Extrair o CSS para `editor/styles/*.css`.
-3. Extrair as 18 seções (`// ------- nome`): auxiliares, editor de páginas, visualização ao vivo, pareamento Wi-Fi, aparelhos, importar e exportar, calendários, console de apps, adaptadores de rede, notícias, câmeras, regras, cuidado da bateria, webhooks, atalhos, geral, carregar e salvar, papel de parede. Cada uma em `editor/sections/<nome>.js`. As maiores se dividem: visualização ao vivo (986 linhas) em 3 arquivos, geral (726) em 2.
+3. Extrair as 18 seções (`// ------- nome`; o arquivo tem 19 linhas de separação, confira qual não é seção antes de cortar): auxiliares, editor de páginas, visualização ao vivo, pareamento Wi-Fi, aparelhos, importar e exportar, calendários, console de apps, adaptadores de rede, notícias, câmeras, regras, cuidado da bateria, webhooks, atalhos, geral, carregar e salvar, papel de parede. Cada uma em `editor/sections/<nome>.js`. As maiores se dividem: visualização ao vivo (986 linhas) em 3 arquivos, geral (726) em 2.
 4. O estado compartilhado (`cfg`, `catalogRaw`, `changed()`, `fillDefaults()`) vai para `editor/store.js` com importação explícita no lugar de variável global. **É o único passo que muda código, não só de lugar.**
-5. Verificação única: uma ferramenta descartável junta as seções na ordem original e compara com o `<script>` guardado; só as linhas de separação e as importações podem diferir.
+   - **Handlers no HTML.** Módulos não criam funções globais. As 6 linhas com `onclick=`, `onchange=` ou `oninput=` em `web/packages/editor/index.html` passam para `addEventListener` (ou a função é ligada em `window` de propósito). Liste-as antes de cortar.
+   - **Variáveis globais entre seções.** Antes de cortar, rode `eslint --rule no-undef` no `<script>` e mapeie quem usa o que de quem. Sem esse mapa, não corte.
+5. Verificação única: uma ferramenta descartável junta as seções na ordem original e compara com o `<script>` guardado; só as linhas de separação, as importações e os handlers do passo 4 podem diferir.
 6. Cada aba carrega sua seção ao ser aberta (`import()` no `hashchange`).
-**Aceite:** nenhum arquivo passa de 500 linhas; todos os testes de navegador e de C# passam (em especial `i18n-coverage.spec.js`, `shared-providers.spec.js` e `UsbLinkTests.cs`, que leem o texto do `settings.html` e vão precisar ler os arquivos novos); a página abre igual com o agente real e com a demonstração.
+7. **Ordem dos scripts.** `locale-en.js`, `lang-boot.js`, `i18n.js` e `appearance.js` continuam como scripts comuns, carregados **antes** do módulo do editor. Não mude essa ordem (o V4 é quem os troca).
+8. **Fatia piloto.** Faça primeiro uma seção pequena (por exemplo atalhos) em um PR de teste e veja o CI (4 grupos de testes de navegador). Só depois faça as outras.
+**Antes de começar:** escreva a nota curta do V3 em `android-legacy/docs/` (regra "plano antes do código"), abra a branch a partir do V2c (PR empilhado, sem reescrever commits) e anote a linha de base de testes.
+**Aceite:** nenhum arquivo passa de 500 linhas; todos os testes de navegador e de C# passam (em especial `i18n-coverage.spec.js`, `shared-providers.spec.js` e `UsbLinkTests.cs`, que leem o texto do `settings.html` e vão precisar ler os arquivos novos); `tools/pages/build.py`, `tools/demo-server.py`, `agent/PhoneBox.Agent/Config.cs` e `Program.cs` também citam `settings.html`: confirme que cada um continua achando o editor; a página abre igual com o agente real e com a demonstração.
 **Parar e avisar se:** uma função global usada por outra seção não puder virar importação sem mudar comportamento.
 
 ### V4. i18next pelo npm (1 a 2 dias)
