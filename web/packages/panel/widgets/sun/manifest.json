@@ -1,0 +1,14 @@
+[
+  {
+    "type": "sun",
+    "category": "Weather & sky",
+    "name": "Sun & moon",
+    "icon": "🌅",
+    "desc": "Sunrise, sunset, daylight left, UV index and the moon phase.",
+    "w": 4,
+    "h": 3,
+    "minW": 3,
+    "minH": 2,
+    "options": []
+  }
+]

@@ -1,0 +1,14 @@
+[
+  {
+    "type": "wordclock",
+    "category": "Time",
+    "name": "Word clock",
+    "icon": "🔤",
+    "desc": "The time in words, to the nearest five minutes: \"quarter past ten\".",
+    "w": 6,
+    "h": 3,
+    "minW": 3,
+    "minH": 2,
+    "options": []
+  }
+]

@@ -17,6 +17,7 @@ async function open(page) {
     pages: [{ id: 'html-test', title: 'Remote', widgets: [{ id: 'h0', type: 'html', x: 0, y: 0, w: 6, h: 6, options: { html: '<p>remote</p>' } }] }],
   }));
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   const handle = await page.locator('[data-id="html-test"] iframe.html-frame').elementHandle();
   const frame = await handle.contentFrame();
   await expect.poll(() => frame.evaluate(() => typeof window.phonebox?.run)).toBe('function');
@@ -103,6 +104,7 @@ async function openTwo(page, refuse = 0) {
       { id: 'h2', type: 'html', x: 4, y: 0, w: 4, h: 6, options: { html: '<p>b</p>' } }] }],
   }));
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   const frames = [];
   for (const i of [0, 1]) frames.push(await (await page.locator('[data-id="html-two"] iframe.html-frame').nth(i).elementHandle()).contentFrame());
   for (const f of frames) await expect.poll(() => f.evaluate(() => typeof window.phonebox?.run)).toBe('function');

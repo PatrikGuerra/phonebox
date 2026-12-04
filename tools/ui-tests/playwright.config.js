@@ -8,6 +8,7 @@ const python = process.platform === 'win32' ? 'python' : 'python3';
 
 module.exports = defineConfig({
   testDir: __dirname,
+  testIgnore: ['e2e/**'], // the end-to-end tests run against a real agent: playwright.e2e.config.js
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
   // In CI the tests run in parts (build.yml, --shard); each part writes a blob report and one job merges them into the HTML report.

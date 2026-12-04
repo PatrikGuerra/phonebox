@@ -1,0 +1,27 @@
+[
+  {
+    "type": "pagebuttons",
+    "category": "Layout",
+    "name": "Page buttons",
+    "icon": "🧭",
+    "desc": "Buttons that open your pages; the page you are on is highlighted.",
+    "w": 6,
+    "h": 2,
+    "minW": 1,
+    "minH": 1,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "ids",
+        "label": "Pages (none ticked = all)",
+        "type": "pages",
+        "default": []
+      }
+    ]
+  }
+]

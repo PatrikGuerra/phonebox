@@ -1,0 +1,67 @@
+[
+  {
+    "type": "glucose",
+    "category": "Personal",
+    "name": "Glucose",
+    "icon": "💧",
+    "desc": "Read-only glucose readings from Nightscout or Lumose, with age and recent history.",
+    "w": 4,
+    "h": 3,
+    "minW": 2,
+    "minH": 1,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": "Glucose"
+      },
+      {
+        "key": "units",
+        "label": "Units",
+        "type": "select",
+        "default": "mg/dL",
+        "choices": [
+          [
+            "mg/dL",
+            "mg/dL"
+          ],
+          [
+            "mmol/L",
+            "mmol/L"
+          ]
+        ]
+      },
+      {
+        "key": "low",
+        "label": "Low target (mg/dL)",
+        "type": "number",
+        "default": 70,
+        "min": 20,
+        "max": 500
+      },
+      {
+        "key": "high",
+        "label": "High target (mg/dL)",
+        "type": "number",
+        "default": 180,
+        "min": 21,
+        "max": 1000
+      },
+      {
+        "key": "hours",
+        "label": "History (hours)",
+        "type": "number",
+        "default": 3,
+        "min": 1,
+        "max": 6
+      },
+      {
+        "key": "showExtras",
+        "label": "Show extra data",
+        "type": "bool",
+        "default": true
+      }
+    ]
+  }
+]

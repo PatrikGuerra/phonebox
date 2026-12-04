@@ -282,6 +282,47 @@ jobs:
           name: phonebox-agent-${{ matrix.rid }}
           path: out/
 
+  # End to end: a published agent with its own settings file, and the browser on its real settings page and panel (its
+  # embedded web build and its real API, not the demo). tools/ui-tests/e2e/ holds the tests.
+  e2e:
+    name: End to end (real agent, settings page and panel)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish the agent (Linux, single file)
+        run: dotnet publish agent/PhoneBox.Agent -c Release -f net10.0 -r linux-x64 --self-contained true -p:PublishSingleFile=true -o out --nologo
+      - name: Start the agent with its own settings file and port
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e"
+          printf '{ "deviceSerial": "e2e-no-device", "updates": { "auto": false }, "lan": { "enabled": false } }\n' > "$RUNNER_TEMP/e2e/config.json"
+          chmod +x out/PhoneBoxAgent
+          out/PhoneBoxAgent --config "$RUNNER_TEMP/e2e/config.json" --port 18899 > "$RUNNER_TEMP/e2e/agent.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:18899/api/info > /dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:18899/api/info
+      - name: Install Playwright
+        working-directory: tools/ui-tests
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: End-to-end tests against the agent
+        working-directory: tools/ui-tests
+        run: npx playwright test -c playwright.e2e.config.js
+        env:
+          E2E_URL: http://127.0.0.1:18899
+          CI: '1'
+      - name: Agent log
+        if: always()
+        run: cat "$RUNNER_TEMP/e2e/agent.log" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-test-results
+          path: tools/ui-tests/test-results/
+
   artifact-transfer:
     name: Artifact transfer contract
     uses: ./.github/workflows/artifact-contract.yml

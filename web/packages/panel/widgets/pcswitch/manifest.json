@@ -1,0 +1,21 @@
+[
+  {
+    "type": "pcswitch",
+    "category": "Personal",
+    "name": "Computers",
+    "icon": "🖥️",
+    "desc": "The computers this phone is paired with over Wi-Fi; tap one to switch to it.",
+    "w": 4,
+    "h": 2,
+    "minW": 2,
+    "minH": 1,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title (empty = none)",
+        "type": "text",
+        "default": "Computers"
+      }
+    ]
+  }
+]

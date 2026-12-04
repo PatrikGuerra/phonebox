@@ -1,0 +1,14 @@
+[
+  {
+    "type": "progress",
+    "category": "Time",
+    "name": "Time progress",
+    "icon": "📆",
+    "desc": "How much of the day, week, month and year has passed.",
+    "w": 4,
+    "h": 3,
+    "minW": 2,
+    "minH": 2,
+    "options": []
+  }
+]

@@ -1,0 +1,65 @@
+[
+  {
+    "type": "vikunja",
+    "category": "Web & data",
+    "name": "Vikunja tasks",
+    "icon": "📋",
+    "desc": "Open tasks from your Vikunja server (set up in Settings › General), soonest due first. With \"Mark tasks done from the phone\" on, a tap marks a task done.",
+    "w": 4,
+    "h": 3,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title (empty = none)",
+        "type": "text",
+        "default": "Vikunja"
+      },
+      {
+        "key": "project",
+        "label": "Only this project (its name or id; empty = all)",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "due",
+        "label": "Show",
+        "type": "select",
+        "default": "all",
+        "choices": [
+          [
+            "all",
+            "All open tasks"
+          ],
+          [
+            "overdue",
+            "Overdue"
+          ],
+          [
+            "today",
+            "Due today or overdue"
+          ],
+          [
+            "week",
+            "Due in the next 7 days"
+          ]
+        ]
+      },
+      {
+        "key": "limit",
+        "label": "At most this many tasks",
+        "type": "number",
+        "default": 20,
+        "min": 1,
+        "max": 100
+      },
+      {
+        "key": "control",
+        "label": "Mark tasks done from the phone (a tap asks first)",
+        "type": "bool",
+        "default": false
+      }
+    ]
+  }
+]

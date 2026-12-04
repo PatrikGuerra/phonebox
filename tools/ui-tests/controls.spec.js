@@ -8,6 +8,7 @@ async function show(page, type, options = {}) {
       pages: [{ id: 'controls', title: 'Controls', widgets: [{ id: 'control', type, x: 0, y: 0, w: 12, h: 6, options }] }] }));
   }, { type, options });
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('body')).not.toHaveClass(/night/);
 }
 
@@ -110,6 +111,7 @@ test('Plex playlists lists the configured Plex playlists',async({page})=>{
       pages:[{id:'controls',title:'Controls',widgets:[{id:'control',type:'plex-playlists',x:0,y:0,w:12,h:6,options:{}}]}]}));
   });
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.getByRole('button',{name:/Spotify one/})).toHaveCount(0);
   await expect(page.getByRole('button',{name:/Chill/})).toBeVisible();
   await expect(page.getByRole('button',{name:/Focus/})).toBeVisible();
@@ -194,6 +196,7 @@ for(const viewport of [{width:780,height:360},{width:360,height:780}]){
 
 test('radio cards ignore overlapping taps while a station toggle command is in flight', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({
@@ -325,6 +328,7 @@ test('meeting-status renders live on-air state and out-of-order work/push polls 
     }));
   });
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.addStyleTag({ content: '* { transition: none !important; animation: none !important; }' });
   await expect(page.locator('.w-meeting-status .oa-sign')).toHaveText('IN CALL');
 

@@ -1,0 +1,14 @@
+[
+  {
+    "type": "calendar",
+    "category": "Time",
+    "name": "Calendar",
+    "icon": "📅",
+    "desc": "This month with today highlighted.",
+    "w": 4,
+    "h": 4,
+    "minW": 3,
+    "minH": 3,
+    "options": []
+  }
+]

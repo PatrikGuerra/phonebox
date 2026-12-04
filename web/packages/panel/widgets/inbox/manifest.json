@@ -1,0 +1,14 @@
+[
+  {
+    "type": "inbox",
+    "category": "Web & data",
+    "name": "Notifications",
+    "icon": "📬",
+    "desc": "The latest messages sent with POST /api/notify.",
+    "w": 4,
+    "h": 3,
+    "minW": 2,
+    "minH": 2,
+    "options": []
+  }
+]

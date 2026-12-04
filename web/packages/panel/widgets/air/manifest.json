@@ -1,0 +1,14 @@
+[
+  {
+    "type": "air",
+    "category": "Weather & sky",
+    "name": "Air quality",
+    "icon": "🍃",
+    "desc": "European air quality index and pollutants for the configured location.",
+    "w": 4,
+    "h": 2,
+    "minW": 2,
+    "minH": 1,
+    "options": []
+  }
+]

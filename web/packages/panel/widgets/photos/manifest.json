@@ -1,0 +1,45 @@
+[
+  {
+    "type": "photos",
+    "category": "Personal",
+    "name": "Photo frame",
+    "icon": "🖼️",
+    "desc": "A slideshow of the photos in a folder on the PC (a synced OneDrive, Dropbox or iCloud folder works too); set it up in Settings › General.",
+    "w": 6,
+    "h": 4,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "interval",
+        "label": "Next photo every (seconds)",
+        "type": "number",
+        "default": 30,
+        "min": 5,
+        "max": 3600
+      },
+      {
+        "key": "fit",
+        "label": "Fit",
+        "type": "select",
+        "default": "cover",
+        "choices": [
+          [
+            "cover",
+            "Fill the widget (crop)"
+          ],
+          [
+            "contain",
+            "Show the whole photo"
+          ]
+        ]
+      },
+      {
+        "key": "shuffle",
+        "label": "Shuffle",
+        "type": "bool",
+        "default": true
+      }
+    ]
+  }
+]
