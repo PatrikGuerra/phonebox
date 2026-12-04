@@ -90,7 +90,7 @@ O painel do tablet 2.3 (`android-legacy/`), a lógica do agente em C# (só os po
 |---|---|
 | V0 | feito (veredito: seguir, com condições; veja "Resultado do V0"), branch `web/v0-vite-feasibility` |
 | V1 | feito, PR #7 (CI todo verde: agente nos 4 sistemas, APK, iOS, 924 testes de navegador). Não testado no celular nem no tablet. Branch `web/v1-skeleton` |
-| V2 | em parte: V2a feito (PR #10); V2b feito (PRs #11 e o seguinte; `main.js` com 293 linhas); V2c não começado. Veja `plano-vite-v2.md` |
+| V2 | feito: V2a (PR #10), V2b (PRs #11 e #12; `main.js` com 293 linhas), V2c (uma pasta por widget; relógio e clima com 60% menos JavaScript). Veja `plano-vite-v2.md` |
 | V3 a V8 | não começados |
 
 ---
