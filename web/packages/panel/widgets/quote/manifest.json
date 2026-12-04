@@ -1,0 +1,29 @@
+[
+  {
+    "type": "quote",
+    "category": "Personal",
+    "name": "Quote",
+    "icon": "💬",
+    "desc": "A rotating quote; tap for the next one.",
+    "w": 4,
+    "h": 2,
+    "minW": 2,
+    "minH": 1,
+    "options": [
+      {
+        "key": "minutes",
+        "label": "Change every (minutes)",
+        "type": "number",
+        "default": 30,
+        "min": 1,
+        "max": 1440
+      },
+      {
+        "key": "quotes",
+        "label": "Your own quotes, one per line ('text — author'); empty = built-in",
+        "type": "lines",
+        "default": []
+      }
+    ]
+  }
+]

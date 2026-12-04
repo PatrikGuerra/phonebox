@@ -1,0 +1,27 @@
+[
+  {
+    "type": "obs",
+    "category": "Computer",
+    "name": "OBS Studio",
+    "icon": "🎬",
+    "desc": "Live and recording state with timers, the current scene and scene buttons; start / stop and switch scenes from the phone (if allowed).",
+    "w": 4,
+    "h": 4,
+    "minW": 3,
+    "minH": 2,
+    "options": [
+      {
+        "key": "scenes",
+        "label": "Show the scene buttons",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "control",
+        "label": "Allow recording, streaming and scene switching from the phone",
+        "type": "bool",
+        "default": true
+      }
+    ]
+  }
+]

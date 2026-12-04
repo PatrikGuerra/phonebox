@@ -1,0 +1,49 @@
+[
+  {
+    "type": "crypto",
+    "category": "Web & data",
+    "name": "Crypto prices",
+    "icon": "🪙",
+    "desc": "Prices with the 24-hour change and a 7-day trend (CoinGecko).",
+    "w": 4,
+    "h": 3,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "coins",
+        "label": "Coins (CoinGecko ids, one per line)",
+        "type": "lines",
+        "default": [
+          "bitcoin",
+          "ethereum",
+          "solana"
+        ]
+      },
+      {
+        "key": "currency",
+        "label": "Currency",
+        "type": "select",
+        "default": "usd",
+        "choices": [
+          [
+            "usd",
+            "USD"
+          ],
+          [
+            "eur",
+            "EUR"
+          ],
+          [
+            "try",
+            "TRY"
+          ],
+          [
+            "gbp",
+            "GBP"
+          ]
+        ]
+      }
+    ]
+  }
+]

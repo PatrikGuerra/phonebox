@@ -1,0 +1,75 @@
+[
+  {
+    "type": "pomodoro",
+    "category": "Time",
+    "name": "Pomodoro",
+    "icon": "🍅",
+    "desc": "Focus timer with breaks, long breaks or your own sequence; vibrates when a step ends.",
+    "w": 4,
+    "h": 4,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "focus",
+        "label": "Focus minutes",
+        "type": "number",
+        "default": 25,
+        "min": 1,
+        "max": 180
+      },
+      {
+        "key": "break",
+        "label": "Break minutes",
+        "type": "number",
+        "default": 5,
+        "min": 1,
+        "max": 60
+      },
+      {
+        "key": "longEvery",
+        "label": "Long break after every ... focus sessions (0 = never)",
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 12
+      },
+      {
+        "key": "longBreak",
+        "label": "Long break minutes",
+        "type": "number",
+        "default": 15,
+        "min": 1,
+        "max": 120
+      },
+      {
+        "key": "sequence",
+        "label": "Own sequence instead, e.g. 25 focus, 5 break, 25 focus, 15 long",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "rounds",
+        "label": "Repeat the sequence (times, 0 = keep going)",
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 99
+      },
+      {
+        "key": "sound",
+        "label": "Play a sound when a step ends",
+        "type": "bool",
+        "default": false
+      },
+      {
+        "key": "soundVolume",
+        "label": "Sound volume (% of the phone's media volume)",
+        "type": "number",
+        "default": 60,
+        "min": 10,
+        "max": 100
+      }
+    ]
+  }
+]

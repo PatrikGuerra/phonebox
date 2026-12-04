@@ -1,0 +1,13 @@
+[
+  {
+    "type": "focushistory",
+    "category": "Time",
+    "name": "Focus history",
+    "icon": "📈",
+    "desc": "Finished Pomodoro focus minutes per day over the last seven days.",
+    "w": 7,
+    "h": 4,
+    "minW": 3,
+    "minH": 2
+  }
+]

@@ -1,0 +1,21 @@
+[
+  {
+    "type": "rules",
+    "category": "Computer",
+    "name": "Rules",
+    "icon": "⚡",
+    "desc": "Your automation rules: which ones hold right now, and a button to pause them all for an hour.",
+    "w": 4,
+    "h": 4,
+    "minW": 3,
+    "minH": 2,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": "Rules"
+      }
+    ]
+  }
+]

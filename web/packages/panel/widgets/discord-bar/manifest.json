@@ -1,0 +1,27 @@
+[
+  {
+    "type": "discord-bar",
+    "category": "Computer",
+    "name": "Discord current channel",
+    "icon": "🔊",
+    "desc": "The voice channel you are in, who is there and mute / deafen / leave (with screen share and chat when they are on) as a bar that fits any size. Outside a voice channel it hides and the widgets next to it take its place.",
+    "w": 12,
+    "h": 1,
+    "minW": 2,
+    "minH": 1,
+    "options": [
+      {
+        "key": "autoHide",
+        "label": "Hide outside a voice channel (the widgets next to it take its place)",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "control",
+        "label": "Allow mute, deafen, leave and stopping a screen share from the phone",
+        "type": "bool",
+        "default": false
+      }
+    ]
+  }
+]

@@ -1,0 +1,71 @@
+[
+  {
+    "type": "feeds",
+    "category": "Web & data",
+    "name": "News feeds",
+    "icon": "🗞️",
+    "desc": "Headlines from your RSS and Atom feeds (set up in Settings › General). With \"Open articles on the PC\" on, a tap opens the article in the PC's browser.",
+    "w": 6,
+    "h": 4,
+    "minW": 3,
+    "minH": 2,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title (empty = none)",
+        "type": "text",
+        "default": "News"
+      },
+      {
+        "key": "category",
+        "label": "Only this category (its category in Settings; empty = all)",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "feed",
+        "label": "Only this feed (its name in Settings; empty = all feeds)",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "showSource",
+        "label": "Show the feed's name",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "showTime",
+        "label": "Show how old each headline is",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "lines",
+        "label": "Lines per headline",
+        "type": "select",
+        "default": "1",
+        "choices": [
+          [
+            "1",
+            "1"
+          ],
+          [
+            "2",
+            "2"
+          ],
+          [
+            "3",
+            "3"
+          ]
+        ]
+      },
+      {
+        "key": "open",
+        "label": "Open articles on the PC when tapped (starts the PC's browser)",
+        "type": "bool",
+        "default": false
+      }
+    ]
+  }
+]

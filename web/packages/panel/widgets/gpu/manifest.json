@@ -1,0 +1,35 @@
+[
+  {
+    "type": "gpu",
+    "category": "Computer",
+    "name": "GPU details",
+    "icon": "🎮",
+    "desc": "One graphics card in depth: load, VRAM, temperatures, power, clocks, fan and driver. NVIDIA, AMD and Intel.",
+    "w": 4,
+    "h": 4,
+    "minW": 3,
+    "minH": 2,
+    "options": [
+      {
+        "key": "adapter",
+        "label": "GPU",
+        "type": "select",
+        "default": "0",
+        "choices": [
+          [
+            "0",
+            "Main GPU"
+          ],
+          [
+            "1",
+            "Second GPU (e.g. integrated)"
+          ],
+          [
+            "2",
+            "Third GPU"
+          ]
+        ]
+      }
+    ]
+  }
+]
