@@ -57,7 +57,8 @@ def settings_html(relay=False):
     assert '<script>' in html
     return (html.replace('<script>', demo_tag(relay=relay) + '<script>', 1)
             .replace('href="/favicon.ico"', 'href="../favicon.ico"').replace('src="/favicon.ico"', 'src="../favicon.ico"')
-            .replace('href="/panel/lucide.css"', 'href="../panel/lucide.css"').replace('src="/panel/lucide.js"', 'src="../panel/lucide.js"'))
+            .replace('href="/panel/lucide.css"', 'href="../panel/lucide.css"').replace('src="/panel/lucide.js"', 'src="../panel/lucide.js"')
+            .replace('src="/panel/editor/main.js"', 'src="../panel/editor/main.js"'))
 
 
 def build(out):

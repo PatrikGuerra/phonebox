@@ -38,7 +38,7 @@ export default defineConfig({
     cssTarget: 'chrome83',
     modulePreload: { polyfill: false },
     rollupOptions: {
-      input: { index: resolve(panel, 'index.html'), ...Object.fromEntries(named.map((n) => [n, resolve(panel, n + '.js')])) },
+      input: { index: resolve(panel, 'index.html'), 'editor/main': resolve(editor, 'main.js'), ...Object.fromEntries(named.map((n) => [n, resolve(panel, n + '.js')])) },
       preserveEntrySignatures: 'strict',
       output: {
         // function names stay: a UI test finds the wake button's timer by its function's source text ("wakeRender")

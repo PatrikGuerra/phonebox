@@ -7,8 +7,8 @@ Read this first if you edit the phone panel or the settings page. Everything her
 | Path | What it is |
 |---|---|
 | `packages/panel/` | The phone panel: `index.html`, `main.js` (imports, the pages' state and the start; it re-exports every name of `core/`), `core/*.js` (one file per subject: media, weather, navigation, approval prompts, agent data...), `widgets/<name>/` (one folder per widget, see rule 3) and `widgets/<family>.js` (what a family of widgets shares), `locales/<code>.js` (one file per language), CSS. Runs on the phone, the tablet browser and the PC's live preview. |
-| `packages/editor/index.html` | The settings page and layout editor (one file: HTML, CSS and a script). Opens only on the PC. |
-| `vite.config.js` | Builds the panel and copies the editor. |
+| `packages/editor/` | The settings page and layout editor. `index.html` is the HTML, the CSS and the part of the script that is not yet a module. `main.js` imports `store.js` (the shared helpers: `toast`, `changed`, `getPath`, `setPath`, `tl`) and `sections/*.js`, one file per part of the page (V3 of `android-legacy/docs/plano-vite.md`; 15 parts so far). A section imports what it needs from `store.js`; the state (`cfg`, `saved`, `cfgVersion`, `catalogRaw`) and the big parts (pages, live preview, general, load and save) are still in `index.html`. The module tag at the end of `index.html` runs before `DOMContentLoaded`; `load()` fetches at once and draws only after it (`sectionsReady`). Opens only on the PC. |
+| `vite.config.js` | Builds the panel and the editor's modules (`dist/panel/editor/main.js`, which the page loads with a module tag), and copies the editor's `index.html`. |
 | `dist/` | The build output. **Not in git.** The agent, the APK, the iOS app and the web demo all take it from here. |
 
 ## Commands (run in `web/`)
