@@ -1,0 +1,27 @@
+[
+  {
+    "type": "nextup",
+    "category": "Time",
+    "name": "Next up",
+    "icon": "⏭️",
+    "desc": "Your next calendar event, big, with a countdown; during an event, how much of it is left.",
+    "w": 4,
+    "h": 3,
+    "minW": 3,
+    "minH": 2,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": "Next up"
+      },
+      {
+        "key": "calendars",
+        "label": "Only these calendars (names, comma-separated; empty = all)",
+        "type": "text",
+        "default": ""
+      }
+    ]
+  }
+]

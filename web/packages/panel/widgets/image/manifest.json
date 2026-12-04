@@ -1,0 +1,51 @@
+[
+  {
+    "type": "image",
+    "category": "Web & data",
+    "name": "Image",
+    "icon": "🖼️",
+    "desc": "A picture or webcam snapshot from a URL, optionally refreshed.",
+    "w": 4,
+    "h": 3,
+    "minW": 1,
+    "minH": 1,
+    "options": [
+      {
+        "key": "url",
+        "label": "Image address (https://…)",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "minutes",
+        "label": "Reload every (minutes, 0 = never)",
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 1440
+      },
+      {
+        "key": "fit",
+        "label": "Fit",
+        "type": "select",
+        "default": "cover",
+        "choices": [
+          [
+            "cover",
+            "Fill"
+          ],
+          [
+            "contain",
+            "Whole image"
+          ]
+        ]
+      },
+      {
+        "key": "caption",
+        "label": "Caption",
+        "type": "text",
+        "default": ""
+      }
+    ]
+  }
+]

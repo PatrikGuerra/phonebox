@@ -531,6 +531,7 @@ test('a metric tile and a gauge can show the CPU power', async ({ page }) => {
   });
   await page.reload();
   const tile = page.locator('.w-stat');
+  await expect(tile).toHaveCount(1); // the saved layout shows until the new settings arrive
   await expect(tile.locator('.t-label')).toHaveText('CPU POWER');
   await expect(tile.locator('.t-val small')).toHaveText('W');
   await expect(tile.locator('.t-val b')).toHaveText(/^\d+$/);

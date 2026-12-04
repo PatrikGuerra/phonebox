@@ -10,6 +10,8 @@ async function layout(page, widgets, extra = {}) {
   await page.goto('/panel/');
   await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
+  // the fallback pages draw first; the asked widget comes once the settings and its folder are here
+  if (widgets[0]?.type) await expect(page.locator(`.w-${widgets[0].type}`).first()).toBeAttached();
   await expect(page.locator('body')).not.toHaveClass(/night/);
 }
 const widget = (type, options = {}) => ({ id: 'test', type, x: 0, y: 0, w: 12, h: 6, options });

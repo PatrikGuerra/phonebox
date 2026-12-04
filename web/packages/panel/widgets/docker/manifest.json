@@ -1,0 +1,39 @@
+[
+  {
+    "type": "docker",
+    "category": "Computer",
+    "name": "Docker",
+    "icon": "🐳",
+    "desc": "Docker or Podman containers with their state, CPU and memory; tap one to start, stop or restart it (if allowed).",
+    "w": 4,
+    "h": 4,
+    "minW": 3,
+    "minH": 2,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": "Docker"
+      },
+      {
+        "key": "filter",
+        "label": "Only containers whose name or Compose project contains",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "stopped",
+        "label": "Show stopped containers",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "control",
+        "label": "Allow start / stop / restart from the phone",
+        "type": "bool",
+        "default": false
+      }
+    ]
+  }
+]

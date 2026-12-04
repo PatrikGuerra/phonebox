@@ -5,8 +5,10 @@ const path = require('path');
 
 const WWW = path.join(__dirname, '..', 'web', 'packages', 'panel');
 const js = (dir) => (fs.existsSync(path.join(WWW, dir)) ? fs.readdirSync(path.join(WWW, dir)).filter((f) => f.endsWith('.js')).map((f) => `${dir}/${f}`) : []);
+// widgets/<folder>/index.js: one folder per widget (V2c)
+const folders = (dir) => fs.readdirSync(path.join(WWW, dir), { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(WWW, dir, d.name, 'index.js'))).map((d) => `${dir}/${d.name}/index.js`);
 // core/ holds the parts of main.js that were moved out of it (V2b of android-legacy/docs/plano-vite.md)
-const FILES = ['main.js', ...js('core'), ...js('widgets')];
+const FILES = ['main.js', ...js('core'), ...js('widgets'), ...folders('widgets')];
 const LIT = String.raw`'((?:[^'\\\n]|\\.)*)'`;
 const unquote = (s) => s.replace(/\\'/g, "'");
 

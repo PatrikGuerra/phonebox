@@ -11,6 +11,7 @@ test('AI sessions widget renders the Grok glyph, name and token note', async ({ 
     }));
   });
   await page.reload();
+  await expect(page.locator('.w-sessions')).toBeAttached(); // the widget's folder loads before it is drawn
   await page.evaluate(async () => {
     const { D, emit } = await import('/panel/main.js');
     window.onAppPause(true);

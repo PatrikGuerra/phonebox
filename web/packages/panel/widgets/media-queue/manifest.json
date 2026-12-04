@@ -1,0 +1,27 @@
+[
+  {
+    "type": "media-queue",
+    "category": "Control Deck",
+    "name": "Spotify queue",
+    "icon": "🎛️",
+    "desc": "What is playing and what comes next on Spotify, with covers; tap a track to play it. Requires connection.",
+    "w": 6,
+    "h": 4,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "covers",
+        "label": "Show covers (the phone loads them from Spotify's image server)",
+        "type": "bool",
+        "default": true
+      }
+    ]
+  }
+]

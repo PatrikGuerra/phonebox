@@ -1,0 +1,27 @@
+[
+  {
+    "type": "obs-recording",
+    "category": "Control Deck",
+    "name": "OBS recording and stream",
+    "icon": "🎛️",
+    "desc": "Recording, pause and stream controls with elapsed time.",
+    "w": 6,
+    "h": 4,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "control",
+        "label": "Allow OBS controls from the phone",
+        "type": "bool",
+        "default": false
+      }
+    ]
+  }
+]
