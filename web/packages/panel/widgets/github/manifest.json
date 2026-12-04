@@ -1,0 +1,14 @@
+[
+  {
+    "type": "github",
+    "category": "AI & code",
+    "name": "GitHub",
+    "icon": "🐙",
+    "desc": "Review requests, your pull requests with CI, notifications.",
+    "w": 5,
+    "h": 6,
+    "minW": 3,
+    "minH": 3,
+    "options": []
+  }
+]

@@ -1,0 +1,14 @@
+[
+  {
+    "type": "battery",
+    "category": "Personal",
+    "name": "Phone battery",
+    "icon": "🔋",
+    "desc": "Battery level, charging state and temperature of the panel phone.",
+    "w": 2,
+    "h": 3,
+    "minW": 2,
+    "minH": 2,
+    "options": []
+  }
+]

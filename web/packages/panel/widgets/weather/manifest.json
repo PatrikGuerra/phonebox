@@ -1,0 +1,14 @@
+[
+  {
+    "type": "weather",
+    "category": "Weather & sky",
+    "name": "Weather",
+    "icon": "⛅",
+    "desc": "Current conditions for the configured location.",
+    "w": 4,
+    "h": 2,
+    "minW": 2,
+    "minH": 1,
+    "options": []
+  }
+]
