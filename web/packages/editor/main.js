@@ -1,4 +1,4 @@
-// The settings page's modules. index.html loads this with import() and starts only after it has run.
+// The settings page's modules. index.html loads this with a module tag and draws only after it has run.
 // Each file in sections/ is one part of the page (see web/AGENTS.md); the rest still lives in index.html's script.
 import './sections/net-adapters.js';
 import './sections/phones.js';
