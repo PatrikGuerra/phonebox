@@ -27,6 +27,7 @@ import { applyBrightness, assignDarkRoom, darkSince, initSensors } from './core/
 import { initBurnIn, tick } from './core/burn-in.js';
 import { applyDisplay, applyWork, initAgentData, loadCalendar, loadConfig, loadLlamaSwap, loadProcs, loadPush, loadQuotas, loadWork } from './core/agent-data.js';
 import { beat, idle, initWake, poll, streaming } from './core/wake.js';
+import { initBatteryReport } from './core/battery-report.js';
 export { applyState, idle, lastStateAt, poll, setOnline, streamOn, streaming } from './core/wake.js';
 export { applyDisplay, applyWork, configMark, configReadSince, loadCalendar, loadConfig, loadLlamaSwap, loadProcs, loadPush, loadQuotas, loadWork, localWriteStored } from './core/agent-data.js';
 export { applyBurnIn, dimmed, tick, undim, wakeFromDim } from './core/burn-in.js';
@@ -289,20 +290,4 @@ if (PREVIEW) {
   window.parent.postMessage({ type: 'phonebox-preview-ready' }, location.origin);
 }
 
-// ---------------------------------------------------------------- battery report (the agent's charge guard)
-function reportBattery() {
-  if (PREVIEW || !bridge?.battery || !online) return;
-  try {
-    const b = JSON.parse(bridge.battery());
-    // the phone's view of its USB link lets the agent explain a cable that only charges (see UsbDoctor.cs)
-    const usb = b.usb ? ['connected', 'configured', 'adb'].filter((k) => b.usb[k]).join(',') || 'none' : '';
-    if (b.level >= 0) api(`/phone/battery?level=${b.level}&plugged=${!!b.plugged}&temp=${b.temp || 0}&source=${b.source || ''}&usb=${usb}&viewWidth=${window.innerWidth}&viewHeight=${window.innerHeight}`, 'POST', 4000).catch(() => {});
-  } catch (_) {}
-}
-let resizeReportTimer;
-window.addEventListener('resize', () => {
-  clearTimeout(resizeReportTimer);
-  resizeReportTimer = setTimeout(reportBattery, 300);
-});
-setInterval(reportBattery, 30_000);
-setTimeout(reportBattery, 5000);
+initBatteryReport(); // core/battery-report.js
