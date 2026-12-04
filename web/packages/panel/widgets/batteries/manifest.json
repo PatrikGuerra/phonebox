@@ -1,0 +1,35 @@
+[
+  {
+    "type": "batteries",
+    "category": "Computer",
+    "name": "Device batteries",
+    "icon": "🎧",
+    "desc": "Battery levels of wireless headphones, mice, keyboards and controllers connected to the PC (and the panel phone).",
+    "w": 4,
+    "h": 3,
+    "minW": 3,
+    "minH": 1,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": "Batteries"
+      },
+      {
+        "key": "phone",
+        "label": "Include the panel phone",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "low",
+        "label": "Low below (%)",
+        "type": "number",
+        "default": 20,
+        "min": 5,
+        "max": 50
+      }
+    ]
+  }
+]

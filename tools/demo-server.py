@@ -26,6 +26,7 @@ PAGES = ROOT / 'tools' / 'pages'
 _spec = importlib.util.spec_from_file_location('pages_build', PAGES / 'build.py')
 site = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(site)
+site.ensure_web_build()
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8790
 
 # webhooks received by this server, relayed to the open tabs over /demo/events (server-sent events)

@@ -4,7 +4,7 @@ An initial iOS companion app for PhoneBox. It pairs with the same desktop agent 
 the same web panel, inside a SwiftUI shell and a `WKWebView`.
 
 There are no releases for this app; it is built from source. The panel is **not** duplicated: the Xcode build
-copies `android/app/src/main/assets/www` into `PhoneBox.app/www`, so the Android app remains the single source of
+copies `web/dist/panel` (the output of `npm run build` in `web/`) into `PhoneBox.app/www`, so `web/` remains the single source of
 the panel, its widgets and its translations.
 
 ## Requirements

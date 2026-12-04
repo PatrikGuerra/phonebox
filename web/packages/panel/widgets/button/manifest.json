@@ -1,0 +1,33 @@
+[
+  {
+    "type": "button",
+    "category": "Computer",
+    "name": "Big button",
+    "icon": "🔘",
+    "desc": "One shortcut as a large key.",
+    "w": 3,
+    "h": 2,
+    "minW": 1,
+    "minH": 1,
+    "options": [
+      {
+        "key": "id",
+        "label": "Shortcut",
+        "type": "shortcut",
+        "default": ""
+      },
+      {
+        "key": "cover",
+        "label": "Fill the button with the shortcut's uploaded picture",
+        "type": "bool",
+        "default": false
+      },
+      {
+        "key": "showLabel",
+        "label": "Show the label",
+        "type": "bool",
+        "default": true
+      }
+    ]
+  }
+]

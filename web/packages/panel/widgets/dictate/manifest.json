@@ -1,0 +1,39 @@
+[
+  {
+    "type": "dictate",
+    "category": "Computer",
+    "name": "Dictation",
+    "icon": "🎙️",
+    "desc": "Tap the microphone and speak: the phone's speech recognizer turns it into text, typed into the app in front on the PC.",
+    "w": 4,
+    "h": 3,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "control",
+        "label": "Type the text on the computer",
+        "type": "bool",
+        "default": false
+      },
+      {
+        "key": "enter",
+        "label": "Press Enter after the text",
+        "type": "bool",
+        "default": false
+      },
+      {
+        "key": "language",
+        "label": "Language (e.g. en-US; blank = the phone's)",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "offline",
+        "label": "Recognize on the phone only (Android 12+, with its offline language)",
+        "type": "bool",
+        "default": false
+      }
+    ]
+  }
+]

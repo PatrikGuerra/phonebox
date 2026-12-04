@@ -1213,6 +1213,9 @@
     if (url.origin !== location.origin || i < 0) return realFetch(input, init);
     return handle((init.method || 'GET').toUpperCase(), url.pathname.slice(i), url.searchParams, init.body, new Headers(init.headers || {}));
   };
+  // the demo's settings exist from the start, as a real agent's do: a page does not have to ask for them first
+  // (the panel's first request waits for its widget files, and tests read pb-demo-config right after opening a page)
+  loadConfig().catch(() => {});
 
   // Album art and radio logos are <img>, which fetch() does not see: swap their address for the demo cover.
   // App icons become a coloured tile with the app's initial.

@@ -12,6 +12,7 @@ test.beforeEach(async ({ page }) => {
     localStorage.setItem('pb-demo-config', config);
   });
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
 });
 
 test('a cancelled Media volume drag stops suppressing agent volume updates', async ({ page }) => {

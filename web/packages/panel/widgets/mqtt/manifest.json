@@ -1,0 +1,39 @@
+[
+  {
+    "type": "mqtt",
+    "category": "Web & data",
+    "name": "MQTT",
+    "icon": "🛰️",
+    "desc": "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.",
+    "w": 4,
+    "h": 3,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": "MQTT"
+      },
+      {
+        "key": "keys",
+        "label": "Keys of the pushed values to show, separated by commas (the keys of your MQTT subscriptions)",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "actions",
+        "label": "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "control",
+        "label": "Allow MQTT actions from the phone",
+        "type": "bool",
+        "default": false
+      }
+    ]
+  }
+]

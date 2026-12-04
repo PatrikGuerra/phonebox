@@ -23,6 +23,7 @@ test('every chart area is painted before the first metric line', async ({ page }
 
 test('Pages shows Windows sensor setup and the state reported by the agent', async ({ page }) => {
   await page.goto('/settings/');
+  await page.waitForFunction(() => typeof saved === 'string' && saved !== '' && cfg && cfg.pages); // the settings are loaded
   const report = (os, lhm) => page.evaluate(async ({ os, lhm }) => {
     const read = window.fetch;
     window.fetch = (input, ...rest) => input === '/api/info'

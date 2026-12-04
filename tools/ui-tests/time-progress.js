@@ -4,6 +4,7 @@ async function progressAt(page, instant) {
   await page.clock.setFixedTime(new Date(instant));
   return page.evaluate(async () => {
     await import('/panel/main.js');
+    await (await import('/panel/main.js')).loadAllWidgets(); // widget files load per page: this test uses any type
     const { W } = await import('/panel/registry.js');
     const box = document.createElement('div');
     document.body.append(box);

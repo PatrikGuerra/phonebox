@@ -33,7 +33,7 @@ print(f'PASS: {version}; Android metadata; {len(widgets)} widgets; {len(template
 
 
 def check_languages():
-    www = root / 'android/app/src/main/assets/www'
+    www = root / 'web/packages/panel'
     res = root / 'android/app/src/main/res'
     agent = root / 'agent/PhoneBox.Agent'
     source = (www / 'i18n.js').read_text(encoding='utf-8')
@@ -75,7 +75,7 @@ def check_languages():
     assert {p[len('locales/'):-3] for p in packs if p.startswith('locales/')} == codes - {'en'}, 'one file per language in locales/'
     boot = (www / 'lang-boot.js').read_text(encoding='utf-8')
     assert set(re.findall(r"'([\w-]+)'", re.search(r'CODES = \[([^\]]+)\]', boot)[1])) == codes - {'en'}, 'lang-boot.js lists the languages of i18n.js'
-    for page in (www / 'index.html', agent / 'settings.html'):
+    for page in (www / 'index.html', root / 'web/packages/editor/index.html'):
         loaded = re.findall(r'<script src="(?:\.\./panel/)?(locale-[\w-]+\.js)">', page.read_text(encoding='utf-8'))
         assert len(loaded) == len(set(loaded)) and set(loaded) == {p for p in packs if '/' not in p}, page
 

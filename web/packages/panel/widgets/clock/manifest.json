@@ -1,0 +1,78 @@
+[
+  {
+    "type": "clock",
+    "category": "Time",
+    "name": "Clock",
+    "icon": "🕒",
+    "desc": "Big clock and date; optional status line and current weather.",
+    "w": 6,
+    "h": 4,
+    "minW": 2,
+    "minH": 1,
+    "options": [
+      {
+        "key": "status",
+        "label": "Status line (PC, battery, quotas)",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "providers",
+        "label": "Providers",
+        "type": "multi",
+        "default": [
+          "claude",
+          "codex",
+          "antigravity",
+          "grok"
+        ],
+        "choices": [
+          [
+            "claude",
+            "Claude"
+          ],
+          [
+            "codex",
+            "Codex"
+          ],
+          [
+            "antigravity",
+            "Antigravity"
+          ],
+          [
+            "grok",
+            "Grok"
+          ]
+        ]
+      },
+      {
+        "key": "weather",
+        "label": "Current weather",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "date",
+        "label": "Date",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "align",
+        "label": "Align",
+        "type": "select",
+        "default": "start",
+        "choices": [
+          [
+            "start",
+            "Start"
+          ],
+          [
+            "center",
+            "Center"
+          ]
+        ]
+      }
+    ]
+  }
+]

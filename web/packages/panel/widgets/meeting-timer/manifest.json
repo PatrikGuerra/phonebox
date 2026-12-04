@@ -1,0 +1,35 @@
+[
+  {
+    "type": "meeting-timer",
+    "category": "Control Deck",
+    "name": "Meeting timer",
+    "icon": "🎛️",
+    "desc": "Persistent elapsed meeting timer with overtime indication.",
+    "w": 6,
+    "h": 4,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "minutes",
+        "label": "Overtime after minutes",
+        "type": "number",
+        "default": 30,
+        "min": 1,
+        "max": 1440
+      },
+      {
+        "key": "timerId",
+        "label": "Timer ID (shared across widgets)",
+        "type": "text",
+        "default": "default"
+      }
+    ]
+  }
+]

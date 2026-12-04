@@ -1,0 +1,21 @@
+[
+  {
+    "type": "meeting-status",
+    "category": "Control Deck",
+    "name": "Meeting status",
+    "icon": "🔴",
+    "desc": "Live microphone, camera and recording indicators.",
+    "w": 6,
+    "h": 4,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": ""
+      }
+    ]
+  }
+]

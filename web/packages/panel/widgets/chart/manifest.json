@@ -1,0 +1,73 @@
+[
+  {
+    "type": "chart",
+    "category": "Computer",
+    "name": "Chart",
+    "icon": "📊",
+    "desc": "90-second history chart.",
+    "w": 6,
+    "h": 3,
+    "minW": 3,
+    "minH": 2,
+    "options": [
+      {
+        "key": "metrics",
+        "label": "Series",
+        "type": "multi",
+        "default": [
+          "cpu"
+        ],
+        "choices": [
+          [
+            "cpu",
+            "CPU"
+          ],
+          [
+            "gpu",
+            "GPU"
+          ],
+          [
+            "ram",
+            "RAM"
+          ],
+          [
+            "vram",
+            "VRAM"
+          ],
+          [
+            "gputemp",
+            "GPU temperature"
+          ],
+          [
+            "hotspot",
+            "GPU hot spot"
+          ],
+          [
+            "gpupower",
+            "GPU power"
+          ],
+          [
+            "cputemp",
+            "CPU temperature"
+          ],
+          [
+            "cpupower",
+            "CPU power"
+          ],
+          [
+            "down",
+            "Download"
+          ],
+          [
+            "up",
+            "Upload"
+          ],
+          [
+            "ping",
+            "Ping"
+          ]
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,14 @@
+[
+  {
+    "type": "moon",
+    "category": "Weather & sky",
+    "name": "Moon",
+    "icon": "🌙",
+    "desc": "Tonight's moon drawn to its phase, how much is lit and the next full or new moon.",
+    "w": 4,
+    "h": 2,
+    "minW": 3,
+    "minH": 2,
+    "options": []
+  }
+]

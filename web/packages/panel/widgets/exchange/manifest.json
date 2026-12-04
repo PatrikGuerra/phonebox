@@ -1,0 +1,31 @@
+[
+  {
+    "type": "exchange",
+    "category": "Web & data",
+    "name": "Exchange rates",
+    "icon": "💱",
+    "desc": "ECB reference rates with the daily change and a 30-day trend.",
+    "w": 4,
+    "h": 3,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "base",
+        "label": "Base currency",
+        "type": "text",
+        "default": "EUR"
+      },
+      {
+        "key": "symbols",
+        "label": "Currencies (one per line)",
+        "type": "lines",
+        "default": [
+          "TRY",
+          "USD",
+          "GBP"
+        ]
+      }
+    ]
+  }
+]

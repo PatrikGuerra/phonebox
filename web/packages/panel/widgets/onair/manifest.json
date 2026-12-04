@@ -1,0 +1,55 @@
+[
+  {
+    "type": "onair",
+    "category": "Computer",
+    "name": "On air",
+    "icon": "🔴",
+    "desc": "Lights up while the microphone or camera is in use (Windows, Linux, macOS), OBS records or streams, or a pushed value is on.",
+    "w": 3,
+    "h": 2,
+    "minW": 2,
+    "minH": 1,
+    "options": [
+      {
+        "key": "source",
+        "label": "Light up for",
+        "type": "select",
+        "default": "both",
+        "choices": [
+          [
+            "both",
+            "Microphone, camera or OBS"
+          ],
+          [
+            "mic",
+            "Microphone"
+          ],
+          [
+            "camera",
+            "Camera"
+          ],
+          [
+            "obs",
+            "OBS recording or streaming"
+          ],
+          [
+            "push",
+            "Only the pushed value below"
+          ]
+        ]
+      },
+      {
+        "key": "key",
+        "label": "…or while this pushed value is on (empty = none)",
+        "type": "text",
+        "default": "onair"
+      },
+      {
+        "key": "text",
+        "label": "Text",
+        "type": "text",
+        "default": "ON AIR"
+      }
+    ]
+  }
+]

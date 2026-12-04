@@ -1,0 +1,29 @@
+[
+  {
+    "type": "shortcuts",
+    "category": "Computer",
+    "name": "Shortcut grid",
+    "icon": "🎛️",
+    "desc": "Keys that run commands on the PC.",
+    "w": 12,
+    "h": 6,
+    "minW": 2,
+    "minH": 1,
+    "options": [
+      {
+        "key": "columns",
+        "label": "Columns",
+        "type": "number",
+        "default": 4,
+        "min": 1,
+        "max": 8
+      },
+      {
+        "key": "ids",
+        "label": "Shortcuts (none selected = all)",
+        "type": "shortcuts",
+        "default": []
+      }
+    ]
+  }
+]

@@ -1,0 +1,14 @@
+[
+  {
+    "type": "stopwatch",
+    "category": "Time",
+    "name": "Stopwatch",
+    "icon": "⏱️",
+    "desc": "Start, pause and laps; keeps running across restarts.",
+    "w": 4,
+    "h": 3,
+    "minW": 2,
+    "minH": 2,
+    "options": []
+  }
+]

@@ -53,6 +53,8 @@ python tools/check-release.py
 dotnet test agent/PhoneBox.Agent.Tests
 ```
 
+The panel and the settings page are built from [`web/`](../web/AGENTS.md) with Vite (Node 22 or newer). `dotnet build`, `tools/demo-server.py` and `tools/pages/build.py` run `npm ci && npm run build` in `web/` when `web/dist` is missing or older than the sources. The Android Gradle build and the iOS build need `web/dist` to exist first: run `npm ci && npm run build` in `web/`.
+
 Browser tests need Node.js 22 and Chromium:
 
 ```sh
@@ -124,8 +126,10 @@ repository root to regenerate the application icon.
 
 ### Source layout
 
-The panel is plain ES modules: [`main.js`](../android/app/src/main/assets/www/main.js) (core, pages, navigation, data
-from the agent) and the widgets in [`widgets/`](../android/app/src/main/assets/www/widgets). A widget is a
+The panel and the settings page live in [`web/packages/`](../web/packages) (`panel/` and `editor/index.html`). `npm run build` in `web/` writes `web/dist/`, which the agent, the APK, the iOS app and the web demo use. [`web/AGENTS.md`](../web/AGENTS.md) is the short map.
+
+The panel is plain ES modules: [`main.js`](../web/packages/panel/main.js) (core, pages, navigation, data
+from the agent) and the widgets in [`widgets/`](../web/packages/panel/widgets). A widget is a
 `{ needs, create(box, ctx) → { update(kind) } }` entry in the `W` registry, plus its styles in `style.css` and its catalogue entry
 (name, size, options) in [`widgets.json`](../agent/PhoneBox.Agent/widgets.json), which drives the settings editor.
 Templates live in [`templates.json`](../agent/PhoneBox.Agent/templates.json).
@@ -148,9 +152,9 @@ The script dispatches the gated GitHub release workflow; see [the release checkl
 
 ## Translations
 
-The Android panel and desktop editor load the same `assets/www/i18n.js` (English
+The Android panel and desktop editor load the same `web/packages/panel/i18n.js` (English
 only) and `locale-en.js`. Every other language is one file,
-`assets/www/locales/<code>.js`. `lang-boot.js` loads the one in use first, and
+`web/packages/panel/locales/<code>.js`. `lang-boot.js` loads the one in use first, and
 another is fetched when it is picked (`PhoneBoxI18n.load`, `loadFor`, `loadAll`;
 code that changes the language redraws in `PhoneBoxI18n.onChange`). Tests that
 read the tables of every language call `loadAll()` first. Use `t()` for interface keys, `tc()` for widget,
