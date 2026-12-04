@@ -1,0 +1,14 @@
+[
+  {
+    "type": "chargecare",
+    "category": "Computer",
+    "name": "Battery care",
+    "icon": "🔋",
+    "desc": "The phone's battery with the band Battery care keeps it in (Settings › General).",
+    "w": 3,
+    "h": 3,
+    "minW": 2,
+    "minH": 2,
+    "options": []
+  }
+]

@@ -1,0 +1,41 @@
+[
+  {
+    "type": "counter",
+    "category": "Personal",
+    "name": "Counter",
+    "icon": "🔢",
+    "desc": "Tap to count: coffees, push-ups, interruptions…",
+    "w": 2,
+    "h": 3,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "label",
+        "label": "Label",
+        "type": "text",
+        "default": "Coffee"
+      },
+      {
+        "key": "step",
+        "label": "Step",
+        "type": "number",
+        "default": 1,
+        "min": 1,
+        "max": 1000
+      },
+      {
+        "key": "daily",
+        "label": "Start from zero every day",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "color",
+        "label": "Colour",
+        "type": "color",
+        "default": "#a78bfa"
+      }
+    ]
+  }
+]

@@ -1,0 +1,63 @@
+[
+  {
+    "type": "quotaring",
+    "category": "AI & code",
+    "name": "Quota ring",
+    "icon": "🎯",
+    "desc": "One AI usage limit as a compact ring with the pace marker.",
+    "w": 3,
+    "h": 3,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "provider",
+        "label": "Provider",
+        "type": "select",
+        "default": "claude",
+        "choices": [
+          [
+            "claude",
+            "Claude"
+          ],
+          [
+            "codex",
+            "Codex"
+          ],
+          [
+            "antigravity",
+            "Antigravity"
+          ],
+          [
+            "cursor",
+            "Cursor"
+          ],
+          [
+            "grok",
+            "Grok"
+          ]
+        ]
+      },
+      {
+        "key": "limit",
+        "label": "Limit",
+        "type": "select",
+        "default": "0",
+        "choices": [
+          [
+            "0",
+            "First (5-hour session / weekly)"
+          ],
+          [
+            "1",
+            "Second (weekly)"
+          ],
+          [
+            "2",
+            "Third (weekly · model)"
+          ]
+        ]
+      }
+    ]
+  }
+]

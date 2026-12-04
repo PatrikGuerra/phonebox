@@ -15,6 +15,7 @@ async function open(page, withApp) {
     });
   }
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate((pages) => {
     const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || 'null') || {};
     localStorage.setItem('pb-demo-config', JSON.stringify({ ...cfg, pages, rules: [], shortcuts: cfg.shortcuts || [] }));

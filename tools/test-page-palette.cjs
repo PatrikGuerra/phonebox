@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-require('../android/app/src/main/assets/www/appearance.js');
+require('../web/packages/panel/appearance.js');
 
 const values = {};
 const element = { dataset: {}, style: {

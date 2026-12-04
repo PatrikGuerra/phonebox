@@ -1,0 +1,35 @@
+[
+  {
+    "type": "breathe",
+    "category": "Personal",
+    "name": "Breathe",
+    "icon": "🫁",
+    "desc": "Guided breathing; tap to start or stop.",
+    "w": 4,
+    "h": 4,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "pattern",
+        "label": "Pattern",
+        "type": "select",
+        "default": "box",
+        "choices": [
+          [
+            "box",
+            "Box 4-4-4-4"
+          ],
+          [
+            "relax",
+            "Relax 4-7-8"
+          ],
+          [
+            "calm",
+            "Calm 5-5"
+          ]
+        ]
+      }
+    ]
+  }
+]

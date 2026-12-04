@@ -1,0 +1,43 @@
+[
+  {
+    "type": "camera",
+    "category": "Web & data",
+    "name": "Camera",
+    "icon": "📹",
+    "desc": "A live picture from an IP camera (RTSP), 5 frames a second by default (1 to 10). Add the camera in Settings › General › Cameras; the computer pulls it with ffmpeg, and its address stays there.",
+    "w": 4,
+    "h": 3,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "camera",
+        "label": "Camera",
+        "type": "camera",
+        "default": ""
+      },
+      {
+        "key": "fit",
+        "label": "Fit",
+        "type": "select",
+        "default": "cover",
+        "choices": [
+          [
+            "cover",
+            "Fill"
+          ],
+          [
+            "contain",
+            "Whole picture"
+          ]
+        ]
+      },
+      {
+        "key": "caption",
+        "label": "Caption (empty = none)",
+        "type": "text",
+        "default": ""
+      }
+    ]
+  }
+]

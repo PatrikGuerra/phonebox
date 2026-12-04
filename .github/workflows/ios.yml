@@ -5,12 +5,12 @@ on:
     branches: [main]
     paths:
       - "ios/**"
-      - "android/app/src/main/assets/www/**"
+      - "web/**"
       - ".github/workflows/ios.yml"
   pull_request:
     paths:
       - "ios/**"
-      - "android/app/src/main/assets/www/**"
+      - "web/**"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
 
@@ -27,6 +27,14 @@ jobs:
 
       - name: Show the Xcode version
         run: xcodebuild -version
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Build the web part (the panel the app copies as www)
+        working-directory: web
+        run: npm ci && npm run build
 
       - name: Install XcodeGen
         run: brew install xcodegen

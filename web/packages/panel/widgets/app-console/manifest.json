@@ -1,0 +1,27 @@
+[
+  {
+    "type": "app-console",
+    "category": "Computer",
+    "name": "App console",
+    "icon": "🎛️",
+    "desc": "Keys and a dial that follow the app in front on the PC: Photoshop gets its brushes, a video editor its cuts. Set the apps and their keys in Settings › General › App console. Windows only.",
+    "w": 6,
+    "h": 4,
+    "minW": 3,
+    "minH": 3,
+    "options": [
+      {
+        "key": "control",
+        "label": "Send keys to the computer",
+        "type": "bool",
+        "default": false
+      },
+      {
+        "key": "dial",
+        "label": "Show the dial",
+        "type": "bool",
+        "default": true
+      }
+    ]
+  }
+]

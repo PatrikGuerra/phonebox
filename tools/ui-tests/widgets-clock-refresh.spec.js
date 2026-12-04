@@ -8,6 +8,7 @@ async function mountWidget(page, type) {
   await page.clock.setFixedTime(new Date('2026-01-01T12:15:00Z'));
   await page.evaluate(async type => {
     await import('/panel/main.js');
+    await (await import('/panel/main.js')).loadAllWidgets(); // widget files load per page: this test uses any type
     const { W } = await import('/panel/registry.js');
     const box = document.createElement('section');
     box.id = 'clock-fixture';

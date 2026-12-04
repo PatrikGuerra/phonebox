@@ -100,8 +100,8 @@ A parte **comum** é feita pelo primeiro plano a ser executado. O segundo plano 
 | Testes | `agent/PhoneBox.Agent.Tests/NightscoutSourceTests.cs` (novo): JSON de exemplo, plugins ausentes, leitura velha, token fora do log | Nightscout |
 | Catálogo | `agent/PhoneBox.Agent/widgets.json`: entrada `glucose` (categoria `Personal`) | comum |
 | Configurações | Seção "Glucose" na tela do agente: fonte, URL, token, botão "Testar" | comum + Nightscout |
-| Widget web | `android/app/src/main/assets/www/widgets/pc.js`: `W.glucose` no molde de `W.agenda` | comum |
-| Textos | `android/app/src/main/assets/www/i18n.js`: inglês e pt-BR | comum |
+| Widget web | `web/packages/panel/widgets/pc.js`: `W.glucose` no molde de `W.agenda` | comum |
+| Textos | `web/packages/panel/i18n.js`: inglês e pt-BR | comum |
 | Tablet legado | `android-legacy/bridge.py`: `wants({"glucose"})` e `parse_glucose`; `android-legacy/test_bridge.py`: teste | comum |
 | Desenho no tablet | `android-legacy/app/src/main/java/net/oxog/phonebox/legacy/LayoutPanel.java`: `type.equals("glucose")` | comum |
 | Documentação | `docs/GLUCOSE.md` (novo) e `PRIVACY.md` | comum + Nightscout |

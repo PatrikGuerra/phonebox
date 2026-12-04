@@ -1,0 +1,39 @@
+[
+  {
+    "type": "hadash",
+    "category": "Web & data",
+    "name": "Home Assistant dashboard",
+    "icon": "🏡",
+    "desc": "A Home Assistant dashboard as it is, from the server in Settings › General. The phone opens it itself and signs in as a Home Assistant user.",
+    "w": 12,
+    "h": 6,
+    "minW": 3,
+    "minH": 2,
+    "options": [
+      {
+        "key": "dashboard",
+        "label": "Dashboard and view",
+        "type": "ha-dashboard",
+        "default": ""
+      },
+      {
+        "key": "kiosk",
+        "label": "Hide Home Assistant's header and sidebar (needs kiosk-mode)",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "address",
+        "label": "Home Assistant address for the phone (only if it differs; empty = the one in Settings › General)",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "transparent",
+        "label": "No card background",
+        "type": "bool",
+        "default": true
+      }
+    ]
+  }
+]

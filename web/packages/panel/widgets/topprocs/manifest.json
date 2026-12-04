@@ -1,0 +1,31 @@
+[
+  {
+    "type": "topprocs",
+    "category": "Computer",
+    "name": "Top processes",
+    "icon": "🔥",
+    "desc": "The few heaviest apps, compact. Tap one for its instances.",
+    "w": 4,
+    "h": 3,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "sort",
+        "label": "Sort by",
+        "type": "select",
+        "default": "cpu",
+        "choices": [
+          [
+            "cpu",
+            "CPU"
+          ],
+          [
+            "mem",
+            "Memory"
+          ]
+        ]
+      }
+    ]
+  }
+]

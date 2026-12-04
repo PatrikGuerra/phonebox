@@ -3,6 +3,7 @@ const { test, expect } = require('@playwright/test');
 
 async function showPage(page, widgets, display = {}) {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(({ widgets, display }) => {
     const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || 'null') || {};
     localStorage.setItem('pb-demo-config', JSON.stringify({ ...cfg, display: { ...(cfg.display || {}), ...display },
@@ -19,6 +20,7 @@ function watchErrors(page) {
 
 test('LRC lyrics are read in time order and the sung line is found by position', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   const out = await page.evaluate(async () => {
     const { parseLrc, lyricAt } = await import('./widgets/lyrics.js');
     const lines = parseLrc('[ar: Someone]\n[00:10.50] second\n[00:01.00][01:02.00] chorus\nno time\n[00:20] third\n[00:30:25] colon\n[00:40.00] sing [with me]');
@@ -163,6 +165,7 @@ test('an answer to an older request does not replace the newer one (A → B → 
 test('nothing the agent can look up reads as nothing playing, never as empty lyrics', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => {
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [],
       pages: [{ id: 'test', title: 'Test', enabled: true, widgets: [{ id: 'l', type: 'lyrics', x: 0, y: 0, w: 12, h: 6, options: { lookup: true } }] }] }));
@@ -191,6 +194,7 @@ test('nothing the agent can look up reads as nothing playing, never as empty lyr
 
 test('a player can have its own timing offset, and the others keep the general one', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   const out = await page.evaluate(async () => {
     const { parsePlayerOffsets, offsetFor } = await import('./widgets/lyrics.js');
     const per = parsePlayerOffsets(['Apple Music=1000', ' spotify = -250 ', 'Broken', 'No number=abc', '=5', 'Far=99999', 'a=b=300', 'Empty=', 'Blank=  ']);

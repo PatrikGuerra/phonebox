@@ -1,0 +1,27 @@
+[
+  {
+    "type": "obs-sources",
+    "category": "Control Deck",
+    "name": "OBS sources",
+    "icon": "🎛️",
+    "desc": "Show or hide sources in the current scene.",
+    "w": 6,
+    "h": 4,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "control",
+        "label": "Allow OBS controls from the phone",
+        "type": "bool",
+        "default": false
+      }
+    ]
+  }
+]

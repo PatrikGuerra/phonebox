@@ -7,7 +7,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 legacy = root / 'android-legacy/app/src/main/assets/lucide'
-web = root / 'android/app/src/main/assets/www'
+web = root / 'web/packages/panel'
 script = web / 'lucide.js'
 text = script.read_text(encoding='utf-8')
 for variable, filename in [('codes', 'codepoints.json'), ('emojis', 'emoji.json')]:
