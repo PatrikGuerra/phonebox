@@ -13,6 +13,7 @@ const PAGES = [
 async function open(page) {
   await page.clock.install();
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate((pages) => {
     const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || 'null') || {};
     // no rule may move the panel to another page during the test

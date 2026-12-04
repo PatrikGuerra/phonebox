@@ -1,0 +1,41 @@
+[
+  {
+    "type": "command",
+    "category": "Computer",
+    "name": "Command",
+    "icon": "💻",
+    "desc": "Runs a command on the computer every N seconds and shows its output (PowerShell on Windows, bash on Linux, zsh on macOS).",
+    "w": 4,
+    "h": 2,
+    "minW": 2,
+    "minH": 1,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": "Command"
+      },
+      {
+        "key": "command",
+        "label": "Command (runs on the computer)",
+        "type": "textarea",
+        "default": "Get-Date -Format HH:mm:ss"
+      },
+      {
+        "key": "commandUnix",
+        "label": "Command on Linux / macOS (empty = the same)",
+        "type": "textarea",
+        "default": ""
+      },
+      {
+        "key": "interval",
+        "label": "Every (seconds)",
+        "type": "number",
+        "default": 30,
+        "min": 5,
+        "max": 86400
+      }
+    ]
+  }
+]

@@ -1,0 +1,136 @@
+[
+  {
+    "type": "quotas",
+    "category": "AI & code",
+    "name": "AI quotas",
+    "icon": "✳️",
+    "desc": "AI service usage limits with burn-rate forecast.",
+    "w": 12,
+    "h": 6,
+    "minW": 4,
+    "minH": 3,
+    "options": [
+      {
+        "key": "providers",
+        "label": "Providers",
+        "type": "multi",
+        "default": [
+          "claude",
+          "codex",
+          "antigravity",
+          "grok"
+        ],
+        "choices": [
+          [
+            "claude",
+            "Claude"
+          ],
+          [
+            "codex",
+            "Codex"
+          ],
+          [
+            "antigravity",
+            "Antigravity"
+          ],
+          [
+            "grok",
+            "Grok"
+          ]
+        ]
+      },
+      {
+        "key": "rotate",
+        "label": "Rotate providers automatically",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "pageSize",
+        "label": "Cards at a time (0 = all)",
+        "type": "number",
+        "default": 2,
+        "min": 0,
+        "max": 6
+      },
+      {
+        "key": "rotateInterval",
+        "label": "Rotate every (seconds)",
+        "type": "number",
+        "default": 8,
+        "min": 2,
+        "max": 120
+      }
+    ]
+  },
+  {
+    "type": "codexbar",
+    "category": "AI & code",
+    "name": "CodexBar",
+    "icon": "🧭",
+    "desc": "Live AI quotas with rotation, card count and custom intervals.",
+    "w": 12,
+    "h": 6,
+    "minW": 4,
+    "minH": 3,
+    "options": [
+      {
+        "key": "providers",
+        "label": "Providers",
+        "type": "multi",
+        "default": [
+          "claude",
+          "codex",
+          "antigravity",
+          "grok"
+        ],
+        "choices": [
+          [
+            "claude",
+            "Claude"
+          ],
+          [
+            "codex",
+            "Codex"
+          ],
+          [
+            "antigravity",
+            "Antigravity"
+          ],
+          [
+            "grok",
+            "Grok"
+          ]
+        ]
+      },
+      {
+        "key": "showOverview",
+        "label": "Include cost overview card",
+        "type": "bool",
+        "default": false
+      },
+      {
+        "key": "rotate",
+        "label": "Rotate providers automatically",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "pageSize",
+        "label": "Cards at a time (0 = all)",
+        "type": "number",
+        "default": 2,
+        "min": 0,
+        "max": 6
+      },
+      {
+        "key": "rotateInterval",
+        "label": "Rotate every (seconds)",
+        "type": "number",
+        "default": 8,
+        "min": 2,
+        "max": 120
+      }
+    ]
+  }
+]

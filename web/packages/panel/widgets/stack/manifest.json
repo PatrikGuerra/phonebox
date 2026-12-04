@@ -1,0 +1,48 @@
+[
+  {
+    "type": "stack",
+    "category": "Layout",
+    "name": "Smart Stack",
+    "icon": "🗂️",
+    "desc": "Cycle through multiple widgets in a single slot like iOS Smart Stack.",
+    "w": 6,
+    "h": 4,
+    "minW": 3,
+    "minH": 2,
+    "options": [
+      {
+        "key": "widgets",
+        "label": "Widgets in stack",
+        "type": "stack-widgets",
+        "default": [
+          {
+            "type": "clock",
+            "enabled": true
+          },
+          {
+            "type": "weather",
+            "enabled": true
+          },
+          {
+            "type": "media",
+            "enabled": true
+          }
+        ]
+      },
+      {
+        "key": "interval",
+        "label": "Rotation interval in seconds (0 = only when swiped)",
+        "type": "number",
+        "default": 10,
+        "min": 0,
+        "max": 600
+      },
+      {
+        "key": "showDots",
+        "label": "Indicator dots",
+        "type": "bool",
+        "default": true
+      }
+    ]
+  }
+]

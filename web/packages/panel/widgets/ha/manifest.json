@@ -1,0 +1,33 @@
+[
+  {
+    "type": "ha",
+    "category": "Web & data",
+    "name": "Home Assistant",
+    "icon": "🏠",
+    "desc": "Lights, switches, sensors, locks, covers, scenes… from Home Assistant (set up in Settings › General); tap to switch.",
+    "w": 6,
+    "h": 3,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title (empty = none)",
+        "type": "text",
+        "default": "Home"
+      },
+      {
+        "key": "items",
+        "label": "Entities",
+        "type": "ha-items",
+        "default": []
+      },
+      {
+        "key": "control",
+        "label": "Allow switching from the phone (default for entities that do not set their own)",
+        "type": "bool",
+        "default": true
+      }
+    ]
+  }
+]

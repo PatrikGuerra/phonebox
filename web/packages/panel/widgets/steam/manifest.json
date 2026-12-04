@@ -1,0 +1,21 @@
+[
+  {
+    "type": "steam",
+    "category": "Computer",
+    "name": "Steam friends",
+    "icon": "👥",
+    "desc": "See friends' avatars, online state, last seen time and current game (needs a Steam Web API key; see docs/STEAM.md).",
+    "w": 6,
+    "h": 5,
+    "minW": 3,
+    "minH": 2,
+    "options": [
+      {
+        "key": "offline",
+        "label": "Show offline friends",
+        "type": "bool",
+        "default": false
+      }
+    ]
+  }
+]

@@ -8,7 +8,10 @@ async function layout(page, widgets, extra = {}) {
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, ...extra, pages: [{ id: 'test', title: 'Test', enabled: true, widgets }], shortcuts: [] }));
   }, { widgets, extra });
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
+  // the fallback pages draw first; the asked widget comes once the settings and its folder are here
+  if (widgets[0]?.type) await expect(page.locator(`.w-${widgets[0].type}`).first()).toBeAttached();
   await expect(page.locator('body')).not.toHaveClass(/night/);
 }
 const widget = (type, options = {}) => ({ id: 'test', type, x: 0, y: 0, w: 12, h: 6, options });
@@ -69,6 +72,7 @@ test('a timer in a stack rings when another page is active', async ({ page }) =>
     }));
   });
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('#dots i')).toHaveCount(3);
   await page.locator('.w-stack .w-timer').getByRole('button', { name: '1m' }).click();
   await page.keyboard.press('ArrowRight');
@@ -816,6 +820,7 @@ test('news feeds open only from a widget whose own option allows it', async ({ p
 
   // the only widget that allows opening sits on a disabled page: the demo refuses like the agent does
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => {
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], pages: [
       { id: 'on', title: 'On', enabled: true, widgets: [{ id: 'x', type: 'feeds', x: 0, y: 0, w: 12, h: 6, options: { open: false } }] },

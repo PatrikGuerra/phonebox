@@ -7,8 +7,9 @@ test('changing the first day also moves the weekend and restarts weekly progress
   await page.goto('/panel/');
   await page.clock.setFixedTime(new Date('2026-11-01T12:00:00Z'));
   const results = await page.evaluate(async () => {
-    const { cfg } = await import('/panel/main.js');
     await (await import('/panel/main.js')).loadAllWidgets(); // widget files load per page: this test uses any type
+    // read cfg after the wait: the settings can arrive meanwhile and replace it
+    const { cfg } = await import('/panel/main.js');
     const { W } = await import('/panel/registry.js');
     const calendar = document.createElement('div'), progress = document.createElement('div');
     const cal = W.calendar.create(calendar), prog = W.progress.create(progress);

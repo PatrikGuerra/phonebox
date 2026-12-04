@@ -2,6 +2,7 @@ const { test, expect } = require('@playwright/test');
 
 async function configureSteamFriends(page, testFlag) {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate((flag) => {
     const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || 'null') || {};
     const pages = [{ id: 'steam', title: 'Steam', icon: '🎮', enabled: true, widgets: [
@@ -60,6 +61,7 @@ test('Steam friends show avatars, presence, last seen, and recent activity', asy
     };
   });
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => {
     const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || 'null') || {};
     localStorage.setItem('pb-test-steam-fast-refresh', '1');

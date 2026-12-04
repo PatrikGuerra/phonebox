@@ -1,0 +1,27 @@
+[
+  {
+    "type": "worldclock",
+    "category": "Time",
+    "name": "World clocks",
+    "icon": "🌍",
+    "desc": "Time in several time zones.",
+    "w": 12,
+    "h": 2,
+    "minW": 2,
+    "minH": 1,
+    "options": [
+      {
+        "key": "zones",
+        "label": "Time zones (IANA names, one per line; 'Name=Zone' to rename)",
+        "type": "lines",
+        "default": [
+          "Tallinn=Europe/Tallinn",
+          "Istanbul=Europe/Istanbul",
+          "London=Europe/London",
+          "New York=America/New_York",
+          "Tokyo=Asia/Tokyo"
+        ]
+      }
+    ]
+  }
+]

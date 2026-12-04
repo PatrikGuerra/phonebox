@@ -20,6 +20,7 @@ test('air quality clears the old reading and uses the newly saved weather locati
     return route.fulfill({ json: { current: { european_aqi: newLocation ? 60 : 10 } } });
   });
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   const widget = page.locator('[data-id="air-location"] .w-air');
   await expect(widget.locator('.w-sub')).toHaveText('First City');
   await expect(widget.locator('.aq-v')).toHaveText('10');

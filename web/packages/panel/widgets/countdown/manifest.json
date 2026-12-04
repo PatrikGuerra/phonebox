@@ -1,0 +1,27 @@
+[
+  {
+    "type": "countdown",
+    "category": "Time",
+    "name": "Countdown",
+    "icon": "⏳",
+    "desc": "Days / hours until a date.",
+    "w": 4,
+    "h": 2,
+    "minW": 2,
+    "minH": 1,
+    "options": [
+      {
+        "key": "label",
+        "label": "Label",
+        "type": "text",
+        "default": "New Year"
+      },
+      {
+        "key": "target",
+        "label": "Date and time (YYYY-MM-DD HH:MM)",
+        "type": "text",
+        "default": "2027-01-01 00:00"
+      }
+    ]
+  }
+]

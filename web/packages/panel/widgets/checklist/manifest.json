@@ -1,0 +1,37 @@
+[
+  {
+    "type": "checklist",
+    "category": "Personal",
+    "name": "Checklist",
+    "icon": "✅",
+    "desc": "Tick things off; optionally starts fresh every day.",
+    "w": 4,
+    "h": 4,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": "Today"
+      },
+      {
+        "key": "items",
+        "label": "Items (one per line)",
+        "type": "lines",
+        "default": [
+          "Water the plants",
+          "Stretch",
+          "Inbox zero"
+        ]
+      },
+      {
+        "key": "daily",
+        "label": "Untick everything every day",
+        "type": "bool",
+        "default": true
+      }
+    ]
+  }
+]

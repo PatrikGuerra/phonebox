@@ -8,6 +8,7 @@ const widget = (options = {}, size = { w: 12, h: 6 }) => ({ id: 'd', type: 'disc
 async function show(page, { options, size, discord = { screenShare: true, chat: true }, viewport } = {}) {
   if (viewport) await page.setViewportSize(viewport);
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(({ pages, discord }) => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, rules: [], shortcuts: [], discord, pages }));
@@ -17,6 +18,7 @@ async function show(page, { options, size, discord = { screenShare: true, chat: 
 
 test('a widget without a saved layout keeps the list layout', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, rules: [], shortcuts: [],

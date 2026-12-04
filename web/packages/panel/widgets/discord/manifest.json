@@ -1,0 +1,49 @@
+[
+  {
+    "type": "discord",
+    "category": "Computer",
+    "name": "Discord",
+    "icon": "💬",
+    "desc": "The voice channel or call you are in with who is there, mute / deafen / leave, a list of voice channels to join, and recent notifications (needs the Discord app on the PC).",
+    "w": 4,
+    "h": 5,
+    "minW": 3,
+    "minH": 2,
+    "options": [
+      {
+        "key": "channels",
+        "label": "Show the voice channels to join",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "notifications",
+        "label": "Show recent notifications",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "control",
+        "label": "Allow mute, deafen, leave and joining from the phone",
+        "type": "bool",
+        "default": false
+      },
+      {
+        "key": "layout",
+        "label": "Layout",
+        "type": "select",
+        "default": "list",
+        "choices": [
+          [
+            "list",
+            "Servers and their channels in a list"
+          ],
+          [
+            "focus",
+            "Side by side: the current channel with call buttons, and channels, chat and screen share"
+          ]
+        ]
+      }
+    ]
+  }
+]
