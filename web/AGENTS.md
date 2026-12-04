@@ -6,7 +6,7 @@ Read this first if you edit the phone panel or the settings page. Everything her
 
 | Path | What it is |
 |---|---|
-| `packages/panel/` | The phone panel: `index.html`, `main.js` (state and drawing), `widgets/*.js` (one file holds several widgets), `locales/<code>.js` (one file per language), CSS. Runs on the phone, the tablet browser and the PC's live preview. |
+| `packages/panel/` | The phone panel: `index.html`, `main.js` (state and drawing), `core/*.js` (parts of `main.js` moved out of it; `main.js` re-exports their names), `widgets/*.js` (one file holds several widgets), `locales/<code>.js` (one file per language), CSS. Runs on the phone, the tablet browser and the PC's live preview. |
 | `packages/editor/index.html` | The settings page and layout editor (one file: HTML, CSS and a script). Opens only on the PC. |
 | `vite.config.js` | Builds the panel and copies the editor. |
 | `dist/` | The build output. **Not in git.** The agent, the APK, the iOS app and the web demo all take it from here. |

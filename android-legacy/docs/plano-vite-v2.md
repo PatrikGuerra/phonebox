@@ -28,6 +28,16 @@ Os 924 testes de navegador passam. O primeiro carregamento de uma página só co
 - Na primeira abertura de todas, sem configuração salva, o painel desenha as páginas padrão e carrega `basic.js` até a configuração chegar.
 - Testes mudados de propósito: 6 arquivos que usam `W.<tipo>` direto chamam `loadAllWidgets()`; `i18n.spec.js` (calendário) espera o idioma do painel antes de ler o formato da data (corrida que a mudança de tempo expôs).
 
+## Resultado do V2b, parte 1 (2026-12-03)
+- Oito seções saíram de `main.js` para `core/`, sem mudar o código: `helpers`, `status-line`, `shortcuts`, `quotas`, `sessions`, `page-photos`, `process-sheet` e `metrics`. `main.js` caiu de 3.539 para 2.631 linhas.
+- Uma ferramenta descartável fez os cortes e recusava um corte quando: o código movido reatribui uma variável que fica em `main.js` (ou o contrário); o código movido usa, ao carregar, algo de `main.js`; ou a seção tem código solto. Esse código solto vai para uma função `init<Nome>()`, que `main.js` chama no mesmo lugar onde a seção ficava.
+- `main.js` reexporta todos os nomes, então `widgets/*.js` importam como antes.
+- `tools/i18n-rules.cjs` agora lê `core/*.js` também.
+- Testes: 927 de 927 passam. Ajustes de teste (corridas que o carregamento mais rápido expôs): `tools/pages/demo.js` grava a configuração de demonstração assim que carrega; 14 arquivos esperam essa configuração antes de lê-la; `settings-save`, `week-start-and-timer`, `panel` (pontos no topo) e `edge-wrap` esperam o primeiro desenho ou a carga das configurações.
+
+## O que falta no V2b
+As outras seções (clima, mídia, avisos, aprovações, páginas, navegação, troca calma de página, barra de páginas, noite, sensores, proteção de tela, dados do agente, Wake-on-LAN) mexem em variáveis compartilhadas: `cfg`, `pages`, `curPage`, `online`, `media`, `lastTouch`, `wakeUntil` e outras. Para cortá-las, essas variáveis vão para `core/state.js` com uma função para mudar cada uma (`setCfg(...)` no lugar de `cfg = ...`). A leitura continua igual. É uma mudança de código, não só de lugar, e fica para a parte 2.
+
 ## Riscos
 - Um widget novo fora de `widget-files.js` não aparece. O teste novo pega isso.
 - `basic.js` importa `controls.js`, `time.js` e `stack.js`. Então o relógio ainda traz esses arquivos. O V2c resolve.
