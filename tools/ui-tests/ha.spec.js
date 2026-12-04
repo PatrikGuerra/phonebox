@@ -98,7 +98,7 @@ test('the switching checkbox shows what the agent applies when the widget has no
 test('a list of unusable items does not fall back to the old entity text', async ({ page }) => {
   await open(page, '/panel/', { control: true, entities: 'light.desk', items: [{ id: 'unfinished' }] });
   await expect(page.locator('.ha-tile')).toHaveCount(0);
-  await expect(page.locator('.empty')).toContainText('Add entities');
+  await expect(page.locator('.w-ha .empty')).toContainText('Add entities');
 });
 
 test('a row that follows the widget shows its flag when the widget\'s box changes (off to on)', async ({ page }) => {

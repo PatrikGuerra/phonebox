@@ -1,0 +1,14 @@
+[
+  {
+    "type": "meters",
+    "category": "Computer",
+    "name": "Memory & disks",
+    "icon": "💾",
+    "desc": "RAM, VRAM and disk usage bars, uptime.",
+    "w": 6,
+    "h": 3,
+    "minW": 3,
+    "minH": 2,
+    "options": []
+  }
+]

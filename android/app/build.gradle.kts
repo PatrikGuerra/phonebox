@@ -9,6 +9,19 @@ plugins {
 fun signingValue(name: String): String? =
     (project.findProperty(name) as String?) ?: System.getenv(name)
 
+// web/dist/panel (made by `npm run build` in web/) is copied to <generated>/www, so the app finds it at assets/www/.
+val webDist = rootProject.file("../web/dist/panel")
+val webAssets = layout.buildDirectory.dir("generated/webAssets")
+val copyWebAssets = tasks.register<Copy>("copyWebAssets") {
+    doFirst {
+        if (!webDist.resolve("index.html").exists()) {
+            throw GradleException("web/dist/panel is missing: run `npm ci && npm run build` in the web folder first.")
+        }
+    }
+    from(webDist)
+    into(webAssets.map { it.dir("www") })
+}
+
 android {
     namespace = "net.oxog.phonebox.deskpanel"
     compileSdk = 35
@@ -57,7 +70,12 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    // The panel is built by the web project (web/, `npm run build`) and packed here as assets/www/.
+    sourceSets.getByName("main").assets.srcDir(webAssets)
 }
+
+tasks.named("preBuild") { dependsOn(copyWebAssets) }
 
 dependencies {
     implementation("androidx.webkit:webkit:1.12.1")

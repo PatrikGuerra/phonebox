@@ -4,7 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const root = path.resolve(__dirname, '../..');
 const legacy = path.join(root, 'android-legacy/app/src/main/assets/lucide');
-const web = path.join(root, 'android/app/src/main/assets/www');
+const web = path.join(root, 'web/packages/panel');
 
 test('web uses the legacy catalog, glyph codes, and font', async ({page}) => {
   await page.goto('/panel/');

@@ -1,0 +1,27 @@
+[
+  {
+    "type": "note",
+    "category": "Personal",
+    "name": "Note",
+    "icon": "📝",
+    "desc": "A sticky note.",
+    "w": 4,
+    "h": 3,
+    "minW": 2,
+    "minH": 1,
+    "options": [
+      {
+        "key": "text",
+        "label": "Text",
+        "type": "textarea",
+        "default": "Write something here…"
+      },
+      {
+        "key": "color",
+        "label": "Colour",
+        "type": "color",
+        "default": "#fbbf24"
+      }
+    ]
+  }
+]

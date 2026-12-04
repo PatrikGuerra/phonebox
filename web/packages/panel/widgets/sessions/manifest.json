@@ -1,0 +1,21 @@
+[
+  {
+    "type": "sessions",
+    "category": "AI & code",
+    "name": "AI sessions",
+    "icon": "🤖",
+    "desc": "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.",
+    "w": 7,
+    "h": 6,
+    "minW": 3,
+    "minH": 2,
+    "options": [
+      {
+        "key": "workBuddyApprovals",
+        "type": "bool",
+        "label": "Allow WorkBuddy approvals on the phone",
+        "default": false
+      }
+    ]
+  }
+]

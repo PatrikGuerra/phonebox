@@ -13,6 +13,7 @@ async function seed(page, cfg) {
   await page.goto('/panel/style.css');
   await page.evaluate((c) => localStorage.setItem('pb-demo-config', JSON.stringify(c)), cfg);
   await page.goto('/settings/#general');
+  await page.waitForFunction(() => typeof saved === 'string' && saved !== '' && cfg && cfg.pages); // the settings are loaded
 }
 
 test('the page shows the saved OpenCode answers, and turning them off survives a save and a reload', async ({ page }) => {

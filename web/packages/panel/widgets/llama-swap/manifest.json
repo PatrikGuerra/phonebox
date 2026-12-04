@@ -1,0 +1,14 @@
+[
+  {
+    "type": "llama-swap",
+    "category": "AI & code",
+    "name": "llama-swap",
+    "icon": "🦙",
+    "desc": "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.",
+    "w": 4,
+    "h": 5,
+    "minW": 3,
+    "minH": 3,
+    "options": []
+  }
+]

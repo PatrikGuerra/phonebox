@@ -2,6 +2,7 @@ const { test, expect } = require('@playwright/test');
 
 async function editTheme(page) {
   await page.goto('/settings/#general');
+  await page.waitForFunction(() => typeof saved === 'string' && saved !== '' && cfg && cfg.pages); // the settings are loaded
   const theme = page.locator('[data-bind="display.theme"]');
   await expect(theme).toBeVisible();
   const draft = (await theme.inputValue()) === 'graphite' ? 'warm' : 'graphite';
@@ -31,6 +32,7 @@ async function saveWithFailedRequest(page, status) {
 
 test('a hook button asks to save first while the settings have unsaved changes', async ({ page }) => {
   await page.goto('/settings/#general');
+  await page.waitForFunction(() => typeof saved === 'string' && saved !== '' && cfg && cfg.pages); // the settings are loaded
   const wsl = page.locator('[data-bind="cursor.watchWsl"]');
   await expect(wsl).toBeAttached();
   await wsl.evaluate(input => { input.checked = !input.checked; input.dispatchEvent(new Event('change', { bubbles: true })); });
@@ -79,6 +81,7 @@ test('a partial settings load and repeated Revert leave the form clean', async (
     pages: [],
   })));
   await page.goto('/settings/#general');
+  await page.waitForFunction(() => typeof saved === 'string' && saved !== '' && cfg && cfg.pages); // the settings are loaded
   await expect(page.locator('#displayLangSel')).toHaveValue('en');
   const save = page.locator('#save');
   const initialClean = await save.isDisabled();
@@ -128,6 +131,7 @@ test('pressing Save twice while a save runs sends one request and keeps the busy
 
 test('a section introduction is measured again after the language changes', async ({ page }) => {
   await page.goto('/settings/#pages');
+  await page.waitForFunction(() => typeof saved === 'string' && saved !== '' && cfg && cfg.pages); // the settings are loaded
   const lead = page.locator('#pages > .lead');
   await expect(lead).toHaveClass(/\blong\b/);
   // a short text marks it as not expandable; switching the language puts the full text back
@@ -174,6 +178,7 @@ test('a widget option that needs another is shown only while that one is on', as
 // The Smart Stack's own settings for a card draw the same groups and hide the same options as the widget's.
 test('the settings of a Trackpad inside a Smart Stack have its groups and hide the scroll tick with haptics off', async ({ page }) => {
   await page.goto('/settings/#pages');
+  await page.waitForFunction(() => typeof saved === 'string' && saved !== '' && cfg && cfg.pages); // the settings are loaded
   await page.waitForFunction(() => cfg && cfg.pages);
   await page.evaluate(() => {
     const p = curPage();

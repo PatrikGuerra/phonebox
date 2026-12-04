@@ -88,7 +88,10 @@ O painel do tablet 2.3 (`android-legacy/`), a lógica do agente em C# (só os po
 
 | Item | Estado |
 |---|---|
-| V0 a V8 | não começados |
+| V0 | feito (veredito: seguir, com condições; veja "Resultado do V0"), branch `web/v0-vite-feasibility` |
+| V1 | feito, PR #7 (CI todo verde: agente nos 4 sistemas, APK, iOS, 924 testes de navegador). Não testado no celular nem no tablet. Branch `web/v1-skeleton` |
+| V2 | feito: V2a (PR #10), V2b (PRs #11 e #12; `main.js` com 293 linhas), V2c (uma pasta por widget; relógio e clima com 60% menos JavaScript). Veja `plano-vite-v2.md` |
+| V3 a V8 | não começados |
 
 ---
 
@@ -155,6 +158,17 @@ V2 e V3 podem andar em paralelo (arquivos diferentes). V6 pode adiantar para log
 5. Conferir que `import.meta.glob` e `import()` dinâmico funcionam nesses lugares.
 **Aceite:** um parágrafo no fim deste item, com "seguir" ou "não seguir", os números medidos e a lista de lugares testados e não testados. Os testes de navegador passam contra a saída do Vite.
 **Parar e avisar se:** um dos lugares testados não abrir o painel, ou a saída usar sintaxe que o Chromium 83 não entende.
+
+**Resultado do V0 (2026-12-03). Veredito: seguir, com as condições abaixo.**
+- PR #5 mergeado (0c2713b). Linha de base local: `check-release.py` e `check-i18n.cjs` passam; navegador: **911 passam e 13 falham de 924** (15,3 min, 2 workers; falhas em `controls`, `glucose`, `integration` x2, `opencode-settings` e `settings-photos` x8, todas do editor). Testes de C#, tamanho do APK e Gradle **não medidos**.
+- Protótipo na branch `web/v0-vite-feasibility`: `web/package.json` e `web/vite.config.js` (Vite 8.4.1 fixo, `root` em `www/`, `base: './'`, `target: 'chrome83'`). Build em 0,25 s.
+- Tamanho: JS do painel 353 KB (124 KB gzip) contra 657 KB hoje; CSS 144 KB (29 KB gzip) contra 160 KB. A saída passa no parser ES2020 e falha no ES2019 (só `?.`, aceito no Chrome 80+).
+- Navegador contra a saída do Vite: **902 passam e 22 falham**. Na primeira rodada eram 98 falhas, porque ~46 specs fazem `import('/panel/main.js')` e esperam os exports; isso foi resolvido com `main` como segunda entrada e `preserveEntrySignatures: 'strict'`. As 22 restantes são, pelo que vi, o mesmo acoplamento: specs que fazem `import('/panel/registry.js')` (como `clock-colon`, `sun-refresh`) ou leem `/panel/style.css`, e que no meu site de teste pegam a cópia do código-fonte e não o pacote. Só `settings-photos:167` falha também na linha de base. **Não analisei as 22 uma a uma.**
+- Condições para o V1:
+  1. Os scripts clássicos (`compat.js`, `cq-units.js`, `locale-en.js`, `lang-boot.js`, `i18n.js`, `lucide.js`) e `locales/` não são copiados pelo Vite. Um plugin os copia.
+  2. `lucide.css`, `lucide.ttf` e `lucide.js` precisam sair com nome fixo em `/panel/`, porque o editor os usa.
+  3. As specs acessam `/panel/main.js`, `/panel/registry.js` e `/panel/style.css`. Ou o build expõe o `registry` com nome fixo (como `main`), ou as specs passam a usar uma ponte de teste. Isso é mudança de teste de propósito e vai ser dita no PR.
+- **Não verificado:** o agente real (`dotnet run`), a demonstração em `tools/demo-server.py`, `import.meta.glob` e `import()` dinâmico (V2), o WebView do celular e o iOS (precisam de uma pessoa) e o Chromium antigo (o Playwright 1.65.1 só traz o 159).
 
 ### V1. Esqueleto e build, sem mudar comportamento (1 a 2 dias)
 **Pré-requisito:** V0 com "seguir".

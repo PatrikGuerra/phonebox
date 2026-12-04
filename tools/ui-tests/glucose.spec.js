@@ -39,6 +39,7 @@ test('Lumose stale flag and synthetic AI brief remain visible', async ({page}) =
 });
 test('settings switch between Nightscout and Lumose', async ({page}) => {
   await page.goto('/settings/#general');
+  await page.waitForFunction(() => typeof saved === 'string' && saved !== '' && cfg && cfg.pages); // the settings are loaded
   const source = page.locator('[data-bind="glucose.source"]');
   await expect(source).toHaveValue('nightscout');
   await expect(page.locator('#glucoseNightscoutFields')).toBeVisible();

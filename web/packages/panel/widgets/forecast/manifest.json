@@ -1,0 +1,31 @@
+[
+  {
+    "type": "forecast",
+    "category": "Weather & sky",
+    "name": "Forecast",
+    "icon": "🌦️",
+    "desc": "Hourly or daily forecast.",
+    "w": 6,
+    "h": 3,
+    "minW": 3,
+    "minH": 2,
+    "options": [
+      {
+        "key": "mode",
+        "label": "Range",
+        "type": "select",
+        "default": "hourly",
+        "choices": [
+          [
+            "hourly",
+            "Next 12 hours"
+          ],
+          [
+            "daily",
+            "Next 7 days"
+          ]
+        ]
+      }
+    ]
+  }
+]

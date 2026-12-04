@@ -6,7 +6,7 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
 
-const CSS = fs.readFileSync(path.join(__dirname, '../../android/app/src/main/assets/www/style.css'), 'utf8');
+const CSS = fs.readFileSync(path.join(__dirname, '../../web/packages/panel/style.css'), 'utf8');
 
 /** The body of the top-level `@supports not (…)` block whose condition contains `condition`. */
 function fallback(condition) {

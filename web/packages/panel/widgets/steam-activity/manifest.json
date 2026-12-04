@@ -1,0 +1,14 @@
+[
+  {
+    "type": "steam-activity",
+    "category": "Computer",
+    "name": "Steam friend activity",
+    "icon": "🔔",
+    "desc": "Recent alerts when friends come online, start playing or go offline. Steam chat messages are not available from the public Web API.",
+    "w": 6,
+    "h": 4,
+    "minW": 3,
+    "minH": 2,
+    "options": []
+  }
+]
