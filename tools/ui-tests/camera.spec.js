@@ -138,6 +138,8 @@ test('settings: a camera added in General can be chosen in the widget, and its a
   await show(page, { widget: {}, cameras: [] });
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto('/settings/#general');
+  // the page loads its settings after it is drawn: a camera added before that finishes is lost
+  await page.waitForFunction(() => typeof saved === 'string' && saved !== '' && cfg && cfg.pages);
   await page.locator('#cameraAdd').click();
   const row = page.locator('#cameraList .cam-row').first();
   await row.locator('input').nth(0).fill('Front door');

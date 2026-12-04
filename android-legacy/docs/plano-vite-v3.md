@@ -21,3 +21,10 @@ Parte do `plano-vite.md`. Esta nota diz o que foi medido e como o corte será fe
 ## Decisão pendente
 
 `web/vite.config.js` copia o editor como está. Para dividir em módulos o editor precisa ser empacotado pelo Vite. Isso muda como `dist/editor/index.html` é feito e como `tools/pages/build.py`, `demo-server.py` e `Config.cs` o encontram. É o primeiro passo do PR piloto.
+
+## Andamento
+
+- Feitas (PR #19): rede, aparelhos, importar e exportar, console de apps, câmeras, cuidado da bateria, notícias, atalhos. Cada uma só exporta funções (`Object.assign(globalThis, {...})`), e nenhuma é usada no nível de cima do script da página.
+- Como a página espera: `<script type="module" src="/panel/editor/main.js">` no fim do `<body>`. Ele roda depois do script da página e antes de `DOMContentLoaded`, e o evento `load` espera por ele. `load()` começa a buscar as configurações na hora, como antes, e só desenha depois de `sectionsReady`.
+- Testes: `bridge-settings`, `mqtt-settings` e o teste de câmera em `camera.spec.js` mudavam a página antes de ela carregar. Essa corrida já existia (os de MQTT e de ponte já falhavam às vezes na `legacy-android-2-3`). Ganharam a mesma espera que o PR #9 pôs nos outros.
+- Faltam, porque a ferramenta recusou: pareamento (`pairOverWifi` usado no nível de cima), webhooks (`loadPushed`), regras (`tl` é variável usada fora), calendários (`CAL_COLORS`), papel de parede (`wallpaperShown`), auxiliares (`getPath`), seletor de modelos (`onModalClose`). Para essas, primeiro o `store.js` ou mover junto quem as usa.
