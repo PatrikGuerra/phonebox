@@ -58,6 +58,7 @@ export function quotaText(s) {
   return s;
 }
 export let LOCALE = I18n ? I18n.getLocale() : 'en-GB';
+export function assignLOCALE(v) { return (LOCALE = v); }
 export const COLS = 12;
 export const ROWS = 6;
 export const $ = (id) => document.getElementById(id);
@@ -97,43 +98,63 @@ export const store = {
 };
 
 export let cfg = PREVIEW ? { ...DEFAULT_CFG, pages: [] } : { ...DEFAULT_CFG, ...store.get('cfg', {}) };
+export function assignCfg(v) { return (cfg = v); }
 export let cfgVersion = null;
-export function setCfgVersion(v) { if (v != null) cfgVersion = v; }
+export function assignCfgVersion(v) { return (cfgVersion = v); }
+export function setCfgVersion(v) { if (v != null) assignCfgVersion(v); }
 let configRequest = 0;
+export function assignConfigRequest(v) { return (configRequest = v); }
 let appliedConfigRequest = 0;
+export function assignAppliedConfigRequest(v) { return (appliedConfigRequest = v); }
 let writeBarrier = 0; // config reads numbered below this started before the panel's own last write
+export function assignWriteBarrier(v) { return (writeBarrier = v); }
 export let online = null;
+export function assignOnline(v) { return (online = v); }
 export let lastTouch = Date.now();
+export function assignLastTouch(v) { return (lastTouch = v); }
 export let lastUserTouch = 0;     // last real touch or key (rules wait a while after it)
+export function assignLastUserTouch(v) { return (lastUserTouch = v); }
 export let wakeUntil = 0;
+export function assignWakeUntil(v) { return (wakeUntil = v); }
 export let rulesPaused = null;    // unix ms until which the agent's rules are paused
+export function assignRulesPaused(v) { return (rulesPaused = v); }
 export let nightOn = null;
+export function assignNightOn(v) { return (nightOn = v); }
 export let evSeq = null;          // last event seq the agent reported in a state (notifications, page switches…)
+export function assignEvSeq(v) { return (evSeq = v); }
 let evReplay = false;             // the agent restarted: the next poll replays the events it kept (from 0)
+export function assignEvReplay(v) { return (evReplay = v); }
 let evGen = 0;                    // bumped when a restart arms evReplay, so an answer already in flight cannot disarm a newer one
+export function assignEvGen(v) { return (evGen = v); }
 let stateTs = 0;                  // server ts of the newest state applied (a late response must not reset the events)
+export function assignStateTs(v) { return (stateTs = v); }
 let stateTsAt = 0;                // when (on this phone's clock) the state carrying stateTs arrived
+export function assignStateTsAt(v) { return (stateTsAt = v); }
 /** The computer's clock now, from the newest state's ts and the time since it arrived: an age taken against it does
  * not depend on the phone's clock being set right. Falls back to the phone's clock before the first state. */
 export const agentClock = () => (stateTs && stateTsAt ? stateTs + (Date.now() - stateTsAt) : Date.now());
 const evSeen = new Set();         // event seqs already handled in this agent run (the stream and a poll can repeat one)
 const evMark = (s) => { evSeen.add(s); if (evSeen.size > 400) evSeen.delete(evSeen.values().next().value); };
 let evQueue = [];                 // live events held while a replay is armed — the backlog must apply before them
+export function assignEvQueue(v) { return (evQueue = v); }
 let evDrop = 0;                   // highest seq pushed out of a full evQueue (0 = none lost) — replay covers them or retries
+export function assignEvDrop(v) { return (evDrop = v); }
 const evDrain = () => {           // the backlog applied: release the held events in seq order
   for (const e of evQueue.sort((a, b) => a.seq - b.seq)) if (!evSeen.has(e.seq)) { evMark(e.seq); handleEvent(e); }
-  evQueue = [];
+  assignEvQueue([]);
 };
 let evPre = null;                 // stream events before the first state of a connection — that state picks the run first
+export function assignEvPre(v) { return (evPre = v); }
 const evOffer = (e) => {          // one event from the stream or a state answer: dedupe, then hold or dispatch
   if (typeof e.seq !== 'number' || evSeen.has(e.seq)) return;
   // a replay is armed: hold it so the backlog applies first — the drain sorts held and replayed events together
   if (evReplay) {
     if (!evQueue.some((q) => q.seq === e.seq)) evQueue.push(e);
-    if (evQueue.length > 100) evDrop = Math.max(evDrop, evQueue.shift().seq);
+    if (evQueue.length > 100) assignEvDrop(Math.max(evDrop, evQueue.shift().seq));
   } else { evMark(e.seq); handleEvent(e); }
 };
 export let pushVersion = null;
+export function assignPushVersion(v) { return (pushVersion = v); }
 
 /** Latest data from the agent and the web; widgets read from here. */
 export const D = { state: null, quotas: null, llamaswap: null, work: null, procs: null, push: {}, weather: null, calendar: null, notes: store.get('notes', []) };
@@ -144,7 +165,9 @@ export const pushHist = (k, v) => { const a = hist[k]; a.push(v ?? 0); if (a.len
 // the agent numbers its samples (pc.seq); a state sent again for a media or volume change carries the same one and
 // adds no point, so the charts move once per sample. Agents before seq send none: every state adds a point, as before
 let histSeq = null;
+export function assignHistSeq(v) { return (histSeq = v); }
 let histRunId = null;
+export function assignHistRunId(v) { return (histRunId = v); }
 
 // ---------------------------------------------------------------- charts
 export function sizeCanvas(c) {
@@ -318,6 +341,7 @@ export function wxBlock() {
 
 // ---------------------------------------------------------------- media (shared state, any number of widgets)
 export let media = null;          // last media state + the time it was received
+export function assignMedia(v) { return (media = v); }
 export let volDragging = null;
 export function setVolDragging(control, dragging) {
   if (dragging) volDragging = control;
@@ -433,12 +457,12 @@ window.onPhoneMedia = (json) => {
   const shown = effectiveMedia(agentMedia, false);
   // the computer's song stays what is shown and nothing about the switch changed: no redraw, and no old agent sample taken for a new one
   if (!shown?.phone && !wasPhone && swapOn === wasSwap) return;
-  media = mediaFrom(media, shown);
+  assignMedia(mediaFrom(media, shown));
   emit('state');
 };
 export const setMediaState = (m, fresh = true) => {
   if (fresh && D.state) D.state.media = m || null; // the agent's own reading, never the phone's
-  media = mediaFrom(media, effectiveMedia(m, fresh));
+  assignMedia(mediaFrom(media, effectiveMedia(m, fresh)));
   emit('state');
 };
 // The state frame carries the agent's last media reading; it reads the players every second only while someone asks.
@@ -456,7 +480,9 @@ async function watchMedia(now = false) {
 }
 // The background glow: the accent colour (Settings › Display), or the album art's colour while music plays.
 export let DEFAULT_AMBIENT = '45, 212, 191';
+export function assignDEFAULT_AMBIENT(v) { return (DEFAULT_AMBIENT = v); }
 export let artTint = true;
+export function assignArtTint(v) { return (artTint = v); }
 export let currentArtColor = null;
 export const setArtColor = (c) => { currentArtColor = c; setAmbient(c); };
 export const hexToRgb = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return null; const n = parseInt(m[1], 16); return `${n >> 16}, ${(n >> 8) & 255}, ${n & 255}`; };
@@ -521,7 +547,7 @@ export function applyPushChange(d) {
     if (d.item && typeof d.item === 'object') Object.defineProperty(D.push, d.key, { value: d.item, enumerable: true, writable: true, configurable: true });
     else delete D.push[d.key];
   }
-  pushVersion = d.version;
+  assignPushVersion(d.version);
   emit('push');
 }
 
@@ -559,7 +585,7 @@ export const levelOf = (v) => v.level || (typeof v.value === 'string' ? (/^(ok|p
 // ---------------------------------------------------------------- notifications (POST /api/notify)
 export function handleNotify(d) {
   const level = d.level === 'error' ? 'err' : d.level === 'ok' || d.level === 'success' ? 'ok' : d.level === 'warn' ? 'warn' : '';
-  if (d.wake && nightOn) { wakeUntil = Date.now() + 30_000; setNight(false); }
+  if (d.wake && nightOn) { assignWakeUntil(Date.now() + 30_000); setNight(false); }
   undim();
   toast(d.text || '', level, d.title || '', d.seconds || 5);
   if (d.vibrate !== false) buzz(level === 'err' ? '0,90,90,90,90,160' : '0,70,110,70');
@@ -642,11 +668,11 @@ export function renderApproval() {
     detailExpanded = !!a.highRisk;
     clearConfirmAllow();
     $('apAllow').textContent = t('panel.allow');
-    lastTouch = Date.now();
+    assignLastTouch(Date.now());
     undim();
     // before the night screen wakes: chime() keeps quiet at night, like the finish sound
     if (cfg.display?.approvalSound) chime(cfg.display.finishSoundVolume ?? 70);
-    if (nightOn) { wakeUntil = Date.now() + 60_000; setNight(false); }
+    if (nightOn) { assignWakeUntil(Date.now() + 60_000); setNight(false); }
     buzz('0,120,80,120,80,240');
     // A prompt whose answer is still in flight comes back locked: it can be shown again while its own post runs.
     // The Send button and the typed draft belong to the previous question: this one starts clean.
@@ -975,10 +1001,15 @@ export const WIDGET_ICONS = { camera: '📹', dictate: '🎙️', spectrum: '�
 // ================================================================= pages
 export const pager = $('pager');
 export let pages = [];       // enabled pages
+export function assignPages(v) { return (pages = v); }
 export let mounted = [];     // { pi, def, inst, ctx, dirty }
+export function assignMounted(v) { return (mounted = v); }
 export let layoutKey = '';
+export function assignLayoutKey(v) { return (layoutKey = v); }
 export let curPage = 0;
+export function assignCurPage(v) { return (curPage = v); }
 let lastHour12 = null;
+export function assignLastHour12(v) { return (lastHour12 = v); }
 
 export const isPortrait = () => window.innerHeight > window.innerWidth * 1.05;
 
@@ -1030,12 +1061,12 @@ export function buildLayout() {
   // Home Assistant address, which the dashboard widget reads once
   const key = JSON.stringify([next, cfg.shortcuts, cfg.homeAssistant, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
   if (key === layoutKey) return;
-  layoutKey = key;
-  lastHour12 = h12;
+  assignLayoutKey(key);
+  assignLastHour12(h12);
   const prevId = pages[curPage]?.id;
-  pages = next;
+  assignPages(next);
   for (const m of mounted) { try { m.inst.destroy?.(); } catch (_) {} }
-  mounted = [];
+  assignMounted([]);
   closeSheet();
   pager.replaceChildren();
   // the old layout's backgrounds are gone: release their pictures and stop their requests
@@ -1097,11 +1128,11 @@ export function buildLayout() {
   });
   const idx = Math.max(0, pages.findIndex((p) => p.id === prevId));
   if (pagePaused && (pages.length < 2 || (pausedPageId && pages[idx]?.id !== pausedPageId))) {
-    pagePaused = false;
-    pausedPageId = null;
+    assignPagePaused(false);
+    assignPausedPageId(null);
   }
   buildDots();
-  curPage = -1;
+  assignCurPage(-1);
   goPage(idx, true);
   requestAnimationFrame(() => setActive(true));
 }
@@ -1138,10 +1169,14 @@ export function setActive(all = false) {
 
 // ---------------------------------------------------------------- navigation: swipe, dots, overview, volume keys, agent events
 export let pagePaused = false;
+export function assignPagePaused(v) { return (pagePaused = v); }
 let pausedPageId = null;
+export function assignPausedPageId(v) { return (pausedPageId = v); }
 let pagePauseBtn = null;
 let pageAllBtn = null;
 let scrubFrom = null, scrubbed = false; // { x, id, at }: a press on the dots that may turn into a slide along them
+export function assignScrubFrom(v) { return (scrubFrom = v); }
+export function assignScrubbed(v) { return (scrubbed = v); }
 let pageOverlayTimer = 0;
 
 /** Builds an inline SVG element for the page pause toggle and center overlay. */
@@ -1189,15 +1224,15 @@ export function syncPagePauseUi() {
 export function setPagePaused(next, { feedback = false, resume = true } = {}) {
   const val = !!(next && pages.length >= 2);
   if (val === pagePaused) return pagePaused;
-  pagePaused = val;
-  pausedPageId = pagePaused ? (pages[curPage]?.id ?? null) : null;
-  lastTouch = Date.now();
+  assignPagePaused(val);
+  assignPausedPageId(pagePaused ? (pages[curPage]?.id ?? null) : null);
+  assignLastTouch(Date.now());
   syncPagePauseUi();
   if (feedback) {
     haptic();
     showPagePauseFeedback(pagePaused);
   }
-  if (pagePaused && navQueue.length) navQueue = navQueue.filter((r) => r.kind !== 'home');
+  if (pagePaused && navQueue.length) assignNavQueue(navQueue.filter((r) => r.kind !== 'home'));
   // leaving the page by hand ends the pause, but a waiting rule moves only after that page change has landed: the
   // queue's own 250 ms timer picks it up, so a held rule records the page the user went to as the one to return to
   if (resume) pump();
@@ -1225,7 +1260,7 @@ export function buildDots() {
   pagePauseBtn.type = 'button';
   pagePauseBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (scrubbed) { scrubbed = false; return; } // the touch that opened the page bar
+    if (scrubbed) { assignScrubbed(false); return; } // the touch that opened the page bar
     togglePagePaused();
   });
   // each dot is a finger-sized button that goes to its page; the dot itself stays the small <i> inside
@@ -1242,7 +1277,7 @@ export function buildDots() {
   pageAllBtn.setAttribute('aria-label', t('panel.allPages'));
   pageAllBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (scrubbed) { scrubbed = false; return; } // the touch that opened the page bar
+    if (scrubbed) { assignScrubbed(false); return; } // the touch that opened the page bar
     openOverview();
   });
   dots.style.setProperty('--n', pages.length);
@@ -1304,7 +1339,7 @@ export function goPage(i, instant = false) {
 export function gotoPageRef(ref) {
   const n = resolvePage(ref);
   if (n < 0) return -1;
-  lastTouch = Date.now();
+  assignLastTouch(Date.now());
   goPage(n, Math.abs(n - curPage) > 1);
   return n;
 }
@@ -1313,7 +1348,7 @@ export function gotoPageRef(ref) {
  *  shows, so the request carries no position of its own (#616). Like a swipe or an arrow key: it does not queue. */
 export function stepPage(dir) {
   if (PREVIEW || pages.length < 2) return;
-  lastTouch = Date.now();
+  assignLastTouch(Date.now());
   goPage(curPage + (dir === 'prev' ? -1 : 1), true);
 }
 
@@ -1359,10 +1394,12 @@ export const homeIndex = () => { const id = cfg.homePage || cfg.display?.homePag
 // panel goes back to the page it came from, unless you moved on yourself in the meantime.
 export let ruleHold = null;   // { rule, name, page, from, at, priority }
 export let navQueue = [];     // { kind: 'goto' | 'back' | 'home', rule, name, detail, page, hold, priority, countdown, at }
+export function assignNavQueue(v) { return (navQueue = v); }
 let navCount = null;          // { req, until, total }
 let navTimer = 0;
 let lastAutoSwitch = 0;
 let lastNav = 0;              // last automatic switch (for the idle timer)
+export function assignLastNav(v) { return (lastNav = v); }
 const dsp = () => cfg.display || {};
 const pageLabel = (i) => { const p = pages[i]; return p ? `${p.icon || ''} ${p.title}`.trim() : ''; };
 
@@ -1374,7 +1411,7 @@ export function requestPage(d) {
   if (rule) {
     // the rule ended and came back before its "back" ran: just stay
     const back = navQueue.find((r) => r.kind === 'back' && r.rule === rule);
-    navQueue = navQueue.filter((r) => r.rule !== rule);
+    assignNavQueue(navQueue.filter((r) => r.rule !== rule));
     if (back && ruleHold?.rule === rule && curPage === ruleHold.page) { ruleHold.at = Date.now(); return pump(); }
   }
   navQueue.push({ kind: 'goto', rule, name: d.name || null, detail: d.detail || '', page, hold: !!(d.hold && rule),
@@ -1420,12 +1457,12 @@ function softGo(i) {
 }
 
 function perform(req) {
-  navQueue = navQueue.filter((r) => r !== req);
+  assignNavQueue(navQueue.filter((r) => r !== req));
   navCount = null;
   if (req.kind === 'goto') {
     // a rule taking over another rule's page inherits where that one came from
     const from = ruleHold && curPage === ruleHold.page ? ruleHold.from : curPage;
-    navQueue = navQueue.filter((r) => r.kind !== 'back'); // whatever was going back is replaced by this
+    assignNavQueue(navQueue.filter((r) => r.kind !== 'back')); // whatever was going back is replaced by this
     if (req.hold) ruleHold = { rule: req.rule, name: req.name, page: req.page, from, at: Date.now(), priority: req.priority };
     else if (ruleHold && req.page !== ruleHold.page) ruleHold = null;
     softGo(req.page);
@@ -1439,7 +1476,7 @@ function perform(req) {
     softGo(homeIndex());
   }
   if (req.kind !== 'home') lastAutoSwitch = Date.now();
-  lastNav = Date.now();
+  assignLastNav(Date.now());
   renderNav();
   if (navQueue.length) setTimeout(pump, 0);
 }
@@ -1447,8 +1484,8 @@ function perform(req) {
 /** Drops a request (the Stay button). A dropped rule page also gives up its "back". */
 function dismiss(req) {
   haptic();
-  navQueue = navQueue.filter((r) => r !== req);
-  if (req.kind === 'home') lastTouch = Date.now();
+  assignNavQueue(navQueue.filter((r) => r !== req));
+  if (req.kind === 'home') assignLastTouch(Date.now());
   // staying after a rule ended ends its hold, or the list of active rules (applyState) would ask to go back again
   if (req.kind === 'back' && ruleHold?.rule === req.rule) ruleHold = null;
   navCount = null;
@@ -1459,11 +1496,11 @@ function nextRequest() {
   const hold = ruleHold && curPage === ruleHold.page ? ruleHold : null;
   // the rule ended after you moved on: its hold is over, so coming back to that page later does not undo it
   if (ruleHold && !hold && navQueue.some((r) => r.kind === 'back' && r.rule === ruleHold.rule)) ruleHold = null;
-  navQueue = navQueue.filter((r) => (r.kind === 'back' ? hold && hold.rule === r.rule : r.kind === 'home' ? idleDue() : true));
+  assignNavQueue(navQueue.filter((r) => (r.kind === 'back' ? hold && hold.rule === r.rule : r.kind === 'home' ? idleDue() : true)));
   // already there: a rule just takes the page over
   for (const r of navQueue.filter((r) => r.kind === 'goto' && r.page === curPage)) {
     if (r.hold && (!hold || r.priority >= hold.priority)) ruleHold = { rule: r.rule, name: r.name, page: r.page, from: hold ? hold.from : curPage, at: Date.now(), priority: r.priority };
-    navQueue = navQueue.filter((x) => x !== r);
+    assignNavQueue(navQueue.filter((x) => x !== r));
   }
   const ending = hold && navQueue.some((r) => r.kind === 'back' && r.rule === hold.rule);
   const blocked = (r) => r.kind === 'goto' && hold && !ending && r.priority < hold.priority;
@@ -1545,8 +1582,8 @@ export async function toggleRulesPause() {
   const paused = rulesPaused && rulesPaused > Date.now();
   try {
     const r = await api(`/rules/pause?minutes=${paused ? 0 : 60}`, 'POST', 4000);
-    rulesPaused = r.pausedUntil || null;
-    if (rulesPaused) navQueue = navQueue.filter((x) => x.kind !== 'goto' || !x.rule);
+    assignRulesPaused(r.pausedUntil || null);
+    if (rulesPaused) assignNavQueue(navQueue.filter((x) => x.kind !== 'goto' || !x.rule));
     toast(rulesPaused ? t('panel.rulesPausedToast') : t('panel.rulesResumedToast'), 'ok');
   } catch (_) { toast(t('panel.pcNoAnswer'), 'warn'); }
   renderRulesBtn();
@@ -1580,7 +1617,7 @@ export function onScroll() {
   const p = Math.round(pager.scrollLeft / pageWidth());
   if (p === curPage) return;
   const prev = curPage;
-  curPage = p;
+  assignCurPage(p);
   const palette = pages[p]?.palette || {};
   const safeColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : '';
   for (const id of ['dots', 'ptitle']) {
@@ -1652,6 +1689,9 @@ $('ovRules').addEventListener('click', (e) => { e.stopPropagation(); toggleRules
 $('ovBridge').addEventListener('click', (e) => { e.stopPropagation(); haptic(); closeOverview(); bridge?.openBridge?.(); });
 
 let dotsHoldTimer = 0, dotsHoldStart = null, heldDots = false;
+export function assignDotsHoldStart(v) { return (dotsHoldStart = v); }
+export function assignDotsHoldTimer(v) { return (dotsHoldTimer = v); }
+export function assignHeldDots(v) { return (heldDots = v); }
 // ---- the page bar: the dots shown as buttons with each page's icon and name (Settings › Display › Page navigation)
 /** dots (default), auto (a bar while the dots are being used), bar (always, with its own space) or hidden (none). */
 export const pageBarMode = () => (['auto', 'bar', 'hidden'].includes(cfg.display?.pageBar) ? cfg.display.pageBar : 'dots');
@@ -1718,35 +1758,35 @@ function dotAt(a) {
 function endScrub() {
   if (!scrubFrom) return;
   const was = scrubFrom.at;
-  scrubFrom = null;
+  assignScrubFrom(null);
   $('dots').querySelectorAll('.dot.aim').forEach((d) => d.classList.remove('aim'));
   if (was !== null) showPageName(-1);
 }
 /** Cancels any pending long-press hold timer on the #dots bar. */
 function clearDotsHold() {
-  if (dotsHoldTimer) { clearTimeout(dotsHoldTimer); dotsHoldTimer = 0; }
-  dotsHoldStart = null;
+  if (dotsHoldTimer) { clearTimeout(dotsHoldTimer); assignDotsHoldTimer(0); }
+  assignDotsHoldStart(null);
 }
 $('dots').addEventListener('pointerdown', (e) => {
-  heldDots = false;
-  scrubbed = false;
+  assignHeldDots(false);
+  assignScrubbed(false);
   clearDotsHold();
   if (pages.length < 2 || dimmed || document.body.classList.contains('waking')) return;
   if (pageBarMode() === 'auto') {
     const opening = !$('dots').classList.contains('pagebar');
     showPageBar();
-    if (opening) { scrubbed = true; return; } // this touch only opens the bar
+    if (opening) { assignScrubbed(true); return; } // this touch only opens the bar
   }
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (e.target.closest('.page-pause, .page-all')) return;
-  dotsHoldStart = [e.clientX, e.clientY];
-  scrubFrom = { a: along(e), c: across(e), id: e.pointerId, at: null };
-  dotsHoldTimer = setTimeout(() => {
-    dotsHoldTimer = 0;
-    dotsHoldStart = null;
-    heldDots = true;
+  assignDotsHoldStart([e.clientX, e.clientY]);
+  assignScrubFrom({ a: along(e), c: across(e), id: e.pointerId, at: null });
+  assignDotsHoldTimer(setTimeout(() => {
+    assignDotsHoldTimer(0);
+    assignDotsHoldStart(null);
+    assignHeldDots(true);
     togglePagePaused();
-  }, 450);
+  }, 450));
 });
 $('dots').addEventListener('pointermove', (e) => {
   if (dotsHoldStart && Math.hypot(e.clientX - dotsHoldStart[0], e.clientY - dotsHoldStart[1]) > 10) clearDotsHold();
@@ -1755,12 +1795,12 @@ $('dots').addEventListener('pointermove', (e) => {
   if (e.pointerType === 'mouse' && e.buttons === 0) { endScrub(); return; } // released outside the bar
   if (scrubFrom.at === null) {
     // a touch keeps its target while it moves, so a press that went up or down off the bar is ended here
-    if (Math.abs(across(e) - scrubFrom.c) > 24) { scrubFrom = null; return; }
+    if (Math.abs(across(e) - scrubFrom.c) > 24) { assignScrubFrom(null); return; }
     if (Math.abs(along(e) - scrubFrom.a) <= 10) return;
     try { $('dots').setPointerCapture(e.pointerId); } catch (_) {}
   }
   // a slide that wanders far up or down off the bar is called off: nothing opens when the finger lifts
-  if (Math.abs(across(e) - scrubFrom.c) > 60) { endScrub(); scrubbed = true; return; }
+  if (Math.abs(across(e) - scrubFrom.c) > 60) { endScrub(); assignScrubbed(true); return; }
   const at = dotAt(along(e));
   if (at === scrubFrom.at) return;
   scrubFrom.at = at;
@@ -1774,26 +1814,26 @@ $('dots').addEventListener('pointerup', (e) => {
   const at = scrubFrom.at;
   endScrub();
   if (at === null) return;
-  scrubbed = true; // the click that follows a scrub opens nothing
-  setTimeout(() => { scrubbed = false; }, 0);
+  assignScrubbed(true); // the click that follows a scrub opens nothing
+  setTimeout(() => { assignScrubbed(false); }, 0);
   if (at !== curPage) goPage(at, true);
   else flashTitle();
 });
 $('dots').addEventListener('pointercancel', endScrub);
 // a press that leaves the bar before it became a slide is over (its release happens elsewhere)
-$('dots').addEventListener('pointerleave', (e) => { if (scrubFrom && e.pointerId === scrubFrom.id && scrubFrom.at === null) scrubFrom = null; });
+$('dots').addEventListener('pointerleave', (e) => { if (scrubFrom && e.pointerId === scrubFrom.id && scrubFrom.at === null) assignScrubFrom(null); });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => $('dots').addEventListener(ev, clearDotsHold));
 window.addEventListener('blur', clearDotsHold);
 $('dots').addEventListener('click', (e) => {
   if (heldDots) {
-    heldDots = false;
+    assignHeldDots(false);
     if (!e.target.closest('.page-pause')) {
       e.preventDefault();
       e.stopPropagation();
       return;
     }
   }
-  if (scrubbed) { scrubbed = false; e.preventDefault(); e.stopPropagation(); return; }
+  if (scrubbed) { assignScrubbed(false); e.preventDefault(); e.stopPropagation(); return; }
   if (e.target.closest('.page-pause, .page-all')) return;
   const dot = e.target.closest('.dot');
   const i = dot ? +dot.dataset.i : -1;
@@ -1912,19 +1952,19 @@ function isTouching(now = Date.now()) {
   for (const [id, at] of activeTouchMap) if (now - at >= TOUCH_STALE_MS) activeTouchMap.delete(id);
   return activePointers.size > 0 || activeTouchMap.size > 0;
 }
-const extendWake = (now = Date.now()) => { wakeUntil = Math.max(wakeUntil, now + WAKE_MS); };
+const extendWake = (now = Date.now()) => { assignWakeUntil(Math.max(wakeUntil, now + WAKE_MS)); };
 
 function wakeFromNight(now = Date.now()) {
   extendWake(now);
   if (darkRoom) {
-    darkRoom = false;
-    darkSince = lux !== null && lux < 3 ? now : 0;
+    assignDarkRoom(false);
+    assignDarkSince(lux !== null && lux < 3 ? now : 0);
   }
   setNight(false);
 }
 
 function recordInteraction(now = Date.now()) {
-  lastTouch = lastUserTouch = now;
+  assignLastTouch(assignLastUserTouch(now));
   if (nightOn) wakeFromNight(now);
   else extendWake(now);
 }
@@ -1974,7 +2014,7 @@ function noteMove() {
   recordInteraction(now);
 }
 function onTouchBegin(e) {
-  if (navQueue.length) { navQueue = navQueue.filter((r) => r.kind !== 'home'); pump(); }
+  if (navQueue.length) { assignNavQueue(navQueue.filter((r) => r.kind !== 'home')); pump(); }
   recordInteraction();
 }
 window.addEventListener('pointerdown', (e) => {
@@ -2069,16 +2109,17 @@ export function isNight(now) {
 
 export function setNight(on) {
   if (on === nightOn) return;
-  nightOn = on;
+  assignNightOn(on);
   document.body.classList.toggle('night', on);
   applyBrightness(true);
 }
 let unreachableSince = 0;
+export function assignUnreachableSince(v) { return (unreachableSince = v); }
 
 function reconcileUnreachableNight(now = new Date()) {
   const enabled = !PREVIEW && cfg.display?.nightWhenUnreachable === true;
-  if (!enabled) unreachableSince = 0;
-  else if (online === false && unreachableSince === 0) unreachableSince = Date.now();
+  if (!enabled) assignUnreachableSince(0);
+  else if (online === false && unreachableSince === 0) assignUnreachableSince(Date.now());
   const delayMin = Math.max(1, Math.min(30, +cfg.display?.unreachableNightDelayMin || 5));
   const unreachable = enabled && unreachableSince > 0
     && Date.now() - unreachableSince >= delayMin * 60_000;
@@ -2099,7 +2140,9 @@ function nightBeforeBuild() { if (isNight(new Date()) && Date.now() > wakeUntil)
 // come on when the room goes dark, and a hand near the phone wakes the night screen.
 export let lux = null;
 export let darkSince = 0;
+export function assignDarkSince(v) { return (darkSince = v); }
 export let darkRoom = false;
+export function assignDarkRoom(v) { return (darkRoom = v); }
 export let lastBrightness = null;
 
 /** 1 lux → 5 %, 10 → 37 %, 100 → 68 %, 1000+ lux → 100 % (perceived brightness is roughly logarithmic). */
@@ -2119,8 +2162,8 @@ window.onAndroidSensor = (kind, value) => {
   if (kind === 'light') {
     lux = +value;
     // dark room: below 3 lux for 30 s; light again above 15 lux
-    if (lux < 3) { darkSince = darkSince || Date.now(); } else darkSince = 0;
-    if (darkRoom && lux > 15) darkRoom = false;
+    if (lux < 3) { assignDarkSince(darkSince || Date.now()); } else assignDarkSince(0);
+    if (darkRoom && lux > 15) assignDarkRoom(false);
     applyBrightness();
   } else if (kind === 'proximity' && value === true && cfg.display?.proximityWake !== false && (nightOn || dimmed)) {
     undim();
@@ -2196,11 +2239,11 @@ export function tick() {
   $('nDate').textContent = now.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
   const nowMs = now.getTime();
   const touching = isTouching(nowMs);
-  if (touching) { lastTouch = lastUserTouch = nowMs; extendWake(nowMs); }
-  if (darkSince && !touching && nowMs - Math.max(darkSince, lastUserTouch) > 30_000) darkRoom = true;
+  if (touching) { assignLastTouch(assignLastUserTouch(nowMs)); extendWake(nowMs); }
+  if (darkSince && !touching && nowMs - Math.max(darkSince, lastUserTouch) > 30_000) assignDarkRoom(true);
   reconcileUnreachableNight(now);
   if (!PREVIEW && idleDue() && !navQueue.some((r) => r.kind === 'home')) {
-    if (curPage === homeIndex()) { closeSheet(); closeOverview(); lastNav = Date.now(); } // only a sheet to close
+    if (curPage === homeIndex()) { closeSheet(); closeOverview(); assignLastNav(Date.now()); } // only a sheet to close
     else { navQueue.push({ kind: 'home', at: Date.now(), priority: -1 }); pump(); }
   }
   applyBurnIn();
@@ -2240,15 +2283,15 @@ I18n?.onChange(() => applyDisplay());
 export function applyDisplay() {
   const d = cfg.display || {};
   const langChanged = I18n ? I18n.setLang(d.language || 'auto') : false;
-  LOCALE = I18n ? I18n.getLocale() : 'en-GB';
+  assignLOCALE(I18n ? I18n.getLocale() : 'en-GB');
   I18n?.applyDom();
   // theme and accent apply in the preview and the browser too
   document.body.dataset.theme = ['amoled', 'midnight', 'warm', 'graphite'].includes(d.theme) ? d.theme : 'default';
   const accent = hexToRgb(d.accent);
   const before = DEFAULT_AMBIENT;
-  DEFAULT_AMBIENT = accent || '45, 212, 191';
+  assignDEFAULT_AMBIENT(accent || '45, 212, 191');
   document.documentElement.style.setProperty('--accent', `rgb(${DEFAULT_AMBIENT})`);
-  artTint = d.artTint !== false;
+  assignArtTint(d.artTint !== false);
   if (before !== DEFAULT_AMBIENT || !artTint) setAmbient(artTint ? currentArtColor : null);
   applyWallpaper(d.wallpaper);
   if (langChanged) { buildLayout(); renderApproval(); }
@@ -2270,21 +2313,21 @@ export function configMark() { return configRequest; }
 export function configReadSince(mark) { return appliedConfigRequest > mark; }
 /** The panel's own write was stored as version `v`: a config read that started before it must not apply over it. */
 export function localWriteStored(v) {
-  if (v != null) cfgVersion = v;
-  writeBarrier = configRequest + 1;
+  if (v != null) assignCfgVersion(v);
+  assignWriteBarrier(configRequest + 1);
 }
 
 export async function loadConfig() {
   if (PREVIEW) return;
-  const request = ++configRequest;
+  const request = assignConfigRequest(configRequest + 1);
   try {
     const r = await api('/config');
     if (request < appliedConfigRequest || request < writeBarrier) return;
     const before = JSON.stringify(cfg);
     const first = cfgVersion === null;
-    cfg = { ...DEFAULT_CFG, ...r.config };
-    cfgVersion = r.version;
-    appliedConfigRequest = request;
+    assignCfg({ ...DEFAULT_CFG, ...r.config });
+    assignCfgVersion(r.version);
+    assignAppliedConfigRequest(request);
     if (first || JSON.stringify(cfg) !== before) {
       store.set('cfg', cfg);
       if (JSON.stringify(cfg) !== before) {
@@ -2362,7 +2405,7 @@ export async function loadPush() {
     if (pushVersion !== startVersion && r.version < pushVersion) return;
     appliedPushRequest = req;
     D.push = r.items || {};
-    pushVersion = r.version;
+    assignPushVersion(r.version);
     emit('push');
   } catch (_) {}
 }
@@ -2413,9 +2456,9 @@ export function setOnline(on) {
   wakeRender();
   if (on && online !== true) { loadConfig(); loadQuotas(); loadLlamaSwap(); loadWork(); loadPush(); loadApprovals(); loadCalendar(); }
   const changed = online !== on;
-  if (!on && changed) unreachableSince = unreachableSince || Date.now();
-  if (on && changed) unreachableSince = 0;
-  online = on;
+  if (!on && changed) assignUnreachableSince(unreachableSince || Date.now());
+  if (on && changed) assignUnreachableSince(0);
+  assignOnline(on);
   reconcileUnreachableNight();
   if (changed) emit('state');
 }
@@ -2432,25 +2475,25 @@ export function applyState(s, replayGen = null) {
   if (!fresh) return replayGen === evGen;
   const shownMedia = effectiveMedia(s.media); // s.media stays the agent's own reading (see above)
   D.state = s;
-  media = mediaFrom(media, shownMedia);
+  assignMedia(mediaFrom(media, shownMedia));
   setOnline(true);
   if (s.cfgVersion !== undefined && cfgVersion !== null && s.cfgVersion !== cfgVersion) loadConfig();
   if (s.pushVersion !== undefined && s.pushVersion !== pushVersion) loadPush();
   if (fresh) {
-    if (s.ts != null) { stateTs = s.ts; stateTsAt = Date.now(); }
+    if (s.ts != null) { assignStateTs(s.ts); assignStateTsAt(Date.now()); }
     // the agent restarted: it counts events from 0 again — forget what was handled and replay its backlog once
-    if (evSeq != null && s.evSeq != null && s.evSeq < evSeq) { evSeen.clear(); evQueue = []; evDrop = 0; evReplay = true; evGen++; evSeq = 0; }
-    evSeq = Math.max(evSeq ?? 0, s.evSeq ?? 0);
+    if (evSeq != null && s.evSeq != null && s.evSeq < evSeq) { evSeen.clear(); assignEvQueue([]); assignEvDrop(0); assignEvReplay(true); assignEvGen(evGen + 1); assignEvSeq(0); }
+    assignEvSeq(Math.max(evSeq ?? 0, s.evSeq ?? 0));
   }
   // the "back" event can be missed while offline; the list of active rules settles it
   if (ruleHold && Array.isArray(s.rules) && !s.rules.includes(ruleHold.rule) && Date.now() - ruleHold.at > 8000) requestBack(ruleHold.rule);
-  rulesPaused = s.rulesPaused || null;
+  assignRulesPaused(s.rulesPaused || null);
   if (!$('overview').hidden) renderRulesBtn();
   {
     const pc = s.pc;
     if (pc && (pc.seq == null || pc.seq !== histSeq || (pc.runId ?? null) !== histRunId)) {
-      histSeq = pc.seq ?? null;
-      histRunId = pc.runId ?? null;
+      assignHistSeq(pc.seq ?? null);
+      assignHistRunId(pc.runId ?? null);
       pushHist('cpu', pc.cpu);
       pushHist('gpu', pc.gpu?.util);
       pushHist('ram', pc.ramUsedGb);
@@ -2477,11 +2520,11 @@ export let lastStateAt = 0;
 window.onAgentStream = (event, data) => {
   // the stream can send events before its first state (Program.cs sends the backlog first): an event that is only
   // new to this run would dispatch now and again when the replay delivers it — hold them until the state decides
-  if (event === 'open') { streamOn = true; evPre = []; return; }
+  if (event === 'open') { streamOn = true; assignEvPre([]); return; }
   if (event === 'close') { streamOn = false; return; }
   let d;
   try { d = JSON.parse(data); } catch (_) { return; }
-  if (event === 'state') { applyState(d); for (const e of evPre || []) evOffer(e); evPre = null; }
+  if (event === 'state') { applyState(d); for (const e of evPre || []) evOffer(e); assignEvPre(null); }
   else if (event === 'work') applyWork(d);
   else if (event === 'spectrum') window.dispatchEvent(new CustomEvent('phonebox-spectrum', { detail: d }));
   else if (event === 'event') { if (evPre) { evPre.push(d); if (evPre.length > 100) evPre.shift(); } else evOffer(d); }
@@ -2524,7 +2567,7 @@ export async function poll() {
       const s = await api('/state' + (replay ? '?ev=0' : evSeq != null ? '?ev=' + evSeq : ''));
       // disarm only when this replay's own answer applied: a stale answer or a restart armed meanwhile keeps it
       // on, and so does an answer that ends before the seqs pushed out of the full buffer — the next pass gets them
-      if (applyState(s, replay ? gen : null) && replay && gen === evGen) { evReplay = s.evSeq != null && s.evSeq < evDrop; evDrop = 0; if (!evReplay) evDrain(); }
+      if (applyState(s, replay ? gen : null) && replay && gen === evGen) { assignEvReplay(s.evSeq != null && s.evSeq < evDrop); assignEvDrop(0); if (!evReplay) evDrain(); }
     }
     catch (_) { if (!streaming()) setOnline(false); }
   }
@@ -2593,7 +2636,7 @@ if (PREVIEW) {
     if (e.origin !== location.origin || e.data?.type !== 'phonebox-preview') return;
     const c = e.data.config || {};
     // no night screen and no idle return in the preview
-    cfg = { ...DEFAULT_CFG, ...c, night: { ...(c.night || {}), enabled: false }, display: { ...(c.display || {}), idleReturnSec: 0 } };
+    assignCfg({ ...DEFAULT_CFG, ...c, night: { ...(c.night || {}), enabled: false }, display: { ...(c.display || {}), idleReturnSec: 0 } });
     // draw once the new widgets' files are here, so the page chosen in the editor is shown (only the newest message counts)
     const seq = ++previewSeq;
     whenWidgetsReady(cfg.pages).then(() => {
