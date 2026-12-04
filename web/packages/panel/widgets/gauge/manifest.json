@@ -1,0 +1,59 @@
+[
+  {
+    "type": "gauge",
+    "category": "Computer",
+    "name": "Gauge",
+    "icon": "⏲️",
+    "desc": "Ring gauge for one metric.",
+    "w": 2,
+    "h": 3,
+    "minW": 2,
+    "minH": 2,
+    "options": [
+      {
+        "key": "metric",
+        "label": "Metric",
+        "type": "select",
+        "default": "cpu",
+        "choices": [
+          [
+            "cpu",
+            "CPU load"
+          ],
+          [
+            "gpu",
+            "GPU load"
+          ],
+          [
+            "ram",
+            "RAM used"
+          ],
+          [
+            "vram",
+            "VRAM used"
+          ],
+          [
+            "gputemp",
+            "GPU temperature"
+          ],
+          [
+            "hotspot",
+            "GPU hot spot"
+          ],
+          [
+            "gpupower",
+            "GPU power"
+          ],
+          [
+            "cputemp",
+            "CPU temperature"
+          ],
+          [
+            "cpupower",
+            "CPU power"
+          ]
+        ]
+      }
+    ]
+  }
+]

@@ -156,7 +156,7 @@
       // wallpaperRev: the agent sets it while a wallpaper is uploaded; the demo serves no picture, so a config that
       // sets it also needs /agent/api/wallpaper mocked (see wallpaper.spec.js)
       wallpaperRev: c.wallpaperRev ?? null,
-      pages: (c.pages || []).map((p) => ({ id: p.id, title: p.title, icon: p.icon, enabled: p.enabled !== false, idleSec: p.idleSec ?? null, appearance: p.appearance ?? null,
+      pages: (c.pages || []).map((p) => ({ id: p.id, title: p.title, icon: p.icon, enabled: p.enabled !== false, idleSec: p.idleSec ?? null, appearance: p.appearance ?? null, palette: p.palette ?? null,
         // like AgentConfig.ToPublic: the page's photo background options, without the folder (that stays with the agent)
         photoBg: p.photoBg && p.photoBg.enabled ? { enabled: true, dim: p.photoBg.dim ?? 45 } : null,
         // like AgentConfig.ToPublic: a page's own upright layout, and each widget's place on it
@@ -472,6 +472,11 @@
   // ---- router
   const DEMO_PHOTOS = [['ph1', '#f97316', '#7c3aed'], ['ph2', '#0ea5e9', '#22c55e'], ['ph3', '#ec4899', '#facc15'], ['ph4', '#14b8a6', '#1e3a8a']];
   // headlines as the agent sends them: no links, the phone opens one by its id
+  const DEMO_VIKUNJA = () => [
+    [1, 'Renew the domain', 'Home', -26, 4, 0], [2, 'Review the pull request', 'Work', 3, 3, 0.5], [3, 'Buy filament', 'Home', 30, 2, 0],
+    [4, 'Write the release notes', 'Work', 70, 1, 0.2], [5, 'Book the dentist', 'Personal', null, 0, 0],
+  ].map(([id, title, project, hours, priority, percentDone]) => ({ id, title, project, projectId: { Home: 1, Work: 2, Personal: 3 }[project], due: hours == null ? null : now() + hours * 3_600_000, priority, percentDone }));
+  const vikunjaCanDone = (c) => shownWidgets(c).some((w) => w.type === 'vikunja' && w.options?.control === true);
   const DEMO_FEEDS = () => [
     ['f1', 'A tiny e-ink weather station that runs for a year on one charge', 'Hackaday', 18],
     ['f2', 'Rust 2.0 roadmap: what changes for async code', 'Tech news', 47],
@@ -1007,6 +1012,12 @@
       if (!feedsCanOpen(await config())) return json({ error: 'Opening articles is off: turn on "Open articles on the PC" in the News feeds widget\'s settings' }, 400);
       return DEMO_FEEDS().some((i) => i.id === q.get('id') && i.openable) ? json({ ok: true }) : json({ error: 'That headline is no longer in the list' }, 400);
     }
+    if (path === '/api/glucose') return json(window.__demoGlucose ?? { source: 'nightscout', now: { value: 128, time: now() - 120000, direction: 'FortyFiveUp', delta: 6 }, history: Array.from({ length: 36 }, (_, i) => ({ t: now() - (35 - i) * 300000, v: 100 + 28 * i / 35 })), targets: { low: 70, high: 180 }, timeInRange: { low: 5, in: 80, high: 15, samples: 288 }, iob: 1.2, cob: 12, pump: { reservoir: 84, battery: 62 }, loop: 'looping', extras: { sensorAge: '6d', cannulaAge: '1d' }, updated: now(), errors: [] });
+    if (path === '/api/vikunja') { const c = await config(); return json({ tasks: DEMO_VIKUNJA(), updated: now(), error: null, configured: true, canDone: vikunjaCanDone(c) }); }
+    if (path === '/api/vikunja/done' && method === 'POST') {
+      if (!vikunjaCanDone(await config())) return json({ error: 'Marking tasks done is off: turn on "Mark tasks done from the phone" in the Vikunja widget\'s settings' }, 400);
+      return DEMO_VIKUNJA().some((k) => String(k.id) === q.get('id')) ? json({ ok: true }) : json({ error: 'That task is not in the list any more' }, 400);
+    }
     if (path === '/api/apps') { const c = await config(); return json({ supported: true, canOpen: widgets(c).some((w) => w.type === 'apps'), apps: DEMO_APPS }); }
     if (path === '/api/apps/open' && method === 'POST') {
       if (!widgets(await config()).some((w) => w.type === 'apps')) return json({ error: 'Add an All apps widget to a page to open apps from the phone' }, 400);
@@ -1202,6 +1213,9 @@
     if (url.origin !== location.origin || i < 0) return realFetch(input, init);
     return handle((init.method || 'GET').toUpperCase(), url.pathname.slice(i), url.searchParams, init.body, new Headers(init.headers || {}));
   };
+  // the demo's settings exist from the start, as a real agent's do: a page does not have to ask for them first
+  // (the panel's first request waits for its widget files, and tests read pb-demo-config right after opening a page)
+  loadConfig().catch(() => {});
 
   // Album art and radio logos are <img>, which fetch() does not see: swap their address for the demo cover.
   // App icons become a coloured tile with the app's initial.

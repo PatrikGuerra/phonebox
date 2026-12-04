@@ -1,0 +1,14 @@
+[
+  {
+    "type": "media",
+    "category": "Computer",
+    "name": "Now playing",
+    "icon": "🎵",
+    "desc": "Track, cover art, controls and volume of the PC's media session.",
+    "w": 6,
+    "h": 4,
+    "minW": 4,
+    "minH": 2,
+    "options": []
+  }
+]

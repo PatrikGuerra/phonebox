@@ -1,0 +1,39 @@
+[
+  {
+    "type": "apps",
+    "category": "Computer",
+    "name": "All apps",
+    "icon": "🧩",
+    "desc": "Every application installed on the computer (macOS), with search; tap one to open it or bring it forward.",
+    "w": 6,
+    "h": 4,
+    "minW": 3,
+    "minH": 2,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": "Apps"
+      },
+      {
+        "key": "search",
+        "label": "Show the search box",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "confirm",
+        "label": "Ask before opening (tap an app twice)",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "key": "pinned",
+        "label": "Apps shown first (names, comma-separated), e.g. Safari, Terminal",
+        "type": "text",
+        "default": ""
+      }
+    ]
+  }
+]

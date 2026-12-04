@@ -26,7 +26,7 @@ test('a key without an icon size keeps the default look', async ({ page }) => {
 test('the maximum size keeps an emoji icon inside its key', async ({ page }) => {
   const key = await open(page, 'max');
   // the .k-icon box is width: 100% with overflow: hidden at "max", so it can never be bigger than the key: measure the emoji itself
-  const icon = key.locator('.k-icon svg');
+  const icon = key.locator('.k-icon .lucide-glyph');
   await expect(icon).toBeVisible();
   const [k, i] = await Promise.all([key.boundingBox(), icon.boundingBox()]);
   expect(i.width).toBeLessThanOrEqual(k.width + 1);
@@ -48,7 +48,7 @@ test('the sizes grow in order and stay inside a short, wide key', async ({ page 
   await expect(keys).toHaveCount(4);
   const heights = [];
   for (let i = 0; i < 4; i++) {
-    const [k, icon, label] = await Promise.all([keys.nth(i).boundingBox(), keys.nth(i).locator('.k-icon svg').boundingBox(), keys.nth(i).locator('.k-label').boundingBox()]);
+    const [k, icon, label] = await Promise.all([keys.nth(i).boundingBox(), keys.nth(i).locator('.k-icon .lucide-glyph').boundingBox(), keys.nth(i).locator('.k-label').boundingBox()]);
     heights.push(icon.height);
     expect(icon.y).toBeGreaterThanOrEqual(k.y - 1);
     expect(icon.y + icon.height).toBeLessThanOrEqual(label.y + 1); // the icon never runs into the label
@@ -68,7 +68,7 @@ test('the maximum is not smaller than large on a very short key', async ({ page 
   await page.goto('/panel/');
   const keys = page.locator('[data-id="size-test"] .w-button .key');
   await expect(keys).toHaveCount(2);
-  const [large, max] = await Promise.all([0, 1].map((i) => keys.nth(i).locator('.k-icon svg').boundingBox()));
+  const [large, max] = await Promise.all([0, 1].map((i) => keys.nth(i).locator('.k-icon .lucide-glyph').boundingBox()));
   expect(max.height).toBeGreaterThanOrEqual(large.height - 1);
 });
 

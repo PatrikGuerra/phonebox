@@ -15,6 +15,57 @@ async function show(page, config={}) {
 }
 const css=(locator,key)=>locator.evaluate((node,key)=>getComputedStyle(node)[key],key);
 
+test('page palettes are isolated and missing or invalid colors inherit',async({page})=>{
+  await show(page,{pages:[
+    {id:'a',title:'A',palette:{background:'#102030',surface:'#304050',text:'#f0e0d0'},widgets:[{id:'note',type:'note',x:0,y:0,w:6,h:6,options:{text:'A'}}]},
+    {id:'b',title:'B',palette:{background:'#563412',surface:'url(evil)'},widgets:[{id:'note2',type:'note',x:0,y:0,w:6,h:6,options:{text:'B'}}]}
+  ]});
+  const pages=page.locator('#pager > .page');
+  await expect(pages).toHaveCount(2);
+  expect(await css(pages.nth(0),'backgroundColor')).toBe('rgb(16, 32, 48)');
+  expect(await css(pages.nth(1),'backgroundColor')).toBe('rgb(86, 52, 18)');
+  expect(await css(pages.nth(0).locator('.w-note'),'backgroundColor')).toBe('rgb(48, 64, 80)');
+  await expect(pages.nth(1)).not.toHaveAttribute('data-palette-surface');
+});
+
+test('page palettes color five chart series and retain their labels',async({page})=>{
+  await show(page,{pages:[{id:'a',title:'A',palette:{chart1:'#110000',chart2:'#220000',chart3:'#330000',chart4:'#440000',chart5:'#550000'},widgets:[
+    {id:'note',type:'note',x:0,y:0,w:3,h:6,options:{text:'A'}},
+    {id:'chart',type:'chart',x:3,y:0,w:9,h:6,options:{metrics:['cpu','gpu','ram','down','up']}}
+  ]}]});
+  const labels=page.locator('.w-chart .multi');
+  await expect(labels).toHaveCount(5);
+  await expect(labels.nth(3)).toHaveCSS('color','rgb(68, 0, 0)');
+  await expect(labels.nth(4)).toHaveCSS('color','rgb(85, 0, 0)');
+  expect((await labels.allTextContents()).map(s=>s.trim()).join(' ')).toMatch(/CPU.*GPU.*RAM.*↓.*↑/i);
+});
+
+test('page color editor saves, previews, and restores inheritance',async({page})=>{
+  await show(page);
+  await page.setViewportSize({width:1280,height:1000});
+  await page.goto('/settings/#pages');
+  const editor=page.locator('details').filter({has:page.locator('summary', {hasText:'Page colors'})});
+  await editor.locator('summary').click();
+  await editor.getByLabel('Background', {exact:true}).fill('#123456');
+  await editor.getByLabel('Main text', {exact:true}).fill('#111e30');
+  await expect(editor.getByText('Low text contrast', {exact:false})).toContainText('Main text');
+  await editor.getByLabel('Chart line 2', {exact:true}).fill('#111e30');
+  await expect(editor.getByText('Low text contrast', {exact:false})).toContainText('Chart line 2');
+  await editor.getByLabel('Main text', {exact:true}).locator('..').getByRole('button',{name:'Inherit',exact:true}).click();
+  await page.locator('#stageSeg button[data-v="live"]').click();
+  const preview = page.frameLocator('#previewBox iframe');
+  await expect.poll(()=>css(preview.locator('#pager > .page').first(),'backgroundColor')).toBe('rgb(18, 52, 86)');
+  await page.locator('#save').click(); await expect(page.locator('#save')).toBeDisabled();
+  let saved=await page.evaluate(async()=>(await(await fetch('/api/settings')).json()).pages[0].palette);
+  expect(saved.background).toBe('#123456');
+  await page.locator('#stageSeg button[data-v="layout"]').click();
+  const reset=page.locator('details').filter({has:page.locator('summary', {hasText:'Page colors'})});
+  await reset.locator('summary').click(); await reset.getByRole('button',{name:'Inherit all'}).click();
+  await page.locator('#save').click(); await expect(page.locator('#save')).toBeDisabled();
+  saved=await page.evaluate(async()=>(await(await fetch('/api/settings')).json()).pages[0].palette);
+  expect(saved).toBeFalsy();
+});
+
 test('appearance fixture configuration survives delayed default initialization', async ({ page }) => {
   const { gatedLayout } = require('./layout-ordering');
   expect(await gatedLayout(page, p => show(p))).toEqual(['appearance']);

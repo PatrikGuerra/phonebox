@@ -6,7 +6,7 @@ test('rich() swaps a lone mapped emoji and leaves emoji sequences as typed', asy
   await page.goto('/panel/');
   const out = await page.evaluate(async () => {
     const { rich } = await import('/panel/main.js');
-    const probe = (text) => { const d = document.createElement('div'); d.append(rich(text)); return { icons: d.querySelectorAll('svg').length, text: d.textContent }; };
+    const probe = (text) => { const d = document.createElement('div'); d.append(rich(text)); return { icons: d.querySelectorAll('svg, .lucide-glyph').length, text: d.textContent }; };
     return { bell: probe('\u{1F514} 3'), skin: probe('\u{1F44B}\u{1F3FD}'), family: probe('\u{1F468}\u200D\u{1F469}\u200D\u{1F467}'), unknown: probe('\u{1F984} x'), vs: probe('\u{1F3C3}\uFE0F\u200D\u{1F4BB}'), text: probe('\u2600\uFE0E'), sun: probe('\u2600\uFE0F') };
   });
   expect(out.bell).toEqual({ icons: 1, text: ' 3' });

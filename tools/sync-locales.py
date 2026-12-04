@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 AGENT = ROOT / 'agent/PhoneBox.Agent'
 ANDROID = ROOT / 'android/app/src/main'
-SOURCE = ANDROID / 'assets/www/i18n.js'
+SOURCE = ROOT / 'web/packages/panel/i18n.js'
 
 
 def write(path, contents):

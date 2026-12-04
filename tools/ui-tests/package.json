@@ -3,7 +3,9 @@
   "private": true,
   "description": "Browser tests of the real panel and settings page, run against the web demo (made-up data).",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "check-i18n": "node ../check-i18n.cjs",
+    "quick": "playwright test panel-strings i18n"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1"

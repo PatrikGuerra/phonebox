@@ -8,6 +8,8 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
 
 ## What stays on your devices
 
+- **Nightscout glucose**: the server address and subject access token are stored in `config.json` on the computer. The token is write-only in settings and is never sent to the panel or tablet. Glucose readings are held in memory and sent to paired devices when the widget is enabled. The configured Nightscout server receives requests with the token in the URL, which its server or intermediaries may log. HTTPS is required except for local addresses; local HTTP exposes the token and readings to the network. See [glucose documentation](docs/GLUCOSE.md).
+- **Lumose glucose**: the Lumose address and API key are stored in `config.json` on the computer. The key is write-only in settings and travels to the configured Lumose server in an HTTP header, never to paired devices. Readings and an optional AI-generated summary are held in memory and sent to paired devices. Local HTTP exposes the key and readings to the network. Lumose may use its own cloud AI provider; PhoneBox only reads the completed summary. See [glucose documentation](docs/GLUCOSE.md) for the observed server-side API-key scope limitation.
 - **Settings and layouts**: `config.json` in `%APPDATA%\PhoneBox` (Windows), `~/.config/PhoneBox` (Linux) or
   `~/Library/Application Support/PhoneBox` (macOS), plus `data.json` (pushed values and notifications) next to it.
   On macOS and Linux these files are readable only by your user (0600).
@@ -278,7 +280,6 @@ shows it.
 | Photo frame widget, Immich source | The Immich server address you enter in **Settings › General › Photo frame** (off by default: the source is a folder until you choose **An Immich album**). The agent fetches the album's list at most every five minutes and each photo's preview-size picture as the slideshow shows it, only while an enabled page shows the widget; the phone never contacts the server and never sees its address, the key or Immich's asset ids. Redirects are not followed. The albums list in settings is requested only when you press **Load albums**. Turn it off by switching **Photos from** back to **A folder on this computer** or by removing the widget | The API key you enter (in an `x-api-key` header) and the requests for the album and its pictures. The address and key stay in `config.json` on this computer |
 | Album art on Linux | The artwork address your music player reports | The request to that address |
 | OSC controls (Control Deck) | The OSC host and port you configure, over UDP | The control value |
-| Antigravity quota through its CLI | Whatever the Antigravity CLI contacts with its own sign-in (PhoneBox only starts it) | Decided by the CLI |
 | Webhooks | Inbound only: scripts and services you set up post to the agent | Nothing is sent out |
 | Setup scripts (`setup.ps1`, `setup.sh`), when you run them | `raw.githubusercontent.com` (the script), `api.github.com` and `github.com` (release info and downloads); only for what is missing and after asking: winget, Homebrew or your distribution's package servers, or `dl.google.com` (adb) | The requests themselves; nothing about you or the computer. With `gh` 2.93.0 or later signed in, the GitHub CLI checks the build provenance with its own sign-in, which also contacts `tuf-repo.github.com` and Sigstore's servers (`tuf-repo-cdn.sigstore.dev`) |
 

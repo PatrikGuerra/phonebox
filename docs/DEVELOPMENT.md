@@ -53,6 +53,8 @@ python tools/check-release.py
 dotnet test agent/PhoneBox.Agent.Tests
 ```
 
+The panel and the settings page are built from [`web/`](../web/AGENTS.md) with Vite (Node 22 or newer). `dotnet build`, `tools/demo-server.py` and `tools/pages/build.py` run `npm ci && npm run build` in `web/` when `web/dist` is missing or older than the sources. The Android Gradle build and the iOS build need `web/dist` to exist first: run `npm ci && npm run build` in `web/`.
+
 Browser tests need Node.js 22 and Chromium:
 
 ```sh
@@ -62,7 +64,15 @@ npx playwright install chromium
 npx playwright test
 ```
 
-On Linux CI, use `npx playwright install --with-deps chromium`. Playwright starts its own demo on port 8781.
+Translations can be checked in a few seconds without a browser (the same rules as `panel-strings.spec.js`; it lists every missing text, per language):
+
+```sh
+node tools/check-i18n.cjs
+```
+
+To run it before every push, `git config core.hooksPath .githooks` (the hook in `.githooks/pre-push` runs it). `npm run quick` in `tools/ui-tests` runs the translation browser tests in about a minute.
+
+On Linux CI, use `npx playwright install --with-deps chromium`. Playwright starts its own demo on port 8781. In CI the browser tests run in four parts at the same time (`--shard=1/4` to `4/4`), each writing a blob report; the `ui` job merges them into one HTML report (`ui-test-report`, kept when something fails). To run one part locally: `CI=1 npx playwright test --shard=2/4`.
 
 ### Build and run
 
@@ -116,8 +126,10 @@ repository root to regenerate the application icon.
 
 ### Source layout
 
-The panel is plain ES modules: [`main.js`](../android/app/src/main/assets/www/main.js) (core, pages, navigation, data
-from the agent) and the widgets in [`widgets/`](../android/app/src/main/assets/www/widgets). A widget is a
+The panel and the settings page live in [`web/packages/`](../web/packages) (`panel/` and `editor/index.html`). `npm run build` in `web/` writes `web/dist/`, which the agent, the APK, the iOS app and the web demo use. [`web/AGENTS.md`](../web/AGENTS.md) is the short map.
+
+The panel is plain ES modules: [`main.js`](../web/packages/panel/main.js) (core, pages, navigation, data
+from the agent) and the widgets in [`widgets/`](../web/packages/panel/widgets). A widget is a
 `{ needs, create(box, ctx) → { update(kind) } }` entry in the `W` registry, plus its styles in `style.css` and its catalogue entry
 (name, size, options) in [`widgets.json`](../agent/PhoneBox.Agent/widgets.json), which drives the settings editor.
 Templates live in [`templates.json`](../agent/PhoneBox.Agent/templates.json).
@@ -140,8 +152,12 @@ The script dispatches the gated GitHub release workflow; see [the release checkl
 
 ## Translations
 
-The Android panel and desktop editor load the same `assets/www/i18n.js` and
-`locale-*.js` dictionaries. Use `t()` for interface keys, `tc()` for widget,
+The Android panel and desktop editor load the same `web/packages/panel/i18n.js` (English
+only) and `locale-en.js`. Every other language is one file,
+`web/packages/panel/locales/<code>.js`. `lang-boot.js` loads the one in use first, and
+another is fetched when it is picked (`PhoneBoxI18n.load`, `loadFor`, `loadAll`;
+code that changes the language redraws in `PhoneBoxI18n.onChange`). Tests that
+read the tables of every language call `loadAll()` first. Use `t()` for interface keys, `tc()` for widget,
 template, and editor captions, and `tp()` for panel labels indexed by their
 English text. Preserve placeholders, HTML tags, paths, and protocol identifiers.
 Widget positions are measured from the left in both left-to-right and right-to-left interfaces.
@@ -149,6 +165,6 @@ Widget positions are measured from the left in both left-to-right and right-to-l
 Each locale also has Android pairing strings in `res/values-*/strings.xml`, a
 Windows `TrayStrings.<culture>.resx`, and a localized README. After adding a
 language to `i18n.js`, run `python tools/sync-locales.py` to update the two
-platform lists and the README links. Add the locale's dictionary to the panel
-and editor script lists. Run `python tools/check-release.py` and the Playwright
+platform lists and the README links. Add the code to `CODES` in `lang-boot.js`
+and the language's file to `locales/` (the agent embeds the folder as it is). Run `python tools/check-release.py` and the Playwright
 localization tests after changing a locale.

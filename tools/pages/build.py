@@ -1,12 +1,25 @@
 #!/usr/bin/env python3
 """Assembles the static web demo (GitHub Pages) from the real panel and settings page:  python tools/pages/build.py _site"""
-import re, shutil, sys
+import re, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-WWW = ROOT / 'android' / 'app' / 'src' / 'main' / 'assets' / 'www'
+WEB = ROOT / 'web'
+WWW = WEB / 'dist' / 'panel'   # the panel as the web build (web/, npm run build) writes it
+EDITOR = WEB / 'dist' / 'editor' / 'index.html'
 AGENT = ROOT / 'agent' / 'PhoneBox.Agent'
 PAGES = Path(__file__).resolve().parent
+
+
+def ensure_web_build():
+    """Builds web/dist when it is missing or older than the sources (needs Node: see web/AGENTS.md)."""
+    done = WWW / 'index.html'
+    sources = [p for p in (WEB / 'packages').rglob('*') if p.is_file()] + [WEB / 'vite.config.js', WEB / 'package-lock.json']
+    if done.exists() and done.stat().st_mtime >= max(p.stat().st_mtime for p in sources): return
+    npm = shutil.which('npm')
+    if not npm: sys.exit('Node.js (npm) is needed to build the web part: install Node 22 or newer.')
+    if not (WEB / 'node_modules').exists(): subprocess.run([npm, 'ci'], cwd=WEB, check=True)
+    subprocess.run([npm, 'run', 'build'], cwd=WEB, check=True)
 
 
 def version():
@@ -33,20 +46,22 @@ def landing_html():
 def panel_html(relay=False):
     """The panel's index.html with the demo API loaded first (a classic script, before the ES modules)."""
     html = (WWW / 'index.html').read_text(encoding='utf-8')
-    tag = '<script type="module" src="main.js"></script>'
+    tag = '<script src="lucide.js"></script>'  # the last classic script: the module bundle (deferred) runs after it anyway
     assert tag in html
-    return html.replace(tag, demo_tag(panel=True, relay=relay) + tag)
+    return html.replace(tag, tag + '\n' + demo_tag(panel=True, relay=relay).rstrip('\n'))
 
 
 def settings_html(relay=False):
     """The real settings page with the demo API loaded before its script."""
-    html = (AGENT / 'settings.html').read_text(encoding='utf-8')
+    html = EDITOR.read_text(encoding='utf-8')
     assert '<script>' in html
     return (html.replace('<script>', demo_tag(relay=relay) + '<script>', 1)
-            .replace('href="/favicon.ico"', 'href="../favicon.ico"').replace('src="/favicon.ico"', 'src="../favicon.ico"'))
+            .replace('href="/favicon.ico"', 'href="../favicon.ico"').replace('src="/favicon.ico"', 'src="../favicon.ico"')
+            .replace('href="/panel/lucide.css"', 'href="../panel/lucide.css"').replace('src="/panel/lucide.js"', 'src="../panel/lucide.js"'))
 
 
 def build(out):
+    ensure_web_build()
     if out.exists(): shutil.rmtree(out)
     (out / 'panel').mkdir(parents=True)
     (out / 'settings').mkdir()

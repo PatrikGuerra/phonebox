@@ -54,6 +54,12 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Build the web part (the panel the app packs as assets/www)
+        working-directory: web
+        run: npm ci && npm run build
       - name: Signing key
         env:
           KEYSTORE: ${{ secrets.PHONEBOX_KEYSTORE_BASE64 }}
@@ -97,6 +103,9 @@ jobs:
       actions: read # SignPath fetches the unsigned agent from this run's artifacts
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22   # the agent build runs the web build (web/, npm run build) before it embeds the panel
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x

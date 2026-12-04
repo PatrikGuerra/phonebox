@@ -1,0 +1,6 @@
+#!/bin/sh
+# Optional: git config core.hooksPath .githooks
+# Checks the panel's translations before a push (a few seconds); the CI browser tests would fail on the same things.
+if command -v node >/dev/null 2>&1; then
+  node tools/check-i18n.cjs || { echo "pre-push: translations need attention (see above)."; exit 1; }
+fi

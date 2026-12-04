@@ -30,6 +30,12 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle   # the Gradle distribution and dependencies, so a download hiccup does not fail the build
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Build the web part (the panel the app packs as assets/www)
+        working-directory: web
+        run: npm ci && npm run build
       - name: Check Android API compatibility and build debug APK
         working-directory: android
         run: |
@@ -45,10 +51,28 @@ jobs:
           name: phonebox-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
-  ui:
-    name: UI tests (panel and settings in a browser)
+  i18n:
+    name: Translations (no browser)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: node tools/check-i18n.cjs
+
+  # The browser tests run in four parts at the same time (about 5 minutes instead of 12); `ui` below is the one check
+  # that stays red if any part fails, and it merges the parts' reports into one.
+  ui-shards:
+    name: UI tests, part ${{ matrix.shard }} of 4
+    # Fails fast: the browser tests below would stop on the same missing translations after minutes.
+    needs: i18n
     # Keep browser dependencies stable during the ubuntu-latest image migration.
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -57,18 +81,58 @@ jobs:
       - name: Install Playwright
         working-directory: tools/ui-tests
         run: npm ci && npx playwright install --with-deps chromium
-      - name: Run the tests against the web demo
+      - name: Run this part of the tests against the web demo
         working-directory: tools/ui-tests
-        run: npx playwright test
+        run: npx playwright test --shard=${{ matrix.shard }}/4
         env:
           CI: '1'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ui-blob-${{ matrix.shard }}
+          path: tools/ui-tests/blob-report/
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
+          name: ui-test-results-${{ matrix.shard }}
+          path: tools/ui-tests/test-results/
+
+  ui:
+    name: UI tests (panel and settings in a browser)
+    needs: [i18n, ui-shards]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.ui-shards.result != 'skipped'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: needs.ui-shards.result != 'skipped'
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.ui-shards.result != 'skipped'
+        continue-on-error: true
+        with:
+          pattern: ui-blob-*
+          path: tools/ui-tests/all-blob-reports
+          merge-multiple: true
+      - name: Merge the reports of the four parts
+        if: needs.ui-shards.result != 'skipped'
+        continue-on-error: true
+        working-directory: tools/ui-tests
+        run: npm ci && npx playwright merge-reports --reporter=html ./all-blob-reports
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.ui-shards.result == 'failure'
+        with:
           name: ui-test-report
-          path: |
-            ui-test-report/
-            tools/ui-tests/test-results/
+          path: tools/ui-tests/playwright-report/
+      - name: Every part passed
+        run: |
+          echo "translations: ${{ needs.i18n.result }}, browser tests: ${{ needs.ui-shards.result }}"
+          test "${{ needs.i18n.result }}" = success && test "${{ needs.ui-shards.result }}" = success
 
   agent:
     name: Agent (${{ matrix.rid }})
@@ -83,6 +147,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22   # the agent build runs the web build (web/, npm run build) before it embeds the panel
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
@@ -214,6 +281,47 @@ jobs:
         with:
           name: phonebox-agent-${{ matrix.rid }}
           path: out/
+
+  # End to end: a published agent with its own settings file, and the browser on its real settings page and panel (its
+  # embedded web build and its real API, not the demo). tools/ui-tests/e2e/ holds the tests.
+  e2e:
+    name: End to end (real agent, settings page and panel)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish the agent (Linux, single file)
+        run: dotnet publish agent/PhoneBox.Agent -c Release -f net10.0 -r linux-x64 --self-contained true -p:PublishSingleFile=true -o out --nologo
+      - name: Start the agent with its own settings file and port
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e"
+          printf '{ "deviceSerial": "e2e-no-device", "updates": { "auto": false }, "lan": { "enabled": false } }\n' > "$RUNNER_TEMP/e2e/config.json"
+          chmod +x out/PhoneBoxAgent
+          out/PhoneBoxAgent --config "$RUNNER_TEMP/e2e/config.json" --port 18899 > "$RUNNER_TEMP/e2e/agent.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:18899/api/info > /dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:18899/api/info
+      - name: Install Playwright
+        working-directory: tools/ui-tests
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: End-to-end tests against the agent
+        working-directory: tools/ui-tests
+        run: npx playwright test -c playwright.e2e.config.js
+        env:
+          E2E_URL: http://127.0.0.1:18899
+          CI: '1'
+      - name: Agent log
+        if: always()
+        run: cat "$RUNNER_TEMP/e2e/agent.log" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-test-results
+          path: tools/ui-tests/test-results/
 
   artifact-transfer:
     name: Artifact transfer contract

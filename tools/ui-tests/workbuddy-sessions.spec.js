@@ -3,6 +3,7 @@ const { test, expect } = require('@playwright/test');
 // WorkBuddy rows end as completed, stopped or failed, or read unknown when the feed goes quiet (#701).
 async function load(page, language = 'en') {
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   await page.evaluate((lang) => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({
@@ -60,6 +61,7 @@ test('every language translates the finished and unknown counts, Romanian from b
   await load(page);
   const result = await page.evaluate(async () => {
     const I18n = window.PhoneBoxI18n;
+    await I18n.loadAll();
     const { tp } = await import('/panel/main.js');
     const missing = [];
     const ro = {};

@@ -132,6 +132,7 @@ test('the settings page shows no English left in Vietnamese, with every section 
 
 test('widget and template catalog entries are available in every interface language', async ({ page }) => {
   await page.goto('/panel/');
+  await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const out = await page.evaluate(async () => {
     const I18n = window.PhoneBoxI18n;
     const cat = await (await fetch('/widgets.json', { cache: 'no-store' })).json();
@@ -168,7 +169,7 @@ test('widget and template catalog entries are available in every interface langu
 });
 
 test('settings.html keeps no English literal in a position that reaches the screen', async () => {
-  const file = path.join(__dirname, '..', '..', 'agent', 'PhoneBox.Agent', 'settings.html');
+  const file = path.join(__dirname, '..', '..', 'web', 'packages', 'editor', 'index.html');
   const src = fs.readFileSync(file, 'utf8');
   const marker = src.indexOf('<script>');
   const script = marker === -1 ? '' : src.slice(marker);

@@ -30,7 +30,7 @@ public sealed record QuotaProvider(string Id, string Name, string Plan, IReadOnl
 ///    (the endpoint behind Claude Code's /usage command). The token is only read and NEVER refreshed;
 ///    Claude Code refreshes it itself (refreshing it here could break Claude Code's session).
 ///  - Codex: live account quota through the signed-in Codex CLI app-server, with local session logs as fallback.
-///  - Antigravity: a running local server, or the signed-in agy CLI's structured /usage command.
+///  - Antigravity: a running local server, without starting the CLI or triggering sign-in.
 ///  - Grok: cli-chat-proxy.grok.com with the bearer from ~/.grok/auth.json (GROK_HOME overrides that folder).
 ///    The token is only read and never refreshed; the Grok CLI refreshes it itself.
 /// </summary>

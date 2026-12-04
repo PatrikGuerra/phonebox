@@ -16,6 +16,7 @@ async function open(page) {
   }));
   await page.goto('/panel/');
   await expect(page.locator('body')).not.toHaveClass(/night/);
+  await expect(page.locator('#dots i')).toHaveCount(3); // the first layout comes once the page's widget files are here
   await page.evaluate(() => window.onAndroidKey('prev')); // Home → the last page
   await expect.poll(() => active(page)).toBe(2);
   return page.locator('[data-id="keys"] .w-button .key');

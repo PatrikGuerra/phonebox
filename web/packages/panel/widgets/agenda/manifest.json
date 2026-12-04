@@ -1,0 +1,41 @@
+[
+  {
+    "type": "agenda",
+    "category": "Personal",
+    "name": "Agenda",
+    "icon": "📆",
+    "desc": "Upcoming events from your calendars (Google, Outlook, iCloud… set up in Settings › General). Small: the next event.",
+    "w": 4,
+    "h": 4,
+    "minW": 2,
+    "minH": 1,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": "Agenda"
+      },
+      {
+        "key": "days",
+        "label": "Days ahead",
+        "type": "number",
+        "default": 7,
+        "min": 1,
+        "max": 14
+      },
+      {
+        "key": "calendars",
+        "label": "Only these calendars (names, comma-separated; empty = all)",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "location",
+        "label": "Show the location",
+        "type": "bool",
+        "default": true
+      }
+    ]
+  }
+]

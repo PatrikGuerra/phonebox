@@ -45,6 +45,9 @@ config.json.bak
 # UI tests (tools/ui-tests)
 .ui-site/
 ui-test-report/
+tools/ui-tests/blob-report/
+tools/ui-tests/all-blob-reports/
+tools/ui-tests/playwright-report/
 tools/ui-tests/node_modules/
 tools/ui-tests/test-results/
 
@@ -56,3 +59,7 @@ tools/ui-tests/test-results/
 
 *.log
 *.txt
+
+# Python bytecode
+__pycache__/
+*.pyc

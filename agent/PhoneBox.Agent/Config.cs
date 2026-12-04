@@ -68,6 +68,10 @@ public sealed class AgentConfig
     public CameraConfig Cameras { get; set; } = new();
     /// <summary>Home Assistant address and long-lived access token (the token never goes to the phone).</summary>
     public HomeAssistantConfig HomeAssistant { get; set; } = new();
+    /// <summary>Vikunja address and API token for the Vikunja widget (the token never goes to the phone, nor back to Settings).</summary>
+    public VikunjaConfig Vikunja { get; set; } = new();
+    /// <summary>Nightscout connection; the token stays on this computer.</summary>
+    public GlucoseConfig Glucose { get; set; } = new();
     /// <summary>OBS Studio's WebSocket server (obs-websocket 5).</summary>
     public ObsConfig Obs { get; set; } = new();
     /// <summary>Discord desktop app (local IPC): the developer application's client id and secret (the secret never goes to the phone).</summary>
@@ -119,7 +123,7 @@ public sealed class AgentConfig
         wallpaperRev = wallpaperRev?.ToString(System.Globalization.CultureInfo.InvariantCulture),
         pages = PagesFor(deviceId).Select(p => new
         {
-            p.Id, p.Title, p.Icon, p.Enabled, p.IdleSec, p.Appearance, p.PhotoBg, p.Upright,
+            p.Id, p.Title, p.Icon, p.Enabled, p.IdleSec, p.Appearance, p.Palette, p.PhotoBg, p.Upright,
             widgets = (p.Widgets ?? []).Select(w => new
             {
                 w.Id, w.Type, w.X, w.Y, w.W, w.H, w.Appearance, w.Upright,
@@ -524,6 +528,7 @@ public sealed class BridgeConfig
 public sealed class PageConfig
 {
     public AppearanceConfig? Appearance { get; set; }
+    public PagePalette? Palette { get; set; }
     public string Id { get; set; } = "";
     public string Title { get; set; } = "";
     [JsonConverter(typeof(IconJsonConverter))]
@@ -719,6 +724,23 @@ public sealed class SteamConfig
 public sealed class HomeAssistantConfig
 {
     public string? Url { get; set; }
+    public string? Token { get; set; }
+}
+
+public sealed class GlucoseConfig
+{
+    public string Source { get; set; } = "nightscout";
+    public string? NightscoutUrl { get; set; }
+    public string? NightscoutToken { get; set; }
+    public string? LumoseUrl { get; set; }
+    public string? LumoseApiKey { get; set; }
+}
+
+public sealed class VikunjaConfig
+{
+    /// <summary>The server's address, without /api/v1 (http://vikunja.local:3456).</summary>
+    public string? Url { get; set; }
+    /// <summary>An API token (Vikunja › Settings › API tokens); write-only for the settings page.</summary>
     public string? Token { get; set; }
 }
 
@@ -1144,6 +1166,15 @@ public sealed partial class ConfigStore(string path)
         c.HomeAssistant ??= new();
         c.HomeAssistant.Url = string.IsNullOrWhiteSpace(c.HomeAssistant.Url) ? null : c.HomeAssistant.Url.Trim().TrimEnd('/');
         c.HomeAssistant.Token = string.IsNullOrWhiteSpace(c.HomeAssistant.Token) ? null : c.HomeAssistant.Token.Trim();
+        c.Glucose ??= new();
+        c.Glucose.Source = c.Glucose.Source == "lumose" ? "lumose" : "nightscout";
+        c.Glucose.NightscoutUrl = NightscoutSource.NormalUrl(c.Glucose.NightscoutUrl);
+        c.Glucose.NightscoutToken = string.IsNullOrWhiteSpace(c.Glucose.NightscoutToken) ? null : c.Glucose.NightscoutToken.Trim();
+        c.Glucose.LumoseUrl = NightscoutSource.NormalUrl(c.Glucose.LumoseUrl);
+        c.Glucose.LumoseApiKey = string.IsNullOrWhiteSpace(c.Glucose.LumoseApiKey) ? null : c.Glucose.LumoseApiKey.Trim();
+        c.Vikunja ??= new();
+        c.Vikunja.Url = VikunjaMonitor.NormalUrl(c.Vikunja.Url);
+        c.Vikunja.Token = string.IsNullOrWhiteSpace(c.Vikunja.Token) ? null : c.Vikunja.Token.Trim();
         c.Console ??= new();
         c.Console.Profiles = (c.Console.Profiles ?? []).Where(p => p is not null).Take(200).ToList(); // more than 30 is refused on save
         var consoleIds = new HashSet<string>();
@@ -1247,6 +1278,7 @@ public sealed partial class ConfigStore(string path)
         {
             if (p is null) continue;
             p.Appearance?.Normalize();
+            p.Palette?.Normalize();
             var tpl = Catalog.Template(p.Template ?? p.Type);
             if ((p.Widgets is null || p.Widgets.Count == 0) && tpl is not null)
             {

@@ -99,6 +99,7 @@ test('a keyboard user keeps the focus on the tile and confirms with a second Ent
 test('each widget decides for itself: the one with starting off never asks the agent', async ({ page }) => {
   const errors = watch(page);
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], pages: [{ id: 'test', title: 'Test', enabled: true, widgets: [
@@ -132,6 +133,7 @@ test('each widget decides for itself: the one with starting off never asks the a
 
 test('the agent checks the option of the widget named in the request, not of any other', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => {
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], pages: [
       { id: 'hidden', title: 'Off', enabled: false, widgets: [{ id: 'a', type: 'steam-library', x: 0, y: 0, w: 6, h: 4, options: { allowLaunch: true } }] },
@@ -165,6 +167,7 @@ test('the library speaks the panel language', async ({ page }) => {
 
 test('pickGames keeps the favorites order, skips missing ones and applies the limit', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   const out = await page.evaluate(async () => {
     const { pickGames } = await import('/panel/widgets/steam-library.js');
     const games = ['1', '2', '3', '4', '5'].map((id) => ({ id, name: 'G' + id }));
@@ -247,6 +250,7 @@ test('a tap on your own game runs its shortcut, with the same start and ask-firs
 
 test('pickGames puts your own games between the favorites and the rest', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   const r = await page.evaluate(async () => {
     const { pickGames, ownGames } = await import('/panel/widgets/steam-library.js');
     const games = ['1', '2', '3'].map((id) => ({ id, name: 'G' + id }));
@@ -320,6 +324,7 @@ test('starting the games found outside Steam is an option of its own, on top of 
 
 test('a found game started by one of the widget\'s own shortcuts is left out by that widget only', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   const r = await page.evaluate(async () => {
     const { otherGames, ownGames } = await import('/panel/widgets/steam-library.js');
     const found = [{ id: 'x:1', name: 'Grand Theft Auto IV', source: 'drive', cover: true, shortcuts: ['gta4'] },
@@ -335,6 +340,7 @@ test('a found game started by one of the widget\'s own shortcuts is left out by 
 
 test('a favorite found game shown as one of your own games keeps its place as that game', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   const r = await page.evaluate(async () => {
     const { otherGames, ownGames, pickGames, foundTwins } = await import('/panel/widgets/steam-library.js');
     const found = [{ id: 'x:1', name: 'Old Fort', source: 'drive', cover: false, shortcuts: [] },
@@ -365,6 +371,7 @@ test('a favorite found game shown as one of your own games keeps its place as th
 
 test('a found game is shown as the shortcut the agent names for it, before one that only has its name', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   const r = await page.evaluate(async () => {
     const { otherGames, ownGames, foundTwins, pickGames } = await import('/panel/widgets/steam-library.js');
     // shortcut "a" comes first and has the game's name; the agent says "b" starts a program in the game's folder

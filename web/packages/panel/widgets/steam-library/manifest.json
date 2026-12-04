@@ -1,0 +1,71 @@
+[
+  {
+    "type": "steam-library",
+    "category": "Computer",
+    "name": "Game library",
+    "icon": "",
+    "desc": "Your installed games: Steam's and the ones found on this computer (Epic, EA, GOG, Ubisoft, Rockstar, the drives), your favorites first, with covers. Read from this computer's own files: no API key or sign-in needed.",
+    "w": 6,
+    "h": 4,
+    "minW": 3,
+    "minH": 2,
+    "options": [
+      {
+        "key": "title",
+        "label": "Title",
+        "type": "text",
+        "default": ""
+      },
+      {
+        "key": "favorites",
+        "label": "Favorite games (shown first, in the order you tick them)",
+        "type": "steam-games",
+        "default": []
+      },
+      {
+        "key": "games",
+        "label": "Other games: shortcuts shown as games, after the favorites",
+        "type": "shortcuts",
+        "default": []
+      },
+      {
+        "key": "onlyFavorites",
+        "label": "Show only the favorite games",
+        "type": "bool",
+        "default": false
+      },
+      {
+        "key": "limit",
+        "label": "Games shown",
+        "type": "number",
+        "default": 8,
+        "min": 1,
+        "max": 60
+      },
+      {
+        "key": "storeCovers",
+        "label": "Covers from the Steam store for the games found outside Steam (sends their names to the store)",
+        "type": "bool",
+        "default": false
+      },
+      {
+        "key": "allowLaunch",
+        "label": "Let the phone start games (off: the library is only shown)",
+        "type": "bool",
+        "default": false
+      },
+      {
+        "key": "allowLaunchOthers",
+        "label": "Let the phone start the games found outside Steam",
+        "type": "bool",
+        "default": false
+      },
+      {
+        "key": "confirm",
+        "label": "Ask before starting (tap a game twice)",
+        "type": "bool",
+        "default": true
+      }
+    ]
+  }
+]

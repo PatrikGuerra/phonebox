@@ -1,0 +1,293 @@
+// PhoneBox desk panel: core, pages, navigation and data from the agent. The widgets live in widgets/*.js;
+// they import what they need from here, so this module must not run code that needs them while it loads
+// (the start section at the end runs after every module has loaded).
+import { designGrid, gridForViewport, placeWidget, portraitLayout, uprightPlace, UPRIGHT_COLS, UPRIGHT_ROWS, widgetsOnGrid } from './grid.js';
+import { W } from './registry.js';
+import './appearance.js';
+import { cached } from './widgets/helpers.js';
+// the Smart Stack stays loaded up front: its card list says which other widget files a page needs (see buildLayout)
+import { parseWidgets } from './widgets/stack.js';
+import { WIDGET_FILES } from './widget-files.js';
+import { api, buzz, chime, emo, fmtDur, fmtHM, fmtMem, fmtNightClock, fmtRate, h, haptic, hour12, icon, r1, rateStr, rich, safeFetch, shortDur, toast, transport } from './core/helpers.js';
+import { notifyTransitions } from './core/sessions.js';
+import { photoBg, updatePhotoBg } from './core/page-photos.js';
+import { gpuMem } from './core/metrics.js';
+import { closeSessionDetails, closeSheet, initProcessSheet, loadSheet, sheet } from './core/process-sheet.js';
+import { loadWeather, weatherKey } from './core/weather.js';
+import { DEFAULT_AMBIENT, artTint, assignArtTint, assignDEFAULT_AMBIENT, assignMedia, currentArtColor, effectiveMedia, hexToRgb, initMedia, media, mediaFrom, setAmbient, volDragging, watchMedia } from './core/media.js';
+import { applyPushChange } from './core/pushed.js';
+import { handleNotify } from './core/notifications.js';
+import { WIDGET_ICONS, handleEvent, initApproval, loadApprovals, renderApproval } from './core/approval.js';
+import { anyNeeds, buildLayout, emit, pageOf, setActive, shownPages, whenWidgetsReady } from './core/layout.js';
+import { assignScrubFrom, assignScrubbed, goPage, homeIndex, pagePaused, pageWidth, resolvePage, scrubFrom, scrubbed, setPagePaused, togglePagePaused, updateDots } from './core/navigation.js';
+import { assignDotsHoldStart, assignDotsHoldTimer, assignHeldDots, assignLastNav, assignNavQueue, closeOverview, dotsHoldStart, dotsHoldTimer, flashTitle, heldDots, idleDue, initCalmSwitching, lastNav, navQueue, openOverview, pairedPcs, pump, renderRulesBtn, requestBack, ruleHold, showPageName } from './core/calm-switching.js';
+import { applyPageBar, clearActiveInput, extendWake, initPageBar, isTouching, wakeFromNight } from './core/page-bar.js';
+import { assignUnreachableSince, nightBeforeBuild, reconcileUnreachableNight, unreachableSince } from './core/clock-night.js';
+import { applyBrightness, assignDarkRoom, darkSince, initSensors } from './core/sensors.js';
+import { initBurnIn, tick } from './core/burn-in.js';
+import { applyDisplay, applyWork, initAgentData, loadCalendar, loadConfig, loadLlamaSwap, loadProcs, loadPush, loadQuotas, loadWork } from './core/agent-data.js';
+import { beat, idle, initWake, poll, streaming } from './core/wake.js';
+import { initBatteryReport } from './core/battery-report.js';
+export { applyState, idle, lastStateAt, poll, setOnline, streamOn, streaming } from './core/wake.js';
+export { applyDisplay, applyWork, configMark, configReadSince, loadCalendar, loadConfig, loadLlamaSwap, loadProcs, loadPush, loadQuotas, loadWork, localWriteStored } from './core/agent-data.js';
+export { applyBurnIn, dimmed, tick, undim, wakeFromDim } from './core/burn-in.js';
+export { applyBrightness, assignDarkRoom, assignDarkSince, darkRoom, darkSince, lastBrightness, lux, luxToBrightness } from './core/sensors.js';
+export { assignUnreachableSince, isNight, parseHM, setNight } from './core/clock-night.js';
+export { applyPageBar, fitPageBar, pageBarMode, pressAt, pressTimer } from './core/page-bar.js';
+export { assignDotsHoldStart, assignDotsHoldTimer, assignHeldDots, assignLastNav, assignNavQueue, closeOverview, flashTitle, navQueue, onScroll, openOverview, pairedPcs, pump, renderRulesBtn, requestBack, requestPage, ruleHold, switchPc, titleTimer, toggleRulesPause } from './core/calm-switching.js';
+export { assignPagePaused, assignPausedPageId, assignScrubFrom, assignScrubbed, buildDots, currentProcessesSort, goPage, gotoPageRef, gotoProcesses, hasProcessesPage, homeIndex, pagePaused, pausedPageId, reflowPage, registerProcessesSorter, resolvePage, setPagePaused, showPagePauseFeedback, snapTimer, stepPage, syncPagePauseUi, togglePagePaused, updateDots } from './core/navigation.js';
+export { activeSet, anyNeeds, buildLayout, emit, loadAllWidgets, pageOf, runUpdate, setActive, whenWidgetsReady } from './core/layout.js';
+export { WIDGET_ICONS, approvalShown, approvals, decide, handleEvent, loadApprovals, renderApproval, tickApproval } from './core/approval.js';
+export { handleNotify } from './core/notifications.js';
+export { LEVEL_COLOR, applyPushChange, fmtValue, levelOf, pushView } from './core/pushed.js';
+export { DEFAULT_AMBIENT, artTint, assignArtTint, assignDEFAULT_AMBIENT, assignMedia, averageColor, currentArtColor, effectiveMedia, hexToRgb, media, mediaFrom, mediaHtml, mediaPosMs, mediaRate, phoneAudio, phoneMediaArt, phoneMediaControl, phoneMute, phoneVolume, setAmbient, setArtColor, setMediaChoice, setMediaState, setVolDragging, swapOn, swapPhone, volDragging } from './core/media.js';
+export { WX, loadWeather, wxBlock, wxDeg, wxIcon, wxLines, wxText } from './core/weather.js';
+export { chart, ringSvg, sizeCanvas } from './core/charts.js';
+export { armButton, closeSheet, fillIcon, killInstance, loadSheet, monogramColor, openSheet, postKill, renderSheet, sheet } from './core/process-sheet.js';
+export { METRICS, gpuMem, gpuOf, gpuPower, gpusOf, metricText, netMax, shortCpu, shortGpu } from './core/metrics.js';
+export { S_ORDER, notifyTransitions, prRow, prevStatus, workLoaded } from './core/sessions.js';
+export { Q_STYLE, fmtReset, paceInfo } from './core/quotas.js';
+export { keyButton, runShortcut, setKeyFace } from './core/shortcuts.js';
+export { ALL_PROVIDERS, phoneBattery, providersFor, quotaProviders, quotaWanted, renderStatus } from './core/status-line.js';
+export { ago, api, buzz, chime, clockPeriod, color, cssVar, emo, emojiIcon, en, fmtClock, fmtDur, fmtHM, fmtMem, fmtRate, fmtTime, h, haptic, hour12, icon, labelled, pad, r1, rateStr, rich, safeFetch, shortDur, toast, toastTimer, transport } from './core/helpers.js';
+
+// PhoneBox desk panel. Pages are grids of widgets, designed in the agent's settings page.
+// A phone is 12 × 6. A tablet keeps the 12 columns and adds rows, so the page holds more widgets.
+// The panel talks to the PhoneBox agent through "/agent/*", which the Android shell proxies over USB
+// (adb reverse) or Wi-Fi to the computer.
+
+export const API = '/agent/api';
+// The phone's native proxy only forwards requests that carry this header (or image GETs), so script in a sandboxed
+// Custom HTML widget cannot reach the agent: adding the header to a cross-origin request needs a CORS preflight,
+// which the proxy refuses. See MainActivity.fromPanel.
+// A panel in a browser can stand for a device of its own (/panel/?device=monitor): the agent then gives it that device's
+// pages and home page from Settings › Phones, as it does for each phone (the app sends its id itself). Same rule as the
+// agent's for device ids: letters and digits, up to 32.
+const DEVICE = (() => {
+  try { const d = new URLSearchParams(location.search).get('device') || ''; return /^[A-Za-z0-9]{1,32}$/.test(d) ? d : ''; } catch (_) { return ''; }
+})();
+export const PANEL_HEADERS = { 'X-PhoneBox-Panel': '1', ...(DEVICE ? { 'X-PhoneBox-Device': DEVICE, 'X-PhoneBox-Model': 'Browser' } : {}) };
+export const I18n = window.PhoneBoxI18n;
+export const t = (key, vars) => (I18n ? I18n.t(key, vars) : key);
+/** A panel literal translated by its English text (i18n.js PANEL); English when the language has no entry. */
+export const tp = (text) => (I18n && I18n.tp ? I18n.tp(text) : text);
+/** tp() with {name} placeholders filled in after the lookup, so the English text with its placeholders is the key. */
+export const tpv = (text, vars) => Object.entries(vars).reduce((s, [k, v]) => s.split(`{${k}}`).join(String(v)), tp(text));
+/** A quota label or note the agent sends in English ("5-hour session", "Weekly · Opus", "Credits: 1,250"), in the panel
+ *  language where it has the words; a model or group name in it stays as it is. */
+export function quotaText(s) {
+  if (!s || typeof s !== 'string') return s;
+  const exact = tp(s);
+  if (exact !== s) return exact;
+  let m;
+  if ((m = /^(.*?) · (.*)$/.exec(s))) return `${quotaText(m[1])} · ${m[2]}`;
+  if ((m = /^(.*?) \((.*)\)$/.exec(s))) return `${quotaText(m[1])} (${m[2]})`;
+  if ((m = /^(\d+(?:\.\d+)?)-hour$/.exec(s))) return tpv('{n}-hour', { n: m[1] });
+  if ((m = /^(\d+)-day$/.exec(s))) return tpv('{n}-day', { n: m[1] });
+  if ((m = /^Credits: (.*)$/.exec(s))) return tpv('Credits: {n}', { n: m[1] === 'unlimited' ? tp('unlimited') : m[1] });
+  return s;
+}
+export let LOCALE = I18n ? I18n.getLocale() : 'en-GB';
+export function assignLOCALE(v) { return (LOCALE = v); }
+export const COLS = 12;
+export const ROWS = 6;
+export const $ = (id) => document.getElementById(id);
+// The native bridge (window.Android) is in every frame, sandboxed widgets included, so each call carries a key that only
+// the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
+const BRIDGE = ['battery', 'buzz', 'haptic', 'is24Hour', 'pcs', 'selectPc', 'forgetPc', 'setBrightness', 'setHomeScreen', 'setOrientation',
+  'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest'];
+export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
+  .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
+// Live preview inside the agent's layout editor: the layout comes from the editor (unsaved), not from the agent.
+export const PREVIEW = new URLSearchParams(location.search).has('preview') && window.parent !== window;
+
+/** Used until the agent has sent its settings once (first start without a connection). */
+export const FALLBACK_PAGES = [{
+  id: 'home', title: 'Home', icon: '🏠', enabled: true, widgets: [
+    { id: 'clock', type: 'clock', x: 0, y: 0, w: 6, h: 4, options: {} },
+    { id: 'media', type: 'media', x: 6, y: 0, w: 6, h: 4, options: {} },
+    { id: 'cpu', type: 'stat', x: 0, y: 4, w: 3, h: 2, options: { metric: 'cpu' } },
+    { id: 'gpu', type: 'stat', x: 3, y: 4, w: 3, h: 2, options: { metric: 'gpu' } },
+    { id: 'ram', type: 'stat', x: 6, y: 4, w: 3, h: 2, options: { metric: 'ram' } },
+    { id: 'net', type: 'stat', x: 9, y: 4, w: 3, h: 2, options: { metric: 'net' } },
+  ],
+}];
+
+export const DEFAULT_CFG = {
+  weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
+  night: { enabled: true, start: '00:30', end: '07:30', brightness: 0.02 },
+  display: { showSeconds: true, idleReturnSec: 90, vibrate: true, finishToast: true, finishSound: false, approvalSound: false, finishSoundVolume: 70, volumeKeys: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, pageBar: 'dots', pageBarSide: 'bottom' },
+  opencode: { alwaysCountdownSec: 10 },
+  pages: FALLBACK_PAGES,
+  shortcuts: [],
+};
+
+export const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
+};
+
+export let cfg = PREVIEW ? { ...DEFAULT_CFG, pages: [] } : { ...DEFAULT_CFG, ...store.get('cfg', {}) };
+export function assignCfg(v) { return (cfg = v); }
+export let cfgVersion = null;
+export function assignCfgVersion(v) { return (cfgVersion = v); }
+export function setCfgVersion(v) { if (v != null) assignCfgVersion(v); }
+export let configRequest = 0;
+export function assignConfigRequest(v) { return (configRequest = v); }
+export let appliedConfigRequest = 0;
+export function assignAppliedConfigRequest(v) { return (appliedConfigRequest = v); }
+export let writeBarrier = 0; // config reads numbered below this started before the panel's own last write
+export function assignWriteBarrier(v) { return (writeBarrier = v); }
+export let online = null;
+export function assignOnline(v) { return (online = v); }
+export let lastTouch = Date.now();
+export function assignLastTouch(v) { return (lastTouch = v); }
+export let lastUserTouch = 0;     // last real touch or key (rules wait a while after it)
+export function assignLastUserTouch(v) { return (lastUserTouch = v); }
+export let wakeUntil = 0;
+export function assignWakeUntil(v) { return (wakeUntil = v); }
+export let rulesPaused = null;    // unix ms until which the agent's rules are paused
+export function assignRulesPaused(v) { return (rulesPaused = v); }
+export let nightOn = null;
+export function assignNightOn(v) { return (nightOn = v); }
+export let evSeq = null;          // last event seq the agent reported in a state (notifications, page switches…)
+export function assignEvSeq(v) { return (evSeq = v); }
+export let evReplay = false;             // the agent restarted: the next poll replays the events it kept (from 0)
+export function assignEvReplay(v) { return (evReplay = v); }
+export let evGen = 0;                    // bumped when a restart arms evReplay, so an answer already in flight cannot disarm a newer one
+export function assignEvGen(v) { return (evGen = v); }
+export let stateTs = 0;                  // server ts of the newest state applied (a late response must not reset the events)
+export function assignStateTs(v) { return (stateTs = v); }
+let stateTsAt = 0;                // when (on this phone's clock) the state carrying stateTs arrived
+export function assignStateTsAt(v) { return (stateTsAt = v); }
+/** The computer's clock now, from the newest state's ts and the time since it arrived: an age taken against it does
+ * not depend on the phone's clock being set right. Falls back to the phone's clock before the first state. */
+export const agentClock = () => (stateTs && stateTsAt ? stateTs + (Date.now() - stateTsAt) : Date.now());
+export const evSeen = new Set();         // event seqs already handled in this agent run (the stream and a poll can repeat one)
+const evMark = (s) => { evSeen.add(s); if (evSeen.size > 400) evSeen.delete(evSeen.values().next().value); };
+let evQueue = [];                 // live events held while a replay is armed — the backlog must apply before them
+export function assignEvQueue(v) { return (evQueue = v); }
+export let evDrop = 0;                   // highest seq pushed out of a full evQueue (0 = none lost) — replay covers them or retries
+export function assignEvDrop(v) { return (evDrop = v); }
+export const evDrain = () => {           // the backlog applied: release the held events in seq order
+  for (const e of evQueue.sort((a, b) => a.seq - b.seq)) if (!evSeen.has(e.seq)) { evMark(e.seq); handleEvent(e); }
+  assignEvQueue([]);
+};
+export let evPre = null;                 // stream events before the first state of a connection — that state picks the run first
+export function assignEvPre(v) { return (evPre = v); }
+export const evOffer = (e) => {          // one event from the stream or a state answer: dedupe, then hold or dispatch
+  if (typeof e.seq !== 'number' || evSeen.has(e.seq)) return;
+  // a replay is armed: hold it so the backlog applies first — the drain sorts held and replayed events together
+  if (evReplay) {
+    if (!evQueue.some((q) => q.seq === e.seq)) evQueue.push(e);
+    if (evQueue.length > 100) assignEvDrop(Math.max(evDrop, evQueue.shift().seq));
+  } else { evMark(e.seq); handleEvent(e); }
+};
+export let pushVersion = null;
+export function assignPushVersion(v) { return (pushVersion = v); }
+
+/** Latest data from the agent and the web; widgets read from here. */
+export const D = { state: null, quotas: null, llamaswap: null, work: null, procs: null, push: {}, weather: null, calendar: null, notes: store.get('notes', []) };
+
+export const HIST = 90;
+export const hist = { cpu: [], gpu: [], ram: [], vram: [], down: [], up: [], ping: [], gputemp: [], cputemp: [], hotspot: [], gpupower: [], gpuclock: [], cpupower: [] };
+export const pushHist = (k, v) => { const a = hist[k]; a.push(v ?? 0); if (a.length > HIST) a.shift(); };
+// the agent numbers its samples (pc.seq); a state sent again for a media or volume change carries the same one and
+// adds no point, so the charts move once per sample. Agents before seq send none: every state adds a point, as before
+export let histSeq = null;
+export function assignHistSeq(v) { return (histSeq = v); }
+export let histRunId = null;
+export function assignHistRunId(v) { return (histRunId = v); }
+
+initMedia(); // core/media.js
+initApproval(); // core/approval.js
+// ================================================================= pages
+export const pager = $('pager');
+export let pages = [];       // enabled pages
+export function assignPages(v) { return (pages = v); }
+export let mounted = [];     // { pi, def, inst, ctx, dirty }
+export function assignMounted(v) { return (mounted = v); }
+export let layoutKey = '';
+export function assignLayoutKey(v) { return (layoutKey = v); }
+export let curPage = 0;
+export function assignCurPage(v) { return (curPage = v); }
+export let lastHour12 = null;
+export function assignLastHour12(v) { return (lastHour12 = v); }
+
+export const isPortrait = () => window.innerHeight > window.innerWidth * 1.05;
+
+// Settings › Display › More rows on a tablet. Off by default, so an arranged tablet keeps its 12 × 6 pages.
+export const gridOptions = () => ({ tabletRows: cfg.display?.tabletRows === true });
+
+initCalmSwitching(); // core/calm-switching.js
+initPageBar(); // core/page-bar.js
+initSensors(); // core/sensors.js
+initBurnIn(); // core/burn-in.js
+initAgentData(); // core/agent-data.js
+initWake(); // core/wake.js
+// ---------------------------------------------------------------- start
+// The first page's widget files load first (local files, a few ms): the first layout, the weather request and the data
+// polls below all look at the widgets that are on screen.
+function start() {
+nightBeforeBuild();
+buildLayout();
+applyDisplay();
+tick();
+loadWeather();
+setInterval(loadWeather, 15 * 60_000);
+setInterval(() => { if (!nightOn && !idle()) { emit('fast'); beat(); } }, 250);
+setInterval(() => { if (online && !idle() && anyNeeds('quotas')) loadQuotas(); }, 30_000);
+setInterval(() => { if (online && !idle() && anyNeeds('llamaswap')) loadLlamaSwap(); }, 30_000);
+// while the router serves requests, their ages change fast: poll every 5 s instead of 30
+setInterval(() => { if (online && !idle() && anyNeeds('llamaswap') && (D.llamaswap?.inflight || 0) > 0) loadLlamaSwap(); }, 5_000);
+setInterval(() => { if (online && !idle() && anyNeeds('calendar')) loadCalendar(); }, 120_000);
+setInterval(() => { if (online && !idle() && anyNeeds('work') && !streaming()) loadWork(); }, 3000);
+setInterval(() => { if (idle()) return; if (online && pageOf('procs')) loadProcs(); if (online && sheet) loadSheet(); }, 2000);
+setInterval(() => { if (online && !idle()) loadConfig(); }, 60_000);
+setInterval(watchMedia, 5000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && lastHour12 !== null && hour12() !== lastHour12) {
+    buildLayout();
+    renderRulesBtn();
+    $('nClock').textContent = fmtNightClock(new Date());
+  }
+});
+// the phone's song at once: with the computer off no state frame comes to ask for it, and the push from onResume runs before this
+// page has loaded
+window.onPhoneMedia(bridge?.phoneMedia?.() ?? 'null');
+poll();
+// index.html's boot watchdog waits for this: getting here means the panel got through its first render, so a throw
+// anywhere above shows up as a message there instead of a black screen.
+window.__pbUp = true;
+// A slow module graph can still arrive after the watchdog spoke: with the boot warning left in place the panel would
+// report a failure while working normally.
+if (window.__pbClear) window.__pbClear('the panel did not finish booting');
+}
+whenWidgetsReady(shownPages()).then(start);
+
+if (PREVIEW) {
+  let weatherKey = '', previewSeq = 0;
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.data?.type !== 'phonebox-preview') return;
+    const c = e.data.config || {};
+    // no night screen and no idle return in the preview
+    assignCfg({ ...DEFAULT_CFG, ...c, night: { ...(c.night || {}), enabled: false }, display: { ...(c.display || {}), idleReturnSec: 0 } });
+    // draw once the new widgets' files are here, so the page chosen in the editor is shown (only the newest message counts)
+    const seq = ++previewSeq;
+    whenWidgetsReady(cfg.pages).then(() => {
+      if (seq !== previewSeq) return;
+      buildLayout();
+      applyDisplay();
+      const wk = JSON.stringify(cfg.weather);
+      if (wk !== weatherKey) { weatherKey = wk; loadWeather(); }
+      // the editor's page index counts hidden pages too; the panel only has the shown ones
+      const list = cfg.pages || [], sel = list[e.data.page];
+      const shown = (p) => p.enabled !== false && Array.isArray(p.widgets);
+      const i = sel && shown(sel) ? list.slice(0, e.data.page).filter(shown).length : -1;
+      if (i >= 0 && i !== curPage) goPage(i, true);
+    });
+  });
+  window.parent.postMessage({ type: 'phonebox-preview-ready' }, location.origin);
+}
+
+initBatteryReport(); // core/battery-report.js

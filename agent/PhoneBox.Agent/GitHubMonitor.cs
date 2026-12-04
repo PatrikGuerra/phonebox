@@ -93,7 +93,7 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log) : BackgroundServic
 
     internal static Task<string> Gh(string[] args, CancellationToken ct)
     {
-        var psi = new ProcessStartInfo("gh");
+        var psi = new ProcessStartInfo("gh") { StandardOutputEncoding = System.Text.Encoding.UTF8, StandardErrorEncoding = System.Text.Encoding.UTF8 }; // gh always writes UTF-8, whatever the console code page is
         foreach (var a in args) psi.ArgumentList.Add(a);
         return RunGh(psi, ct);
     }

@@ -1,0 +1,14 @@
+[
+  {
+    "type": "hackernews",
+    "category": "Web & data",
+    "name": "Hacker News",
+    "icon": "📰",
+    "desc": "Top stories, refreshed every 15 minutes.",
+    "w": 6,
+    "h": 4,
+    "minW": 3,
+    "minH": 2,
+    "options": []
+  }
+]
