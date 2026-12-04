@@ -24,6 +24,7 @@ async function show(page, { counting = false, pages = ONE_PAGE } = {}) {
     });
   }
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate((pages) => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, rules: [], shortcuts: [], pages }));
@@ -129,6 +130,7 @@ test('push to talk without a key in Discord shows a warning', async ({ page }) =
 
 async function showWith(page, discord, widget) {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(([discord, widget]) => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, rules: [], shortcuts: [], discord,
@@ -315,6 +317,7 @@ async function showShare(page, { screenShare = true, options = { control: true }
     setInterval(wrap, 10);
   }, answers);
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(([screenShare, options, allowControl]) => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, rules: [], shortcuts: [], discord: { screenShare, allowControl },
@@ -457,6 +460,7 @@ async function showChat(page, { chat = true, options = { control: true }, answer
     }, answers);
   }
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(([chat, options, allowControl, screenShare]) => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, rules: [], shortcuts: [], discord: { chat, allowControl, screenShare },
@@ -586,6 +590,7 @@ test('the ring moves without redrawing the widget, so avatars and server icons d
 test('a large widget has larger buttons, names and avatars; a usual one keeps its sizes (#420)', async ({ page }) => {
   const size = async (w, h) => {
     await page.goto('/panel/');
+    await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
     await page.evaluate(([w, h]) => {
       localStorage.clear();
       localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, rules: [], shortcuts: [],

@@ -4,6 +4,7 @@ const { test, expect } = require('@playwright/test');
 
 async function show(page, widgets, display = { language: 'de' }) {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   await page.evaluate(({ widgets, display }) => {
     localStorage.clear();
@@ -64,6 +65,7 @@ test('the breathe widget greets in the panel language before the first tap', asy
 // A copied English label can pass a key-coverage check, so check the translations and their placeholders too.
 test('every translated key is really translated, and the rest fall back to English', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const result = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
@@ -104,6 +106,7 @@ test('every translated key is really translated, and the rest fall back to Engli
 for (const lang of ['vi', 'pt-BR']) {
 test(`the ${lang} dictionary is complete`, async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const gaps = await page.evaluate((lang) => {
     const S = window.PhoneBoxI18n.STRINGS;
@@ -115,6 +118,7 @@ test(`the ${lang} dictionary is complete`, async ({ page }) => {
 
 test('the Greek dictionary and widget catalog are complete', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const out = await page.evaluate(async () => {
     const I18n = window.PhoneBoxI18n;
@@ -138,6 +142,7 @@ test('the Greek dictionary and widget catalog are complete', async ({ page }) =>
 
 test('the widget catalog translates by its English text', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const out = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
@@ -160,6 +165,7 @@ test('the widget catalog translates by its English text', async ({ page }) => {
 
 test('the widget catalog translates by its English text (pt-BR)', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const out = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
@@ -224,6 +230,7 @@ test('translations preserve literal dollar tokens in session names', async ({ pa
 
 test('both settings language selectors stay in sync and Revert restores the saved language', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   await page.evaluate(async () => {
     localStorage.clear();
@@ -247,6 +254,7 @@ test('both settings language selectors stay in sync and Revert restores the save
 
 test('a widget title typed in Turkish uses Turkish capitals', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   await page.evaluate(() => {
     localStorage.clear();
@@ -278,6 +286,7 @@ test('the saved Japanese preference reaches the settings and the phone panel', a
   await page.reload();
   await expect(page.locator('#displayLangSel')).toHaveValue('ja');
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
   await expect(page.locator('#dots .page-all')).toHaveAttribute('title', /[^\x00-\x7f]/);
@@ -285,6 +294,7 @@ test('the saved Japanese preference reaches the settings and the phone panel', a
 
 test('Arabic pages still turn: the pager keeps scrolling left to right', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   await page.evaluate(() => {
     localStorage.clear();
@@ -350,6 +360,7 @@ test('Arabic settings wraps a long adb path and localizes the appearance default
 
 test('follow system distinguishes Traditional Chinese and the legacy Indonesian tag', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const resolved = await page.evaluate(() => {
     const i18n = window.PhoneBoxI18n;
@@ -483,6 +494,7 @@ test('the clock falls back to AM/PM when Intl has no day period', async ({ page 
     };
   });
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const fallback = await page.evaluate(async () => {
     const { clockPeriod } = await import('/panel/main.js');
@@ -584,6 +596,7 @@ for (const language of ['ar', 'de']) {
 // below are.
 test('every llama-swap panel string is translated, not copied English, and keeps its number slots', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const problems = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
@@ -614,6 +627,7 @@ test('every llama-swap panel string is translated, not copied English, and keeps
 // The MQTT widget: its catalog text (widgets.json) and its panel literals (tp), in every non-English dictionary.
 test('every MQTT widget string is translated and not copied English', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => window.PhoneBoxI18n.loadAll()); // the languages load on demand
   const problems = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;

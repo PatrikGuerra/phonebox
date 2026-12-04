@@ -26,12 +26,14 @@ const activeDot = (page) => page.locator('#dots i').evaluateAll((dots) => dots.f
 test.beforeEach(async ({ page }) => {
   // every test starts from the demo's default layout
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => { try { localStorage.clear(); } catch (_) {} });
 });
 
 test('the panel starts without errors and shows its pages', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   await expect(page.locator('#dots i')).not.toHaveCount(0);
   expect(await page.locator('#dots i').count()).toBeGreaterThan(10);
@@ -41,6 +43,7 @@ test('the panel starts without errors and shows its pages', async ({ page }) => 
 
 test('no widget fails to build on any page', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   // a widget whose create() throws shows "<type>: <message>"
   const broken = await page.locator('.w > .empty').evaluateAll((els) => els.map((e) => e.textContent).filter((t) => /^[a-z]+: /.test(t)));
@@ -61,6 +64,7 @@ test('every widget in the catalogue builds and runs without errors', async ({ pa
     body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><circle cx=".5" cy=".5" r=".5"/></svg>',
   }));
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   // one page per widget type, at its default size, through the demo's stored settings
   const count = await page.evaluate(async () => {
     const widgets = await (await fetch('../widgets.json')).json();
@@ -84,6 +88,7 @@ test('every widget in the catalogue builds and runs without errors', async ({ pa
 test('charts explain unknown metrics and keep any known series', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => {
     const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || 'null') || {};
     const pages = [{ id: 'p1', title: 'One', icon: '📊', enabled: true,
@@ -109,6 +114,7 @@ test('charts explain unknown metrics and keep any known series', async ({ page }
 
 test('keys flip pages and the overview jumps to a page', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   // the demo's settings are loaded (until then the built-in defaults may show the night screen after 00:30)
   await expect.poll(() => page.locator('#dots i').count()).toBeGreaterThan(10);
@@ -128,6 +134,7 @@ test('keys flip pages and the overview jumps to a page', async ({ page }) => {
 
 test('a webhook notification shows a toast', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   await page.evaluate(() => window.PhoneBoxDemo.emit('notify', { title: 'Build #7', text: 'main passed', level: 'ok' }));
   await expect(page.locator('#toast')).toContainText('main passed');
@@ -135,6 +142,7 @@ test('a webhook notification shows a toast', async ({ page }) => {
 
 test('an event the agent queued while it restarted is still delivered', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   await page.evaluate(() => {
     window.PhoneBoxDemo.emit('notify', { title: 'One', text: 'first', level: 'ok' });
@@ -148,6 +156,7 @@ test('an event the agent queued while it restarted is still delivered', async ({
 
 test('the stream path also replays events the agent queued while it restarted', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   // the phone runs on the live stream, not the poll: feed states so streaming() stays true
   await page.evaluate(() => {
@@ -171,6 +180,7 @@ test('the stream path also replays events the agent queued while it restarted', 
 
 test('a follow-up replay merges its events with the ones still held', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   await page.evaluate(() => {
     window.__evSeq = 5;
@@ -219,6 +229,7 @@ test('a follow-up replay merges its events with the ones still held', async ({ p
 
 test('events sent before the first state of a reopened stream wait for it', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   await page.evaluate(() => {
     window.__evSeq = 5;
@@ -246,6 +257,7 @@ test('events sent before the first state of a reopened stream wait for it', asyn
 
 test('a webhook switches pages after a countdown', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   await page.evaluate(() => window.PhoneBoxDemo.emit('goto', { page: 3 }));
   await expect(page.locator('#navCard')).toHaveClass(/on/);
@@ -265,6 +277,7 @@ test('next and prev from the computer step one page at a time, without a countdo
     ],
   }));
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   const dot = () => activeDot(page);
   // next: immediate, and no countdown card
@@ -295,6 +308,7 @@ test('two next requests in a row each step one page (#616)', async ({ page }) =>
     ],
   }));
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   // back-to-back, with no wait between: the second request must start from the page the first one landed on
   await page.evaluate(() => {
@@ -313,6 +327,7 @@ test('a page id called "next" keeps going through the rule queue (#616)', async 
     ],
   }));
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   // "next" here is a page id, not a step: a rule switches to it through the queue like any other page
   await page.evaluate(() => window.PhoneBoxDemo.emit('goto', { page: 'next', rule: 'r1', name: 'The next page', hold: false }));
@@ -321,6 +336,7 @@ test('a page id called "next" keeps going through the rule queue (#616)', async 
 
 test('Stay cancels a rule page switch', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   await page.evaluate(() => window.PhoneBoxDemo.emit('goto', { page: 2, rule: 'music', name: 'Music', hold: true, countdown: 5 }));
   await expect(page.locator('#nvName')).toHaveText('Music');
@@ -332,6 +348,7 @@ test('Stay cancels a rule page switch', async ({ page }) => {
 
 test('a rule waits while the panel is in use and then goes on request', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   await page.mouse.click(5, 300);                             // somebody is using the panel
   await page.evaluate(() => window.PhoneBoxDemo.emit('goto', { page: 4, rule: 'claude', name: 'Claude needs me', hold: true }));
@@ -345,6 +362,7 @@ test('a rule waits while the panel is in use and then goes on request', async ({
 test('rules firing one after another do not bounce the screen', async ({ page }) => {
   test.setTimeout(45_000);
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   // a rule that ends before its turn is dropped
   await page.evaluate(() => {
@@ -368,6 +386,7 @@ test('rules firing one after another do not bounce the screen', async ({ page })
 
 test('a Claude Code permission prompt can be answered', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   // a fixed low-risk sample: ask() without arguments picks one of the demo's
   // samples at random, and two of them are high-risk, which would want a
@@ -383,6 +402,7 @@ test('a Claude Code permission prompt can be answered', async ({ page }) => {
 
 test('a high-risk prompt needs a second tap on Allow, and Always asks twice too', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   const prompt = page.locator('#approval');
   // Allow: the first tap only arms the button it landed on (the second tap
@@ -416,6 +436,7 @@ test('a high-risk prompt needs a second tap on Allow, and Always asks twice too'
 
 test('a Codex permission prompt shows the Codex mark, project and working directory', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   await page.evaluate(() => window.PhoneBoxDemo.ask({ source: 'Codex', project: 'phonebox', cwd: '/Users/me/Desktop/applications/phonebox',
     tool: 'Run a command', detail: 'npm test', description: 'Run the test suite' }));
@@ -431,12 +452,14 @@ test('a Codex permission prompt shows the Codex mark, project and working direct
 
 test('the page dots and the Allow / Deny buttons can sit at the top (#181)', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => {
     const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || '{}');
     localStorage.setItem('pb-demo-config', JSON.stringify({ ...cfg, night: { enabled: false }, display: { ...(cfg.display || {}), controlsTop: true } }));
   });
   await page.reload();
   await expect(page.locator('body')).toHaveClass(/controls-top/);
+  await expect(page.locator('#dots i').first()).toBeVisible(); // the first layout comes once the page's widget files are here
   const dots = await page.locator('#dots').boundingBox();
   expect(dots.y).toBeLessThan(40);
   await page.evaluate(() => window.PhoneBoxDemo.ask());
@@ -451,6 +474,7 @@ test('the page dots and the Allow / Deny buttons can sit at the top (#181)', asy
 
 test('a question from Claude is shown with its choices and left for the terminal', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   await page.evaluate(() => window.PhoneBoxDemo.ask({ kind: 'question', tool: 'Claude has a question', project: 'api-gateway',
     detail: 'Framework: Which framework?\n  • React — Component library\n  • Vue — Progressive framework' }));
@@ -465,6 +489,7 @@ test('a question from Claude is shown with its choices and left for the terminal
 
 test('a GPU without sensors (Apple) shows its memory, not 0 degrees', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   const labels = await page.evaluate(async () => {
     const { METRICS } = await import('/panel/main.js');
@@ -477,6 +502,7 @@ test('a GPU without sensors (Apple) shows its memory, not 0 degrees', async ({ p
 
 test('the CPU tile shows the package power next to the temperature, like the GPU tile (#442)', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   const labels = await page.evaluate(async () => {
     const { METRICS, shortCpu } = await import('/panel/main.js');
@@ -495,6 +521,7 @@ test('the CPU tile shows the package power next to the temperature, like the GPU
 test('a metric tile and a gauge can show the CPU power', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => {
     const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || 'null');
     const pages = [{ id: 'power', title: 'Power', icon: '⚡', enabled: true, widgets: [
@@ -513,6 +540,7 @@ test('a metric tile and a gauge can show the CPU power', async ({ page }) => {
 
 test('an AMD or Intel GPU without vendor tools shows its temperature, power share and shared memory', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   const labels = await page.evaluate(async () => {
     const { METRICS } = await import('/panel/main.js');
@@ -531,6 +559,7 @@ test('an AMD or Intel GPU without vendor tools shows its temperature, power shar
 test('the GPU details widget shows the main card and the integrated one', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => {
     const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || 'null');
     const pages = [{ id: 'gpus', title: 'GPUs', icon: '🎮', enabled: true, widgets: [
@@ -554,6 +583,7 @@ test('the GPU details widget shows the main card and the integrated one', async 
 test('portrait arranges the widgets in six columns', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   const cols = await page.locator('.grid').first().evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
   expect(cols).toBe(6);
@@ -634,6 +664,7 @@ test('the live preview in the layout editor runs the real panel', async ({ page 
 test('the live preview does not enter unreachable night mode', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await page.evaluate(() => {
     const iframe = document.createElement('iframe');
     iframe.id = 'night-preview';
@@ -686,6 +717,7 @@ for (const [zone, noon] of [['America/New_York', '2026-11-09T12:00:00-05:00'], [
     const page = await ctx.newPage();
     await page.clock.setFixedTime(new Date(noon));
     await page.goto('/panel/');
+    await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
     await expect(page.locator('.w').first()).toBeVisible();
     // The first widgets belong to built-in defaults; wait for the demo's full page list before navigating.
     await expect.poll(() => page.locator('#dots i').count()).toBeGreaterThan(10);
@@ -702,6 +734,7 @@ for (const [zone, noon] of [['America/New_York', '2026-11-09T12:00:00-05:00'], [
 
 test('clicking a RAM widget navigates to the Processes page sorted by RAM', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   await expect.poll(() => page.locator('#dots i').count()).toBeGreaterThan(10);
   const ramLabel = page.locator('.w .t-label', { hasText: /^RAM/ }).first();
@@ -791,6 +824,7 @@ test('interface chrome uses inline SVG icons instead of emoji', async ({ page })
 
 test('a gauge keeps its ring while the value does not change, and redraws it when it does', async ({ page }) => {
   await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(() => !!localStorage.getItem('pb-demo-config'))).toBe(true); // the demo has written its settings
   await expect(page.locator('.w').first()).toBeVisible();
   const r = await page.evaluate(async () => {
     const { D } = await import('/panel/main.js');
