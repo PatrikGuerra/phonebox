@@ -49,3 +49,13 @@ O app de demonstração `net.oxog.phonebox.legacy.glucosedemo` (outro pacote) ta
 
 ## Como sair do problema agora
 Reinicie o app do tablet: feche pela lista de apps recentes ou mate o processo (`adb shell "su -c 'kill <pid>'"`) e abra pelo ícone.
+
+## Estado (2026-12-04)
+Corrigido na branch `fix/tablet-single-screen`, ainda não mergeado em `legacy-android-2-3`.
+- `AndroidManifest.xml`: `android:launchMode="singleTask"`.
+- `MainActivity.serve()`: abre a porta com `setReuseAddress(true)` e tenta de novo a cada 2 s enquanto ela estiver ocupada. Enquanto isso, `portBusy` fica ligado, e a barra do painel (`LayoutPanel.updateIndicator()`) mostra "Porta USB ocupada por outra tela do PhoneBox • feche-a".
+- `plano-migracao-widgets.md`: o `am start` usa a intenção do ícone.
+
+Testado no tablet com o APK do CI da branch:
+- O mesmo caminho do bug, primeiro `am start -n` e depois a intenção do ícone (`MAIN`, `LAUNCHER`, `0x10200000`), deixa **uma** `MainActivity` (`dumpsys activity`: um só `HistoryRecord`), sem processo novo, e os dados chegam.
+- **Não verificado no aparelho:** o aviso de porta ocupada. Não houve como segurar a porta 18765 no tablet: o app `glucosedemo` não a abriu, e não há `nc` no tablet.
