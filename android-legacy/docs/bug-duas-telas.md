@@ -1,6 +1,6 @@
 # Bug: o tablet fica em "Reconectando USB" com a ponte funcionando
 
-Registrado em 2026-12-04. **Ainda não corrigido.**
+Registrado em 2026-12-04. Correção na branch `fix/tablet-single-screen` (veja "Estado").
 
 ## O que se vê
 O painel do tablet (Android 2.3) mostra na barra de baixo **"Reconectando USB • última atualização desconhecida"** e os widgets ficam em "Carregando...". Do lado do PC, tudo parece normal:
@@ -37,7 +37,8 @@ O primeiro `Starting` é o `am start -n` (sem `MAIN`/`LAUNCHER`). O segundo é o
 | `android-legacy/app/src/main/java/net/oxog/phonebox/legacy/MainActivity.java`, `serve()` | ignora a falha ao abrir a porta 18765 |
 | `android-legacy/docs/plano-migracao-widgets.md` (linha ~61) | manda usar `adb shell am start -n ...`, que abre a tela numa tarefa separada |
 
-## Correção sugerida (não feita)
+## Correção sugerida
+**Revisão (2026-12-04):** os passos 1 a 3 estão certos, com um ajuste no 2: só avisar não basta, porque a tela ficaria sem dados até alguém reiniciar o app. `serve()` passa a tentar abrir a porta de novo a cada 2 s, com `setReuseAddress(true)`. Assim a tela pega a porta assim que a outra a solta (por exemplo, a tela antiga que o Android destrói depois de uma rotação). Feito na branch `fix/tablet-single-screen`; veja "Estado" no fim.
 1. No manifesto, `android:launchMode="singleTask"` na `MainActivity`. Fica uma tela só, e um novo `am start` ou toque no ícone traz de volta a que já existe.
 2. Em `serve()`, quando o `bind` falhar, mostrar um aviso na tela (por exemplo, "Porta USB ocupada: feche o outro PhoneBox"), em vez de seguir calado.
 3. Nos documentos, abrir o app com a intenção do ícone: `adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n net.oxog.phonebox.legacy/.MainActivity`.
@@ -48,3 +49,13 @@ O app de demonstração `net.oxog.phonebox.legacy.glucosedemo` (outro pacote) ta
 
 ## Como sair do problema agora
 Reinicie o app do tablet: feche pela lista de apps recentes ou mate o processo (`adb shell "su -c 'kill <pid>'"`) e abra pelo ícone.
+
+## Estado (2026-12-04)
+Corrigido na branch `fix/tablet-single-screen`, ainda não mergeado em `legacy-android-2-3`.
+- `AndroidManifest.xml`: `android:launchMode="singleTask"`.
+- `MainActivity.serve()`: abre a porta com `setReuseAddress(true)` e tenta de novo a cada 2 s enquanto ela estiver ocupada. Enquanto isso, `portBusy` fica ligado, e a barra do painel (`LayoutPanel.updateIndicator()`) mostra "Porta USB ocupada por outra tela do PhoneBox • feche-a".
+- `plano-migracao-widgets.md`: o `am start` usa a intenção do ícone.
+
+Testado no tablet com o APK do CI da branch:
+- O mesmo caminho do bug, primeiro `am start -n` e depois a intenção do ícone (`MAIN`, `LAUNCHER`, `0x10200000`), deixa **uma** `MainActivity` (`dumpsys activity`: um só `HistoryRecord`), sem processo novo, e os dados chegam.
+- **Não verificado no aparelho:** o aviso de porta ocupada. Não houve como segurar a porta 18765 no tablet: o app `glucosedemo` não a abriu, e não há `nc` no tablet.

@@ -84,7 +84,7 @@ final class LayoutPanel extends LinearLayout {
         boolean unavailable = payload != null && payload.optBoolean("agentOffline");
         long age = lastTelemetry == 0 ? -1 : Math.max(0, (android.os.SystemClock.elapsedRealtime() - lastTelemetry) / 1000);
         String last = age < 0 ? "última atualização desconhecida" : "última atualização há " + age + " s";
-        String message = disconnected ? "Reconectando USB • " + last : unavailable ? "PC indisponível • " + last : age >= 3 ? "USB conectado • " + last : "";
+        String message = activity.portBusy ? "Porta USB ocupada por outra tela do PhoneBox • feche-a" : disconnected ? "Reconectando USB • " + last : unavailable ? "PC indisponível • " + last : age >= 3 ? "USB conectado • " + last : "";
         // The original page row shows only dots; the connection text appears only when something is wrong.
         indicator.setVisibility(message.length() == 0 ? GONE : VISIBLE); indicator.setText(message); indicator.setContentDescription(message + ". Toque para ajuda de conexão");
         isConnected = message.length() == 0;
