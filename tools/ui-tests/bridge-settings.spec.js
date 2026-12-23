@@ -12,6 +12,8 @@ async function open(page, cfg, os) {
   await page.goto('/panel/style.css');
   await page.evaluate((c) => localStorage.setItem('pb-demo-config', JSON.stringify(c)), cfg);
   await page.goto('/settings/#general');
+  // the page loads its settings after it is drawn: a test that changes them before that finishes loses its change
+  await page.waitForFunction(() => typeof saved === 'string' && saved !== '' && cfg && cfg.pages);
   await page.evaluate(async (osName) => {
     const real = window.fetch;
     window.__bridgeCalls = [];

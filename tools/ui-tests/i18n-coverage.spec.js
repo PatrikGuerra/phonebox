@@ -170,7 +170,8 @@ test('widget and template catalog entries are available in every interface langu
 
 test('settings.html keeps no English literal in a position that reaches the screen', async () => {
   const file = path.join(__dirname, '..', '..', 'web', 'packages', 'editor', 'index.html');
-  const src = fs.readFileSync(file, 'utf8');
+  const sectionsDir = path.join(__dirname, '..', '..', 'web', 'packages', 'editor', 'sections');
+  const src = fs.readFileSync(file, 'utf8') + '\n<script>\n' + fs.readdirSync(sectionsDir).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(sectionsDir, f), 'utf8')).join('\n');
   const marker = src.indexOf('<script>');
   const script = marker === -1 ? '' : src.slice(marker);
 
