@@ -212,11 +212,8 @@ jobs:
           echo "USB port $usb_port without a key: $code"; test "$code" = 401
           # the system and process readings must work on this platform
           python3 -c "import json; s=json.load(open('state.json')); p=json.load(open('procs.json')); assert s['pc'] and s['pc']['cpu'] is not None and s['pc']['ramTotalGb'] > 0, s['pc']; assert p['groups'], p; print('cpu', s['pc']['cpu'], 'ram', s['pc']['ramUsedGb'], '/', s['pc']['ramTotalGb'], 'procs', p['total'])"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: phonebox-agent-${{ matrix.rid }}
-          retention-days: 7
-          path: out/
+      # CI tests these builds without uploading them to save Actions storage.
+      # Use the manual Legacy Windows x64 build workflow for a downloadable agent.
 
   artifact-transfer:
     name: Artifact transfer contract

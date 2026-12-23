@@ -1,0 +1,11 @@
+name: Legacy Windows x64 build
+
+# Keep this entry point on the default branch so GitHub can dispatch it manually.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  agent:
+    uses: PatrikGuerra/phonebox/.github/workflows/legacy-agent.yml@legacy-android-2-3
